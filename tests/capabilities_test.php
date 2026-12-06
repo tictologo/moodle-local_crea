@@ -31,6 +31,8 @@ namespace local_crea;
 final class capabilities_test extends \advanced_testcase {
     /**
      * The plugin defines exactly the four system capabilities fixed in T1.
+     *
+     * @coversNothing
      */
     public function test_capabilities_are_installed(): void {
         global $DB;
@@ -52,6 +54,8 @@ final class capabilities_test extends \advanced_testcase {
 
     /**
      * A site administrator does not gain CREA authority through doanything.
+     *
+     * @coversNothing
      */
     public function test_admin_has_no_sync_authority_without_assignment(): void {
         $this->resetAfterTest();
@@ -64,6 +68,8 @@ final class capabilities_test extends \advanced_testcase {
 
     /**
      * An authenticated user can enter CREA but cannot enable people or configure it.
+     *
+     * @coversNothing
      */
     public function test_authenticated_user_can_only_view(): void {
         $this->resetAfterTest();
@@ -75,5 +81,22 @@ final class capabilities_test extends \advanced_testcase {
         $this->assertFalse(has_capability('local/crea:enable', $context));
         $this->assertFalse(has_capability('local/crea:configure', $context));
         $this->assertFalse(has_capability('local/crea:syncsyllabus', $context));
+    }
+
+    /**
+     * Without local/crea:view the entry check rejects the user.
+     *
+     * @coversNothing
+     */
+    public function test_user_without_view_is_rejected(): void {
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $context = \context_system::instance();
+        $roleid = (int)get_config('core', 'defaultuserroleid');
+        assign_capability('local/crea:view', CAP_PROHIBIT, $roleid, $context->id, true);
+        $this->setUser($user);
+
+        $this->expectException(\required_capability_exception::class);
+        require_capability('local/crea:view', $context);
     }
 }
