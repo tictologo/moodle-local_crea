@@ -36,6 +36,7 @@ final class access_matrix_test extends \advanced_testcase {
 
     /**
      * Expected people allowed for each action on VIR-024, active and in development.
+     * Kept as a plain list (not a data provider) so moodle-cs 4.5 reads the coverage of the test.
      *
      * @return array
      */
@@ -73,35 +74,46 @@ final class access_matrix_test extends \advanced_testcase {
      *
      * Criterios: PA-X-001A.
      *
-     * @dataProvider matrix_provider
      * @covers \local_crea\local\access\access_service::can
-     * @param string $action
-     * @param string $level
-     * @param string[] $allowed
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('matrix_provider')]
-    public function test_matrix(string $action, string $level, array $allowed): void {
+    public function test_matrix(): void {
         $this->resetAfterTest();
         $f = new fixture($this->getDataGenerator());
         $f->users['admin'] = get_admin();
 
-        foreach (self::PEOPLE as $person) {
-            $userid = (int)$f->users[$person]->id;
-            $can = $level === 'project'
-                ? access_service::can($action, (int)$f->project->id, 0, $userid)
-                : access_service::can($action, 0, (int)$f->scopea->id, $userid);
-            $this->assertSame(in_array($person, $allowed, true), $can, "$action by $person");
-            if ($can) {
-                $grant = $level === 'project'
-                    ? access_service::authorize($action, (int)$f->project->id, 0, $userid)
-                    : access_service::authorize($action, 0, (int)$f->scopea->id, $userid);
-                $this->assertSame($person, $grant->func);
-                $this->assertSame((int)$f->scopea->id, $grant->scopeid);
-                $this->assertSame((int)$f->enablements[$person]->id, $grant->enablementid);
-                if ($person !== 'leader') {
-                    $this->assertSame((int)$f->assignments[$person]->id, $grant->assignmentid);
-                }
+        foreach (self::matrix_provider() as [$action, $level, $allowed]) {
+            foreach (self::PEOPLE as $person) {
+                $this->check_person($f, $action, $level, $allowed, $person);
             }
+        }
+    }
+
+    /**
+     * Check one action for one person of the fixture.
+     *
+     * @param fixture $f
+     * @param string $action
+     * @param string $level project or scope.
+     * @param string[] $allowed
+     * @param string $person
+     */
+    private function check_person(fixture $f, string $action, string $level, array $allowed, string $person): void {
+        $userid = (int)$f->users[$person]->id;
+        $can = $level === 'project'
+            ? access_service::can($action, (int)$f->project->id, 0, $userid)
+            : access_service::can($action, 0, (int)$f->scopea->id, $userid);
+        $this->assertSame(in_array($person, $allowed, true), $can, "$action by $person");
+        if (!$can) {
+            return;
+        }
+        $grant = $level === 'project'
+            ? access_service::authorize($action, (int)$f->project->id, 0, $userid)
+            : access_service::authorize($action, 0, (int)$f->scopea->id, $userid);
+        $this->assertSame($person, $grant->func);
+        $this->assertSame((int)$f->scopea->id, $grant->scopeid);
+        $this->assertSame((int)$f->enablements[$person]->id, $grant->enablementid);
+        if ($person !== 'leader') {
+            $this->assertSame((int)$f->assignments[$person]->id, $grant->assignmentid);
         }
     }
 
