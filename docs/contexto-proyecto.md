@@ -38,7 +38,7 @@ C01 Centro de dirección · C02 Syllabus y plantillas · C03 Diseño instruccion
 - Calendario hábil propio en America/Bogota.
 
 ## Decisiones abiertas
-D7 familia de plantillas ficticia (propuesta) · D8/DT-6 privacidad frente a evidencias (propuesta aprobada, falta criterio jurídico) · DT-7 respaldo (confirmar con TI) · D9 matrícula en la semilla (etapa 5).
+DT-6 resuelta (6 dic): se conserva toda la información; la Privacy API no borra nada (S3-14). Abiertas: D7 familia de plantillas ficticia (propuesta) · DT-7 respaldo (confirmar con TI) · D9 matrícula en la semilla (etapa 5).
 
 ## Pendiente de Alejandro antes de S4
 Cuenta de servicio con `local/syllabus:readadmitted` y `local/crea:syncsyllabus`; capability `local/syllabus:adoptpackage` en el rol de los líderes.

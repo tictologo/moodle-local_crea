@@ -27,11 +27,9 @@ use core_privacy\local\request\writer;
  * Privacy provider for local_crea (T1 «Privacidad», DT-6).
  *
  * Everything lives in the system context. Export gives the person all their enablements,
- * assignments, acts, presented versions and files. Deletion follows DT-6: enablements, assignments,
- * acts, versions and cited files are formal evidence that other people need (RN-007, RN-019), so
- * they are kept; the person's uncited drafts (draft or withdrawn, never cited) are deleted with their
- * bytes, the only path of CREA that removes a file (S3-4). Preferences, read marks and the notice
- * log arrive with their tables in later sessions. DT-6 still waits for the legal criterion.
+ * assignments, acts, presented versions and files. Deletion deletes nothing: Alejandro decided on
+ * 6 Dec 2026 (DT-6) that all information is kept, because it is part of the contractual record of
+ * the employees who work in CREA. No path of CREA removes a file or a formal record.
  *
  * @package    local_crea
  * @copyright  2026 Universidad Católica Luis Amigó
@@ -270,95 +268,31 @@ class provider implements
     }
 
     /**
-     * Delete all data in a context: every uncited draft (DT-6). Formal records are kept.
+     * Delete all data in a context. Nothing is deleted: everything in CREA is part of the contractual
+     * record of the people who work in it (DT-6, decided by Alejandro on 6 Dec 2026).
      *
      * @param \context $context
      */
     public static function delete_data_for_all_users_in_context(\context $context): void {
-        if ($context->contextlevel != CONTEXT_SYSTEM) {
-            return;
-        }
-        self::delete_uncited_drafts(null);
+        // DT-6: all information is kept.
     }
 
     /**
-     * Delete the data of one user: their uncited drafts (DT-6). Formal records are kept.
+     * Delete the data of one user. Nothing is deleted (DT-6).
      *
      * @param approved_contextlist $contextlist
      */
     public static function delete_data_for_user(approved_contextlist $contextlist): void {
-        foreach ($contextlist->get_contexts() as $context) {
-            if ($context->contextlevel == CONTEXT_SYSTEM) {
-                self::delete_uncited_drafts([(int)$contextlist->get_user()->id]);
-            }
-        }
+        // DT-6: all information is kept.
     }
 
     /**
-     * Delete the data of several users: their uncited drafts (DT-6). Formal records are kept.
+     * Delete the data of several users. Nothing is deleted (DT-6).
      *
      * @param approved_userlist $userlist
      */
     public static function delete_data_for_users(approved_userlist $userlist): void {
-        if ($userlist->get_context()->contextlevel != CONTEXT_SYSTEM) {
-            return;
-        }
-        self::delete_uncited_drafts(array_map('intval', $userlist->get_userids()));
-    }
-
-    /**
-     * Delete drafts that no act ever cited, with their bytes. Cited files are formal evidence and stay.
-     *
-     * @param int[]|null $userids Authors; null = everyone.
-     */
-    private static function delete_uncited_drafts(?array $userids): void {
-        global $DB;
-
-        if ($userids === []) {
-            return;
-        }
-        $select = 'citedbyact IS NULL AND status <> :cited';
-        $params = ['cited' => 'cited'];
-        if ($userids !== null) {
-            [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'u');
-            $select .= " AND userid $insql";
-            $params += $inparams;
-        }
-        foreach ($DB->get_records_select('local_crea_file', $select, $params, 'id ASC', 'id, projectid') as $candidate) {
-            self::delete_uncited_draft((int)$candidate->projectid, (int)$candidate->id);
-        }
-    }
-
-    /**
-     * Delete one draft if, read again under the project lock, it is still a draft no act ever cited
-     * and no correction replaced. The lock is the one of project_guard::write(): a citation in
-     * progress finishes first and the draft then survives (Codex S1–S3 #1).
-     *
-     * @param int $projectid
-     * @param int $fileid
-     * @return bool Whether it was deleted.
-     */
-    public static function delete_uncited_draft(int $projectid, int $fileid): bool {
-        return (bool)\local_crea\local\project\project_guard::service($projectid, function () use ($fileid) {
-            global $DB;
-
-            $file = $DB->get_record('local_crea_file', ['id' => $fileid]);
-            if (!$file || $file->citedbyact !== null || $file->status === 'cited') {
-                return false;
-            }
-            if ($DB->record_exists('local_crea_file', ['replacesid' => $file->id])) {
-                return false;
-            }
-            // Row first, then bytes, both before the lock is released.
-            $DB->delete_records('local_crea_file', ['id' => $file->id]);
-            get_file_storage()->delete_area_files(
-                \context_system::instance()->id,
-                'local_crea',
-                $file->filearea,
-                (int)$file->id
-            );
-            return true;
-        });
+        // DT-6: all information is kept.
     }
 
     /**

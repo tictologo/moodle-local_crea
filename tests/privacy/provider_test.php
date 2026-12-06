@@ -31,8 +31,7 @@ use local_crea\tests\fixture;
 /**
  * Privacy provider of local_crea (T1 «Privacidad», DT-6, D8).
  *
- * Criterios: PA-X-001A (datos de la persona exportables; actos formales conservados), PA-X-009B
- * (solo se borran borradores no citados; lo citado se conserva).
+ * Criterios: PA-X-001A (datos de la persona exportables), PA-X-009B (nada se borra, DT-6).
  *
  * @package    local_crea
  * @category   test
@@ -167,66 +166,30 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     }
 
     /**
-     * Deletion removes only Laura's uncited drafts with their bytes; versions, snapshots, cited files
-     * and acts stay (DT-6, RN-019).
-     *
-     * @covers \local_crea\privacy\provider::delete_data_for_user
-     */
-    public function test_delete_removes_only_uncited_drafts(): void {
-        global $DB;
-        $files = $this->laura_files();
-        $system = \context_system::instance();
-        $acts = $DB->count_records('local_crea_act');
-
-        provider::delete_data_for_user(new approved_contextlist($this->f->users['di'], 'local_crea', [$system->id]));
-        $this->assertFalse($DB->record_exists('local_crea_file', ['id' => $files['draft']->id]));
-        $this->assertFalse($DB->record_exists('local_crea_file', ['id' => $files['withdrawn']->id]));
-        $this->assertNull(file_store::stored_file($files['draft']));
-        $this->assertTrue(file_store::intact($DB->get_record('local_crea_file', ['id' => $files['cited']->id])));
-        $this->assertTrue(snapshot::verify($DB->get_record('local_crea_version', ['id' => $files['version']->id])));
-        $this->assertSame($acts, $DB->count_records('local_crea_act'));
-    }
-
-    /**
-     * A draft selected for deletion and cited by another request before the deletion reaches it
-     * survives with its bytes; deletion shares the project lock with every guarded write
-     * (Codex S1–S3 #1).
+     * Deletion keeps everything, drafts and withdrawn files included (DT-6, decided 6 Dec 2026).
      *
      * Criterios: PA-X-009B.
      *
-     * @covers \local_crea\privacy\provider::delete_uncited_draft
+     * @covers \local_crea\privacy\provider::delete_data_for_user
+     * @covers \local_crea\privacy\provider::delete_data_for_users
+     * @covers \local_crea\privacy\provider::delete_data_for_all_users_in_context
      */
-    public function test_delete_rereads_under_project_lock(): void {
-        global $CFG, $DB;
+    public function test_delete_keeps_drafts_and_files(): void {
+        global $DB;
         $files = $this->laura_files();
-        $pid = (int)$this->f->project->id;
-        // Privacy selected the draft; then Laura cites it in a guarded write.
-        $this->setUser($this->f->users['di']);
-        $draftid = (int)$files['draft']->id;
-        project_guard::write('present', $pid, (int)$this->f->project()->revision, function ($p, grant $g) use ($draftid) {
-            $actid = \local_crea\local\evidence\act_log::record($g->act_fields() + ['objecttype' => 'module',
-                'objectid' => 101, 'objectversion' => 1, 'action' => 'present']);
-            file_store::cite($g, $actid, [$draftid]);
-        });
-        $this->assertFalse(provider::delete_uncited_draft($pid, $draftid));
-        $row = $DB->get_record('local_crea_file', ['id' => $draftid], '*', MUST_EXIST);
-        $this->assertSame('cited', $row->status);
-        $this->assertTrue(file_store::intact($row));
+        $system = \context_system::instance();
+        $before = [$DB->count_records('local_crea_file'), $DB->count_records('local_crea_version'),
+            $DB->count_records('local_crea_act')];
 
-        // While a write holds the project, deletion waits and gives up as busy: nothing is deleted.
-        $CFG->lock_factory = '\\core\\lock\\file_lock_factory';
-        $lock = \core\lock\lock_config::get_lock_factory('local_crea_project')->get_lock('project_' . $pid, 0);
-        $this->assertNotFalse($lock);
-        try {
-            provider::delete_uncited_draft($pid, (int)$files['withdrawn']->id);
-            $this->fail('The project is busy');
-        } catch (\local_crea\local\access\rule_exception $e) {
-            $this->assertSame('busy', $e->rule);
-        } finally {
-            $lock->release();
+        provider::delete_data_for_user(new approved_contextlist($this->f->users['di'], 'local_crea', [$system->id]));
+        provider::delete_data_for_users(new approved_userlist($system, 'local_crea', [(int)$this->f->users['di']->id]));
+        provider::delete_data_for_all_users_in_context($system);
+        $this->assertSame($before, [$DB->count_records('local_crea_file'), $DB->count_records('local_crea_version'),
+            $DB->count_records('local_crea_act')]);
+        foreach (['cited', 'draft', 'withdrawn'] as $key) {
+            $this->assertTrue(file_store::intact($DB->get_record('local_crea_file', ['id' => $files[$key]->id])), $key);
         }
-        $this->assertTrue($DB->record_exists('local_crea_file', ['id' => $files['withdrawn']->id]));
-        $this->assertTrue(provider::delete_uncited_draft($pid, (int)$files['withdrawn']->id));
+        $this->assertTrue(snapshot::verify($DB->get_record('local_crea_version', ['id' => $files['version']->id])));
     }
 
     /**

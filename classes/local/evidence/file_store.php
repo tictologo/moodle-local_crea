@@ -26,7 +26,7 @@ use local_crea\local\project\project_guard;
  * Every file lives in the File API, system context, component local_crea, with itemid = id of its
  * row in local_crea_file (S3-2). States: draft (may be withdrawn by its author), cited (an act cites
  * it; it never changes again) and withdrawn (retired without deleting its bytes). There is no
- * delete and no purge: the only path that removes bytes is the Privacy API for uncited drafts (DT-6).
+ * delete and no purge, not even through the Privacy API (DT-6, S3-14).
  *
  * Every write runs inside project_guard (S3-7): the caller passes the grant it received.
  *
