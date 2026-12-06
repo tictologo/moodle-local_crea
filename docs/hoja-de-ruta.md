@@ -1,6 +1,6 @@
 # Hoja de ruta · CREA MVP 0.5.0
 
-Actualizada: 6 dic 2026 (Bogotá), S1. F1 y F2 completadas (P1–P7 y T1 aprobados); F3 · Base segura en curso.
+Actualizada: 6 dic 2026, 09:15 (Bogotá). F1 y F2 completadas (P1–P7 y T1 aprobados); F3 · Base segura en curso: S1 completada, sigue S2.
 
 Fuente de verdad del avance hacia la liberación 0.5.0 del 15 dic 2026. Plan aprobado: [CREA · Diagnóstico y plan de implementación](https://claude.ai/artifact/MH64oj8PvbaNdfnvLFRbCR). Desde S1 este archivo manda; el documento [CREA · Hoja de ruta y bitácora](https://claude.ai/artifact/AbmL6fdMonBpG9LJLrf3j4) queda como vista para Alejandro y se mantiene en sincronía.
 
@@ -43,7 +43,7 @@ Si hay retraso, primero sale del MVP el cambio de estructura (S18) y luego el es
 | Lun 7 | P6 | Validaciones, observaciones, bloqueos y cambio de estructura (UI-C03-004) | F1 | Aprobado |
 | Mar 8 | P7 | Ajustes de prototipos y aprobación definitiva | F1 | Aprobado |
 | Mar 8 | T1 | Diseño técnico (documento, sin código) | F2 | Aprobado |
-| Dom 6 | S1 | Esqueleto, CI 4.5+5.3, CLAUDE.md, AGENTS.md, fichas de etapa, docs/ | F3 | En curso |
+| Dom 6 | S1 | Esqueleto, CI 4.5+5.3, CLAUDE.md, AGENTS.md, fichas de etapa, docs/ | F3 | Completada |
 | Mié 9 | S2 | Ámbitos, habilitaciones, asignaciones e incompatibilidades | F3 | Pendiente |
 | Mié 9 | S3 | Actos inmutables, versiones y archivos | F3 | Pendiente |
 | Mié 9 | S4 | Iniciativa y programación desde ítems admitidos de Syllabus | F4 | Pendiente |
@@ -105,7 +105,7 @@ Más reciente primero. Horas en Bogotá.
 
 | Fecha | Fase | Avance | Quién |
 | --- | --- | --- | --- |
-| 6 dic 2026, 09:05 | F3 | S1 en curso: esqueleto instalable (`version.php` 4.5–5.3, cuatro capacidades de T1, privacidad, página de entrada, PHPUnit y Behat), CI moodle-plugin-ci en matriz 4.5 + 5.3 con PostgreSQL y MariaDB, reglas del repositorio, fichas de etapa 0–6, T1, prototipos y especificación versionados en `docs/`. Decisiones S1-1 a S1-3. | Claude Code |
+| 6 dic 2026, 09:15 | F3 | S1 completada: [PR 1](https://github.com/tictologo/moodle-local_crea/pull/1) con CI en verde en las cuatro celdas (4.5/8.1/PostgreSQL, 4.5/8.3/MariaDB, 5.3/8.4/PostgreSQL, 5.3/8.4/MariaDB; PHPUnit 4 pruebas, Behat 1 escenario). Esqueleto instalable (`version.php` 4.5–5.3, cuatro capacidades de T1, privacidad, página de entrada), reglas del repositorio, fichas de etapa 0–6, T1, prototipos y especificación versionados en `docs/`. Decisiones S1-1 a S1-3. Traspaso: `docs/traspasos/2026-12-06-S1.md`. | Claude Code |
 | 6 dic 2026, 08:56 | F2 | T1 aprobado por Alejandro con el esquema de 23 tablas y DT-1..DT-7 (DT-6 requiere jurídica; DT-7 confirmar con TI). Puerta de diseño cerrada: https://claude.ai/artifact/1FNuC4f7ss123x2ou68Xoo | Claude Code; aprueba Alejandro |
 | 6 dic 2026, 08:50 | F1 | P6 aprobado por Alejandro sin cambios: https://claude.ai/artifact/V7Ct9b3HftEkZMV9b8nf8S | Claude Code |
 | 6 dic 2026, 01:00 | F1 | P6 publicado (UI-C03-004; PA-C03-007A/B, 008A/B, 009A/B) con 16 escenarios: validación por versión, observaciones con historial inmutable, bloqueos localizados, cambio de estructura con contenido (propone DI, decide supervisor, aplica y comprueba DI). Pendiente de aprobación: https://claude.ai/artifact/V7Ct9b3HftEkZMV9b8nf8S | Claude Code |
