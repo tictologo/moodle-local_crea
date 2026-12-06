@@ -43,6 +43,10 @@ final class snapshot {
     /**
      * Present a new version of an object. Runs inside project_guard::write() with action «present».
      *
+     * The caller (the module and component services of S12 to S16) must have checked that the object
+     * belongs to the granted project before calling: modules and components do not exist yet in S3.
+     * Here only an object that already has versions in another project is refused (S3-3).
+     *
      * @param grant $grant Grant of the write in progress.
      * @param string $objecttype module or component.
      * @param int $objectid
@@ -106,7 +110,11 @@ final class snapshot {
             'actid' => $actid,
         ];
         // The unique index (objecttype, objectid, version) is the last barrier against a race.
-        $version->id = (int)$DB->insert_record('local_crea_version', $version);
+        try {
+            $version->id = (int)$DB->insert_record('local_crea_version', $version);
+        } catch (\dml_write_exception $e) {
+            throw new rule_exception('stale');
+        }
         file_store::store_cited(
             $grant,
             $actid,
@@ -160,7 +168,7 @@ final class snapshot {
             throw new \local_crea\local\access\access_denied();
         }
         $current = self::current($version->objecttype, (int)$version->objectid);
-        if ((int)$current->id !== (int)$version->id) {
+        if (!$current || (int)$current->id !== (int)$version->id) {
             throw new rule_exception('stale');
         }
         return $version;

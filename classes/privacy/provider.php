@@ -331,8 +331,9 @@ class provider implements
             if ($DB->record_exists('local_crea_file', ['replacesid' => $file->id])) {
                 continue;
             }
-            $fs->delete_area_files($contextid, 'local_crea', $file->filearea, (int)$file->id);
+            // Row first: a failure in between leaves an orphan blob for the cron, never a row without bytes.
             $DB->delete_records('local_crea_file', ['id' => $file->id]);
+            $fs->delete_area_files($contextid, 'local_crea', $file->filearea, (int)$file->id);
         }
     }
 

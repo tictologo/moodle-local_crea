@@ -147,8 +147,32 @@ final class file_access_test extends \advanced_testcase {
         $this->assertSame((int)$this->file->id, (int)$act->objectid);
         $this->assertSame($expert, (int)$act->userid);
         $this->assertTrue(act_log::verify($act));
-        // Nobody without authority triggers the check, so the act log cannot be flooded from outside.
+        // Nobody without authority triggers the check, and repeated requests do not flood the act log.
         $this->assertNull($this->resolve((int)$this->f->users['nobody']->id));
+        $this->assertNull($this->resolve($expert));
+        $this->assertNull($this->resolve((int)$this->f->users['leader']->id));
         $this->assertSame(1, $DB->count_records('local_crea_act', ['action' => 'file_altered']));
+    }
+
+    /**
+     * A draft or a withdrawn file is served only to its author; once cited, to the whole project.
+     *
+     * Criterios: PA-X-001B, PA-X-009A.
+     *
+     * @covers \local_crea\local\evidence\file_access::resolve
+     */
+    public function test_drafts_are_personal(): void {
+        $this->setUser($this->f->users['di']);
+        $draft = project_guard::write('edit_design', (int)$this->f->project->id, (int)$this->f->project()->revision,
+            fn($p, grant $g) => file_store::store_draft($g, 'module', 101, 1, 'evidence', 'borrador.pdf', '%PDF-1.4 b'));
+        $args = [(int)$draft->id, 'borrador.pdf'];
+        $this->assertNotNull($this->resolve((int)$this->f->users['di']->id, 'evidence', $args));
+        foreach (['leader', 'expert', 'supervisor'] as $who) {
+            $this->assertNull($this->resolve((int)$this->f->users[$who]->id, 'evidence', $args), "$who cannot read a draft");
+        }
+        project_guard::write('edit_design', (int)$this->f->project->id, (int)$this->f->project()->revision,
+            fn($p, grant $g) => file_store::withdraw($g, (int)$draft->id, 'No se usó (ficticio).'));
+        $this->assertNotNull($this->resolve((int)$this->f->users['di']->id, 'evidence', $args));
+        $this->assertNull($this->resolve((int)$this->f->users['expert']->id, 'evidence', $args));
     }
 }

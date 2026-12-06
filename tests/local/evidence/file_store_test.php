@@ -161,6 +161,9 @@ final class file_store_test extends \advanced_testcase {
         $this->assertSame((int)$a->id, (int)$retry[0]->id);
         $this->assertSame((int)$b->id, (int)$retry[1]->id);
         $this->assertSame($before[0] + 1, $this->counts()[0]);
+        // The same bytes under another name are another file, not a silent rename.
+        $renamed = $this->draft('acta-a-copia.pdf', '%PDF-1.4 acta A (ficticia)');
+        $this->assertNotSame((int)$a->id, (int)$renamed->id);
         foreach ($retry as $row) {
             $this->assertSame('draft', $row->status);
             $this->assertTrue(file_store::intact($row));
@@ -211,6 +214,23 @@ final class file_store_test extends \advanced_testcase {
             $this->fail('A withdrawn file cannot be cited');
         } catch (rule_exception $e) {
             $this->assertSame('withdrawn', $e->rule);
+        }
+
+        // A draft of another object cannot be cited by an act on module 101.
+        $foreign = $this->write('di', 'edit_design', fn(grant $g) => file_store::store_draft(
+            $g,
+            'module',
+            202,
+            1,
+            'evidence',
+            'ajeno.pdf',
+            '%PDF-1.4 ajeno (ficticio)'
+        ));
+        try {
+            $this->write('di', 'present', fn(grant $g) => file_store::cite($g, 1, [(int)$foreign->id], ['module', 101, 1]));
+            $this->fail('A file of another object cannot be cited');
+        } catch (rule_exception $e) {
+            $this->assertSame('otherobject', $e->rule);
         }
 
         $actid = $this->cite([(int)$good->id, (int)$good->id]);

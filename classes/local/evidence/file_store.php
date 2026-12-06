@@ -85,8 +85,8 @@ final class file_store {
     /**
      * Store a draft file from its bytes.
      *
-     * Idempotent (PA-X-003A): if the same bytes are already stored, not withdrawn, for the same
-     * project, object, version and purpose, the existing row is returned and nothing is duplicated.
+     * Idempotent (PA-X-003A): if the same bytes with the same name are already stored, not withdrawn,
+     * for the same project, object, version and purpose, the existing row is returned and nothing is duplicated.
      * When the client declared a size or a SHA-256, bytes that do not match are rejected as
      * incomplete and nothing is recorded (PA-X-003B).
      *
@@ -187,8 +187,9 @@ final class file_store {
      * @param grant $grant
      * @param int $actid
      * @param int[] $fileids
+     * @param array|null $object When given, [objecttype, objectid, objectversion] every file must belong to.
      */
-    public static function cite(grant $grant, int $actid, array $fileids): void {
+    public static function cite(grant $grant, int $actid, array $fileids, ?array $object = null): void {
         global $DB;
 
         self::require_write($grant);
@@ -197,6 +198,10 @@ final class file_store {
             $row = self::get($grant, $fileid);
             if ($row->status === 'withdrawn') {
                 throw new rule_exception('withdrawn');
+            }
+            $belongs = [$row->objecttype, (int)$row->objectid, (int)$row->objectversion];
+            if ($object !== null && $belongs !== [(string)$object[0], (int)$object[1], (int)$object[2]]) {
+                throw new rule_exception('otherobject');
             }
             if ($row->status === 'cited') {
                 // Already cited by an earlier act: it stays as it is (RN-019) and may be cited again.
@@ -357,6 +362,10 @@ final class file_store {
     /**
      * Store bytes as a new file, or return the identical one already stored.
      *
+     * The bytes reach the file directory at once; if the transaction of project_guard rolls back, the
+     * rows of files and local_crea_file disappear and the orphan blob is removed by Moodle's cron, so
+     * nothing of an interrupted attempt is ever served (PA-X-003A).
+     *
      * @param grant $grant
      * @param string $objecttype
      * @param int $objectid
@@ -412,9 +421,11 @@ final class file_store {
             $existing = $DB->get_records_select(
                 'local_crea_file',
                 "projectid = :projectid AND objecttype = :objecttype AND objectid = :objectid
-                 AND objectversion = :objectversion AND purpose = :purpose AND sha256 = :sha256 AND status <> :withdrawn",
+                 AND objectversion = :objectversion AND purpose = :purpose AND sha256 = :sha256 AND filename = :filename
+                 AND status <> :withdrawn",
                 ['projectid' => $grant->projectid, 'objecttype' => $objecttype, 'objectid' => $objectid,
-                    'objectversion' => $objectversion, 'purpose' => $purpose, 'sha256' => $sha, 'withdrawn' => 'withdrawn'],
+                    'objectversion' => $objectversion, 'purpose' => $purpose, 'sha256' => $sha, 'filename' => $filename,
+                    'withdrawn' => 'withdrawn'],
                 'id ASC',
                 '*',
                 0,

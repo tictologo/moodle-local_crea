@@ -96,6 +96,7 @@ $string['rule_invalidfunc'] = 'Función desconocida.';
 $string['rule_notauthor'] = 'Solo quien cargó un borrador puede retirarlo.';
 $string['rule_notcited'] = 'Solo un archivo citado necesita corrección formal; retire el borrador y cárguelo de nuevo.';
 $string['rule_notenabled'] = 'La persona no está habilitada en este ámbito para esa función.';
+$string['rule_otherobject'] = 'El archivo pertenece a otro objeto o versión distinto del que cita el acto.';
 $string['rule_reasonrequired'] = 'El motivo es obligatorio.';
 $string['rule_selfassign'] = 'Nadie puede asignarse a sí mismo.';
 $string['rule_stale'] = 'El proyecto cambió desde que lo abrió. Recárguelo e inténtelo de nuevo.';

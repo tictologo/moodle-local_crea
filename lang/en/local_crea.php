@@ -96,6 +96,7 @@ $string['rule_invalidfunc'] = 'Unknown function.';
 $string['rule_notauthor'] = 'Only the author of a draft can withdraw it.';
 $string['rule_notcited'] = 'Only a cited file needs a formal correction; withdraw the draft and upload it again.';
 $string['rule_notenabled'] = 'The person is not currently enabled in this scope for that function.';
+$string['rule_otherobject'] = 'The file belongs to another object or version than the act cites.';
 $string['rule_reasonrequired'] = 'A reason is required.';
 $string['rule_selfassign'] = 'Nobody can assign themselves.';
 $string['rule_stale'] = 'The project changed since you opened it. Reload it and try again.';

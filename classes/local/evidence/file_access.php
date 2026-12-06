@@ -22,9 +22,10 @@ use local_crea\local\access\access_service;
  * Decides every download of a CREA file (T1 «Archivos», puerta de la etapa 0, S3-6).
  *
  * A file is served only when its row exists, its area and name match the URL, access_service grants
- * «consult» on its project and its bytes still match the recorded SHA-256. Any other case answers
- * the same «not found», so a direct URL reveals neither the project nor the file (RN-008). Altered
- * bytes are never served and leave an act «file_altered».
+ * «consult» on its project, it is cited (a draft or a withdrawn file is served only to its author)
+ * and its bytes still match the recorded SHA-256. Any other case answers the same «not found», so a
+ * direct URL reveals neither the project nor the file (RN-008). Altered bytes are never served and
+ * leave one act «file_altered» per file, however many times it is requested.
  *
  * @package    local_crea
  * @copyright  2026 Universidad Católica Luis Amigó
@@ -57,11 +58,20 @@ final class file_access {
         if (!access_service::can('consult', (int)$row->projectid, 0, $userid)) {
             return null;
         }
+        // Drafts are personal until an act cites them (S3-6).
+        if ($row->status !== 'cited' && (int)$row->userid !== $userid) {
+            return null;
+        }
         $file = file_store::stored_file($row);
         if (!$file) {
             return null;
         }
         if (!file_store::intact($row)) {
+            $known = $DB->record_exists('local_crea_act', ['objecttype' => 'file', 'objectid' => (int)$row->id,
+                'action' => 'file_altered']);
+            if ($known) {
+                return null;
+            }
             act_log::record([
                 'projectid' => (int)$row->projectid,
                 'objecttype' => 'file',
