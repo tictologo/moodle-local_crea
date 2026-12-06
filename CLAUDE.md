@@ -63,6 +63,7 @@ Plugin local de Moodle «CREA - Gestión de la virtualización». Es el expedien
 
 - Una rama y una PR por sesión. Claude fusiona en `main` cuando la CI está en verde (flujo autorizado como en Syllabus); lo que cambie un prototipo o T1 espera la aprobación de Alejandro.
 - Codex revisa código cada 2 o 3 sesiones y aisladamente lo que toca permisos o estructura; Antigravity recorre interfaces al cerrar cada bloque.
+- **Puntos de revisión externa** (regla de Alejandro, 6 dic): Codex al cerrar S3, S9, S15, S18 y F7; Antigravity al cerrar S7, S10 y F7 (tabla en `docs/hoja-de-ruta.md`). La sesión que cierra un punto entrega a Alejandro las instrucciones listas para pegar al agente que toque y lo anota en su traspaso; cada traspaso dice cuál es el próximo punto.
 
 ## Ahorro de contexto
 
