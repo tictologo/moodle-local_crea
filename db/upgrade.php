@@ -47,5 +47,16 @@ function xmldb_local_crea_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120601, 'local', 'crea');
     }
 
+    if ($oldversion < 2026120602) {
+        // S3: fixed versions and files of block 1 (T1, decision S3-1).
+        $file = __DIR__ . '/install.xml';
+        foreach (['local_crea_version', 'local_crea_file'] as $tablename) {
+            if (!$dbman->table_exists($tablename)) {
+                $dbman->install_one_table_from_xmldb_file($file, $tablename);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026120602, 'local', 'crea');
+    }
+
     return true;
 }

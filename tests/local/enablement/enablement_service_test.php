@@ -24,7 +24,7 @@ use local_crea\tests\fixture;
 /**
  * Scopes and enablements by scope and function (D6, RF-C01-004, RN-005).
  *
- * Criterios: PA-X-001A, PA-X-001B.
+ * Criterios: PA-X-001A, PA-X-001B, PA-X-002B.
  *
  * @package    local_crea
  * @category   test
@@ -46,6 +46,8 @@ final class enablement_service_test extends \advanced_testcase {
     public function test_admin_creates_scope_and_enables(): void {
         global $DB;
         $this->resetAfterTest();
+        // Enablement changes are the outermost transaction (S2-12).
+        $this->preventResetByRollback();
         $this->setAdminUser();
         $marta = $this->getDataGenerator()->create_user(['firstname' => 'Marta', 'lastname' => 'Salazar (ficticio)']);
 
@@ -72,6 +74,8 @@ final class enablement_service_test extends \advanced_testcase {
      */
     public function test_enablement_alone_gives_no_project_access(): void {
         $this->resetAfterTest();
+        // Enablement changes are the outermost transaction (S2-12).
+        $this->preventResetByRollback();
         $this->setAdminUser();
         $f = new fixture($this->getDataGenerator());
         $elena = (int)$f->users['nobody']->id;
@@ -94,6 +98,8 @@ final class enablement_service_test extends \advanced_testcase {
     public function test_revoke(): void {
         global $DB;
         $this->resetAfterTest();
+        // Enablement changes are the outermost transaction (S2-12).
+        $this->preventResetByRollback();
         $this->setAdminUser();
         $f = new fixture($this->getDataGenerator());
         $id = (int)$f->enablements['di']->id;
@@ -172,5 +178,67 @@ final class enablement_service_test extends \advanced_testcase {
         }
         $this->expectException(\dml_missing_record_exception::class);
         enablement_service::grant((int)$f->scopeb->id + 1000, (int)$f->users['nobody']->id, 'di');
+    }
+
+    /**
+     * Grant and revoke share one lock per person, scope and function and refuse an outer transaction,
+     * where the lock would be released before the real commit (S2-12, Codex S1–S3 #2 and #3).
+     *
+     * Criterios: PA-X-002B.
+     *
+     * @covers \local_crea\local\enablement\enablement_service::grant
+     * @covers \local_crea\local\enablement\enablement_service::revoke
+     */
+    public function test_grant_and_revoke_are_serialised(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+        $this->setAdminUser();
+        $f = new fixture($this->getDataGenerator());
+        $scopeid = (int)$f->scopea->id;
+        $elena = (int)$f->users['nobody']->id;
+        $acts = $DB->count_records('local_crea_act');
+
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            enablement_service::grant($scopeid, $elena, 'ev', 'Dentro de otra transacción.');
+            $this->fail('An outer transaction is refused');
+        } catch (\coding_exception $e) {
+            $this->assertSame($acts, $DB->count_records('local_crea_act'));
+        }
+        try {
+            enablement_service::revoke((int)$f->enablements['di']->id, 'Dentro de otra transacción.');
+            $this->fail('An outer transaction is refused');
+        } catch (\coding_exception $e) {
+            $this->assertSame(0, (int)$DB->get_field('local_crea_enablement', 'timerevoked', ['id' => $f->enablements['di']->id]));
+        }
+        $transaction->allow_commit();
+
+        // Another request holds the key of Elena as EV in scope A: neither grant nor revoke of that key runs.
+        // File locks are not re-entrant inside one process, so a held lock behaves like another request.
+        $CFG->lock_factory = '\\core\\lock\\file_lock_factory';
+        $lock = \core\lock\lock_config::get_lock_factory('local_crea_enablement')->get_lock("enablement_{$scopeid}_{$elena}_ev", 0);
+        $this->assertNotFalse($lock);
+        try {
+            try {
+                enablement_service::grant($scopeid, $elena, 'ev', 'Mientras otra petición escribe.');
+                $this->fail('The key is busy');
+            } catch (rule_exception $e) {
+                $this->assertSame('busy', $e->rule);
+            }
+        } finally {
+            $lock->release();
+        }
+        $id = enablement_service::grant($scopeid, $elena, 'ev', 'Habilitación (ficticia).');
+        try {
+            enablement_service::grant($scopeid, $elena, 'ev', 'Repetida.');
+            $this->fail('Duplicate');
+        } catch (rule_exception $e) {
+            $this->assertSame('duplicate', $e->rule);
+        }
+        $this->assertSame(1, $DB->count_records('local_crea_enablement', ['scopeid' => $scopeid, 'userid' => $elena,
+            'func' => 'ev']));
+        enablement_service::revoke($id, 'Retiro (ficticio).');
+        $this->assertNull(access_service::current_enablement($scopeid, $elena, ['ev']));
     }
 }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/crea/db" VERSION="20261206" COMMENT="XMLDB file for local_crea (T1, bloque 1: núcleo, ámbitos, asignaciones y actos)"
+<XMLDB PATH="local/crea/db" VERSION="20261206" COMMENT="XMLDB file for local_crea (T1, bloque 1: núcleo, ámbitos, asignaciones, actos, versiones y archivos)"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -150,6 +150,65 @@
         <INDEX NAME="projectid_timecreated" UNIQUE="false" FIELDS="projectid, timecreated"/>
         <INDEX NAME="objecttype_objectid_action" UNIQUE="false" FIELDS="objecttype, objectid, action"/>
         <INDEX NAME="userid" UNIQUE="false" FIELDS="userid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_crea_version" COMMENT="Fixed version of a module or cross-cutting component (T1, DT-2, RN-010). Content is never updated.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="projectid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="objecttype" TYPE="char" LENGTH="30" NOTNULL="true" SEQUENCE="false" COMMENT="module or component."/>
+        <FIELD NAME="objectid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="version" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="1, 2, 3... per object."/>
+        <FIELD NAME="snapshot" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="Canonical JSON of the presented content."/>
+        <FIELD NAME="sha256" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false" COMMENT="SHA-256 of snapshot."/>
+        <FIELD NAME="presentedby" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timepresented" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="presented" SEQUENCE="false" COMMENT="presented, approved, returned or superseded. Only column a later act may change (S3-3)."/>
+        <FIELD NAME="changeclass" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="initial" SEQUENCE="false" COMMENT="initial, editorial, didactic, evaluative, tutoring or resource (P5)."/>
+        <FIELD NAME="actid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The present act that fixed this version."/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="projectid" TYPE="foreign" FIELDS="projectid" REFTABLE="local_crea_project" REFFIELDS="id"/>
+        <KEY NAME="presentedby" TYPE="foreign" FIELDS="presentedby" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="actid" TYPE="foreign" FIELDS="actid" REFTABLE="local_crea_act" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="objecttype_objectid_version" UNIQUE="true" FIELDS="objecttype, objectid, version"/>
+        <INDEX NAME="projectid" UNIQUE="false" FIELDS="projectid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_crea_file" COMMENT="One row per file of CREA in the File API (T1 «Archivos», RN-018, RN-019). Cited files never change.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" COMMENT="Also the itemid of the file in the File API (S3-2)."/>
+        <FIELD NAME="projectid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="objecttype" TYPE="char" LENGTH="30" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="objectid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="objectversion" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="purpose" TYPE="char" LENGTH="30" NOTNULL="true" SEQUENCE="false" COMMENT="snapshot, evidence, curricular_pdf, curricular_package or template_package."/>
+        <FIELD NAME="filearea" TYPE="char" LENGTH="30" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="filename" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="contenthash" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="SHA-1 of the File API."/>
+        <FIELD NAME="sha256" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="filesize" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="mimetype" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Author. Never changes, not even on reassignment (PA-X-009B)."/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="draft" SEQUENCE="false" COMMENT="draft, cited or withdrawn."/>
+        <FIELD NAME="citedbyact" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="replacesid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="File this one corrects; the old one is kept."/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="projectid" TYPE="foreign" FIELDS="projectid" REFTABLE="local_crea_project" REFFIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="citedbyact" TYPE="foreign" FIELDS="citedbyact" REFTABLE="local_crea_act" REFFIELDS="id"/>
+        <KEY NAME="replacesid" TYPE="foreign" FIELDS="replacesid" REFTABLE="local_crea_file" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="projectid_purpose" UNIQUE="false" FIELDS="projectid, purpose"/>
+        <INDEX NAME="objecttype_objectid" UNIQUE="false" FIELDS="objecttype, objectid"/>
       </INDEXES>
     </TABLE>
   </TABLES>

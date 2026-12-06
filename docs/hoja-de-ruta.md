@@ -1,6 +1,6 @@
 # Hoja de ruta · CREA MVP 0.5.0
 
-Actualizada: 6 dic 2026, 10:10 (Bogotá). F1 y F2 completadas (P1–P7 y T1 aprobados); F3 · Base segura en curso: S1 y S2 completadas, sigue S3.
+Actualizada: 6 dic 2026, 14:15 (Bogotá). F1 y F2 completadas (P1–P7 y T1 aprobados); F3 · Base segura en curso: S1 y S2 completadas; S3 completada con [PR 3](https://github.com/tictologo/moodle-local_crea/pull/3) abierta. F3 se cierra al fusionar la PR 3, después de la revisión de seguridad de Codex S1–S3.
 
 Fuente de verdad del avance hacia la liberación 0.5.0 del 15 dic 2026. Plan aprobado: [CREA · Diagnóstico y plan de implementación](https://claude.ai/artifact/MH64oj8PvbaNdfnvLFRbCR). Desde S1 este archivo manda; el documento [CREA · Hoja de ruta y bitácora](https://claude.ai/artifact/AbmL6fdMonBpG9LJLrf3j4) queda como vista para Alejandro y se mantiene en sincronía.
 
@@ -45,7 +45,7 @@ Si hay retraso, primero sale del MVP el cambio de estructura (S18) y luego el es
 | Mar 8 | T1 | Diseño técnico (documento, sin código) | F2 | Aprobado |
 | Dom 6 | S1 | Esqueleto, CI 4.5+5.3, CLAUDE.md, AGENTS.md, fichas de etapa, docs/ | F3 | Completada |
 | Dom 6 | S2 | Ámbitos, habilitaciones, asignaciones e incompatibilidades | F3 | Completada (PR 2) |
-| Mié 9 | S3 | Actos inmutables, versiones y archivos | F3 | Pendiente |
+| Mié 9 | S3 | Actos inmutables, versiones y archivos | F3 | Completada (PR 3 abierta) |
 | Mié 9 | S4 | Iniciativa y programación desde ítems admitidos de Syllabus | F4 | Pendiente |
 | Jue 10 | S5 | Vista Proyectos e indicadores | F4 | Pendiente |
 | Jue 10 | S6 | Compromisos, calendario hábil y reprogramación | F4 | Pendiente |
@@ -119,6 +119,8 @@ Más reciente primero. Horas en Bogotá.
 
 | Fecha | Fase | Avance | Quién |
 | --- | --- | --- | --- |
+| 6 dic 2026, 15:10 | F3 | Revisión de Codex S1–S3 ([PR 4](https://github.com/tictologo/moodle-local_crea/pull/4)): 1 bloqueante y 6 mayores, corregidos en la PR 3 con pruebas (S3-10 a S3-13). Alejandro resolvió DT-6: se conserva toda la información (S3-14). Fusión autorizada por Alejandro con CI en verde. | Claude Code |
+| 6 dic 2026, 14:15 | F3 | S3 completada: [PR 3](https://github.com/tictologo/moodle-local_crea/pull/3) «versiones fijas, archivos con huella y descargas por la política de acceso». Tablas `local_crea_version` y `local_crea_file` (0.3.0, upgrade 2026120602); `evidence/snapshot`, `file_store` y `file_access`; `local_crea_pluginfile()` en `lib.php`; privacidad de versiones y archivos (solo borra borradores nunca citados, DT-6). 57 pruebas PHPUnit con 1088 aserciones en local (Moodle 4.5.17 + PostgreSQL 16). PA cubiertas: PA-X-002A/B, PA-X-003A/B, PA-X-009A/B, PA-X-010A/B y la puerta de la etapa 0 (URL directa sin autoridad rechazada, `file_access_test`). CI en verde en el head b562deb en las cuatro celdas (4.5/8.1/PostgreSQL, 4.5/8.3/MariaDB, 5.3/8.4/PostgreSQL, 5.3/8.4/MariaDB) más `syllabus-contract`. Revisión `control-calidad` atendida en el commit 4d2ee84 (borradores solo para su autor, un acto `file_altered` por archivo, citar con objeto, idempotencia con nombre, choque de índice tratado como stale, privacidad antes que bytes). Decisiones S3-1 a S3-9. Pendiente de fusión: revisión de Codex S1–S3 y sus ajustes (decisión de Alejandro, 6 dic 14:01). Abiertos: `snapshot::present` no verifica que el objeto sea del proyecto (lo hará el servicio que llame, S12–S16); tipo de archivo validado por extensión; phpmd con `continue-on-error` desde S1. Traspaso: `docs/traspasos/2026-12-06-S3.md` (pendiente de escribir por la sesión). | Claude Code |
 | 6 dic 2026, 10:10 | F3 | S2 completada: [PR 2](https://github.com/tictologo/moodle-local_crea/pull/2). Tablas `scope`, `enablement`, `project`, `assignment` y `act`; `access_service` con matriz de 23 actos; servicios de ámbito, habilitación y asignación con incompatibilidades, autoría histórica y revisión con lock; actos con huella SHA-256; privacidad completa (DT-6). 38 pruebas PHPUnit con 638 aserciones (PA-X-001A/B, PA-C01-004A/B, PA-X-002B). CI en verde en el head 9045ae3 en las cuatro celdas (4.5/8.1/PostgreSQL, 4.5/8.3/MariaDB, 5.3/8.4/PostgreSQL, 5.3/8.4/MariaDB) más `syllabus-contract`; PR 2 abierta, pendiente de fusión. Revisión `control-calidad` atendida. Decisiones S2-1 a S2-12; puntos de revisión externa agregados. Traspaso: `docs/traspasos/2026-12-06-S2.md`. | Claude Code |
 | 6 dic 2026, 09:15 | F3 | S1 completada: [PR 1](https://github.com/tictologo/moodle-local_crea/pull/1) con CI en verde en las cuatro celdas (4.5/8.1/PostgreSQL, 4.5/8.3/MariaDB, 5.3/8.4/PostgreSQL, 5.3/8.4/MariaDB; PHPUnit 4 pruebas, Behat 1 escenario). Esqueleto instalable (`version.php` 4.5–5.3, cuatro capacidades de T1, privacidad, página de entrada), reglas del repositorio, fichas de etapa 0–6, T1, prototipos y especificación versionados en `docs/`. Decisiones S1-1 a S1-3. Traspaso: `docs/traspasos/2026-12-06-S1.md`. | Claude Code |
 | 6 dic 2026, 08:56 | F2 | T1 aprobado por Alejandro con el esquema de 23 tablas y DT-1..DT-7 (DT-6 requiere jurídica; DT-7 confirmar con TI). Puerta de diseño cerrada: https://claude.ai/artifact/1FNuC4f7ss123x2ou68Xoo | Claude Code; aprueba Alejandro |

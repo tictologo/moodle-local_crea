@@ -27,10 +27,9 @@ use core_privacy\local\request\writer;
  * Privacy provider for local_crea (T1 «Privacidad», DT-6).
  *
  * Everything lives in the system context. Export gives the person all their enablements,
- * assignments and acts. Deletion follows DT-6: enablements, assignments and acts are formal
- * evidence that other people need (RN-007, RN-019), so they are kept; the non formal data that
- * DT-6 allows to delete (preferences, read marks, notice log, uncited drafts) arrives with its
- * tables in later sessions and is deleted here then. DT-6 still waits for the legal criterion.
+ * assignments, acts, presented versions and files. Deletion deletes nothing: Alejandro decided on
+ * 6 Dec 2026 (DT-6) that all information is kept, because it is part of the contractual record of
+ * the employees who work in CREA. No path of CREA removes a file or a formal record.
  *
  * @package    local_crea
  * @copyright  2026 Universidad Católica Luis Amigó
@@ -47,6 +46,8 @@ class provider implements
         'local_crea_project' => ['usermodified'],
         'local_crea_assignment' => ['userid', 'assignedby'],
         'local_crea_act' => ['userid'],
+        'local_crea_version' => ['presentedby'],
+        'local_crea_file' => ['userid'],
     ];
 
     /**
@@ -97,6 +98,19 @@ class provider implements
             'payload' => 'privacy:metadata:act:payload',
             'timecreated' => 'privacy:metadata:act:timecreated',
         ], 'privacy:metadata:act');
+        $collection->add_database_table('local_crea_version', [
+            'presentedby' => 'privacy:metadata:version:presentedby',
+            'timepresented' => 'privacy:metadata:version:timepresented',
+            'snapshot' => 'privacy:metadata:version:snapshot',
+        ], 'privacy:metadata:version');
+        $collection->add_database_table('local_crea_file', [
+            'userid' => 'privacy:metadata:file:userid',
+            'purpose' => 'privacy:metadata:file:purpose',
+            'filename' => 'privacy:metadata:file:filename',
+            'status' => 'privacy:metadata:file:status',
+            'timemodified' => 'privacy:metadata:timemodified',
+        ], 'privacy:metadata:file');
+        $collection->add_subsystem_link('core_files', [], 'privacy:metadata:filearea');
         return $collection;
     }
 
@@ -213,34 +227,72 @@ class provider implements
                     'local_crea'
                 )]), (object)['acts' => $data]);
             }
+
+            $versions = $DB->get_records('local_crea_version', ['presentedby' => $userid], 'id ASC');
+            $data = array_values(array_map(fn($v) => (object)[
+                'projectid' => (int)$v->projectid,
+                'objecttype' => $v->objecttype,
+                'objectid' => (int)$v->objectid,
+                'version' => (int)$v->version,
+                'sha256' => $v->sha256,
+                'changeclass' => $v->changeclass,
+                'timepresented' => \core_privacy\local\request\transform::datetime($v->timepresented),
+            ], $versions));
+            if ($data) {
+                writer::with_context($context)->export_data(array_merge($base, [get_string(
+                    'privacy:versions',
+                    'local_crea'
+                )]), (object)['versions' => $data]);
+            }
+
+            $files = $DB->get_records('local_crea_file', ['userid' => $userid], 'id ASC');
+            $filespath = array_merge($base, [get_string('privacy:files', 'local_crea')]);
+            $data = [];
+            foreach ($files as $f) {
+                $data[] = (object)[
+                    'projectid' => (int)$f->projectid,
+                    'objecttype' => $f->objecttype,
+                    'objectid' => (int)$f->objectid,
+                    'purpose' => $f->purpose,
+                    'filename' => $f->filename,
+                    'sha256' => $f->sha256,
+                    'status' => $f->status,
+                    'timecreated' => \core_privacy\local\request\transform::datetime($f->timecreated),
+                ];
+                writer::with_context($context)->export_area_files($filespath, 'local_crea', $f->filearea, (int)$f->id);
+            }
+            if ($data) {
+                writer::with_context($context)->export_data($filespath, (object)['files' => $data]);
+            }
         }
     }
 
     /**
-     * Delete all data in a context. Formal records are kept (DT-6): nothing to delete yet.
+     * Delete all data in a context. Nothing is deleted: everything in CREA is part of the contractual
+     * record of the people who work in it (DT-6, decided by Alejandro on 6 Dec 2026).
      *
      * @param \context $context
      */
     public static function delete_data_for_all_users_in_context(\context $context): void {
-        // DT-6: enablements, assignments and acts are formal evidence and are kept.
+        // DT-6: all information is kept.
     }
 
     /**
-     * Delete the data of one user. Formal records are kept (DT-6): nothing to delete yet.
+     * Delete the data of one user. Nothing is deleted (DT-6).
      *
      * @param approved_contextlist $contextlist
      */
     public static function delete_data_for_user(approved_contextlist $contextlist): void {
-        // DT-6: enablements, assignments and acts are formal evidence and are kept.
+        // DT-6: all information is kept.
     }
 
     /**
-     * Delete the data of several users. Formal records are kept (DT-6): nothing to delete yet.
+     * Delete the data of several users. Nothing is deleted (DT-6).
      *
      * @param approved_userlist $userlist
      */
     public static function delete_data_for_users(approved_userlist $userlist): void {
-        // DT-6: enablements, assignments and acts are formal evidence and are kept.
+        // DT-6: all information is kept.
     }
 
     /**
