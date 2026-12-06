@@ -1,0 +1,47 @@
+# Contexto del proyecto (memoria compartida)
+
+Memoria del proyecto **legible por cualquier agente** (Claude Code, Codex, Antigravity). Si algo aquí contradice `docs/decisiones.md`, prevalece el registro de decisiones.
+
+Última sincronización: 2026-12-06 (S1).
+
+## Producto
+- **CREA - Gestión de la virtualización** (`local_crea`), plugin local de Moodle para la Universidad Católica Luis Amigó. Gestiona la virtualización de cursos desde la demanda hasta «Recibido conforme por Experiencia Virtual».
+- Responsable del producto: Alejandro. Idioma de trabajo: español.
+- Repositorio: `tictologo/moodle-local_crea`. Entorno de pruebas: Moodle 4.5 local (Laragon) con el plugin en `moodle/local/crea`; en el mismo sitio están `local_syllabus`, commander, reminders, mail, easycustmenu y moodlecheck.
+- Especificación: CREA 1.0, copia fija en `docs/fuentes/` (documentos 01–08, componentes C01–C07 y prototipo `virtualizacion_v2_33.html`). 60 requisitos, 60 historias, 144 escenarios de aceptación (PA), 30 reglas (RN) y 21 interfaces (UI). No se edita; las fichas de `docs/etapas/` citan sus IDs.
+
+## Componentes de la versión 1
+C01 Centro de dirección · C02 Syllabus y plantillas · C03 Diseño instruccional · C04 Recursos, guiones y producción · C05 Semilla y construcción Moodle · C06 Validación y recepción EV · C07 Notificaciones y calendario. Fuera: repositorio institucional, Apolo, entrega al cliente y apertura de oferta (RN-024).
+
+## Funciones
+| Función | Hace | No puede |
+| --- | --- | --- |
+| Diseñador instruccional (DI) | Dirige el proyecto; único que edita diseño, contenidos, actividades y guiones (RN-002); presenta versiones, construye en la semilla, emite el encargo a EV | Validar su propio diseño ni ser experto, supervisor o EV en el mismo proyecto (RN-005, RN-009) |
+| Experto temático | Valida la disciplina sobre un objeto y una versión, con evidencia | Editar el diseño; su lectura no aprueba (RN-012) |
+| Líder del ámbito / supervisor designado | Líder: registra, programa, asigna, publica plantillas y calendario. Supervisor: valida la pedagogía y decide actos sobre el proyecto (D5) | Editar diseño; ser supervisor donde es DI (RN-003) |
+| Experiencia Virtual (EV) | Entra solo por encargo nominal; 12 controles; ajustes técnicos; «Listo para entrega» y recepción conforme | Acceder antes del encargo o tener otra función en el proyecto (RN-004, RN-009) |
+
+## Etapa y plan
+- Plan aprobado el 5 dic 2026: https://claude.ai/artifact/MH64oj8PvbaNdfnvLFRbCR. MVP opción B, liberación 0.5.0 el 15 dic 2026 (P1).
+- **Etapa de desarrollo desde el 6 dic 2026.** Puerta de diseño cerrada: prototipos P1–P6 aprobados (`docs/prototipos/`) y diseño técnico T1 aprobado (`docs/diseno/t1-diseno-tecnico.md`, 23 tablas MVP, DT-1..DT-7). S1 creó el esqueleto instalable y la CI 4.5 + 5.3.
+- Avance y sesiones: `docs/hoja-de-ruta.md`. Etapas 0–6: `docs/etapas/`.
+
+## Integración con Syllabus
+- Syllabus (`tictologo/moodle-local_syllabus`, 1.0.5) publicó el contrato 1.3.0 con «Virtualización», que es CREA (`docs/diseno/contrato-virtualizacion.md` en ese repositorio).
+- CREA depende de `local_syllabus` y usa solo su API pública (`request::get_admitted`, `package::get`, `package::adopt`) y sus hooks `project_status_requested` y `project_access_requested`. Nunca lee sus tablas.
+- El ítem admitido crea la iniciativa; el paquete fijado es la fuente curricular (D1). La propuesta de módulos y tipología de Syllabus es editable por el DI (D2). Recepción CREA = líder del ámbito (D4).
+
+## Reglas técnicas clave
+- Moodle 4.5 + 5.3, PostgreSQL y MariaDB, moodle-plugin-ci en verde (D3).
+- Capacidades solo `view`, `enable`, `configure`, `syncsyllabus` en contexto de sistema; la autoridad sale de habilitaciones y asignaciones (`doanything = false`).
+- Política de acceso central en cada acción; actos formales solo de inserción; instantáneas congeladas con hash SHA-256; token de concurrencia e idempotencia; identidades estables (la posición nunca es identidad).
+- Calendario hábil propio en America/Bogota.
+
+## Decisiones abiertas
+D7 familia de plantillas ficticia (propuesta) · D8/DT-6 privacidad frente a evidencias (propuesta aprobada, falta criterio jurídico) · DT-7 respaldo (confirmar con TI) · D9 matrícula en la semilla (etapa 5).
+
+## Pendiente de Alejandro antes de S4
+Cuenta de servicio con `local/syllabus:readadmitted` y `local/crea:syncsyllabus`; capability `local/syllabus:adoptpackage` en el rol de los líderes.
+
+## Agentes
+Claude Code desarrolla y fusiona con CI en verde; Codex revisa código; Antigravity prueba interfaces. Instrucciones externas en `AGENTS.md`; informes en `docs/revisiones/<herramienta>/`.
