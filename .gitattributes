@@ -1,0 +1,11 @@
+# Lo que no se publica en el paquete del plugin (git archive / zip de liberación).
+# La documentación, los prototipos y las instrucciones de agentes no deben quedar
+# servidos por la web desde la carpeta del plugin en producción.
+/.claude export-ignore
+/.github export-ignore
+/docs export-ignore
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore
+/GEMINI.md export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
