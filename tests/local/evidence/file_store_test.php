@@ -397,8 +397,15 @@ final class file_store_test extends \advanced_testcase {
             $this->assertSame('filesize', $e->rule);
         }
 
-        $grant = new grant('edit_design', 'di', (int)$this->f->users['di']->id, (int)$this->f->scopea->id,
-            (int)$this->f->project->id, null, null);
+        $grant = new grant(
+            'edit_design',
+            'di',
+            (int)$this->f->users['di']->id,
+            (int)$this->f->scopea->id,
+            (int)$this->f->project->id,
+            null,
+            null
+        );
         $this->expectException(\coding_exception::class);
         file_store::store_draft($grant, 'module', 101, 1, 'evidence', 'a.pdf', 'x');
     }

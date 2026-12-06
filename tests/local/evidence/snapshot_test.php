@@ -278,8 +278,15 @@ final class snapshot_test extends \advanced_testcase {
 
         $version = $this->present(0, $this->module());
         // A grant on another project does not see this version.
-        $other = new grant('validate_discipline', 'expert', (int)$this->f->users['expert']->id,
-            (int)$this->f->scopeb->id, (int)$this->f->otherproject->id, null, null);
+        $other = new grant(
+            'validate_discipline',
+            'expert',
+            (int)$this->f->users['expert']->id,
+            (int)$this->f->scopeb->id,
+            (int)$this->f->otherproject->id,
+            null,
+            null
+        );
         $tampered = clone $version;
         $tampered->snapshot = str_replace('Fundamentos', 'Fundamentos alterados', $tampered->snapshot);
         $this->assertFalse(snapshot::verify($tampered));
@@ -293,8 +300,15 @@ final class snapshot_test extends \advanced_testcase {
      * @covers \local_crea\local\evidence\snapshot::present
      */
     public function test_present_requires_guard(): void {
-        $grant = new grant('present', 'di', (int)$this->f->users['di']->id, (int)$this->f->scopea->id,
-            (int)$this->f->project->id, (int)$this->f->assignments['di']->id, null);
+        $grant = new grant(
+            'present',
+            'di',
+            (int)$this->f->users['di']->id,
+            (int)$this->f->scopea->id,
+            (int)$this->f->project->id,
+            (int)$this->f->assignments['di']->id,
+            null
+        );
         $this->expectException(\coding_exception::class);
         snapshot::present($grant, 'module', self::MODULE, $this->module());
     }

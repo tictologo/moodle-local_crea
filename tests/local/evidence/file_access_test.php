@@ -67,7 +67,12 @@ final class file_access_test extends \advanced_testcase {
      * @param \context|null $context
      * @return \stored_file|null
      */
-    private function resolve(int $userid, string $area = 'evidence', ?array $args = null, ?\context $context = null): ?\stored_file {
+    private function resolve(
+        int $userid,
+        string $area = 'evidence',
+        ?array $args = null,
+        ?\context $context = null
+    ): ?\stored_file {
         return file_access::resolve(
             $context ?? \context_system::instance(),
             $area,
@@ -163,15 +168,16 @@ final class file_access_test extends \advanced_testcase {
      */
     public function test_drafts_are_personal(): void {
         $this->setUser($this->f->users['di']);
-        $draft = project_guard::write('edit_design', (int)$this->f->project->id, (int)$this->f->project()->revision,
-            fn($p, grant $g) => file_store::store_draft($g, 'module', 101, 1, 'evidence', 'borrador.pdf', '%PDF-1.4 b'));
+        $pid = (int)$this->f->project->id;
+        $store = fn($p, grant $g) => file_store::store_draft($g, 'module', 101, 1, 'evidence', 'borrador.pdf', '%PDF-1.4 b');
+        $draft = project_guard::write('edit_design', $pid, (int)$this->f->project()->revision, $store);
         $args = [(int)$draft->id, 'borrador.pdf'];
         $this->assertNotNull($this->resolve((int)$this->f->users['di']->id, 'evidence', $args));
         foreach (['leader', 'expert', 'supervisor'] as $who) {
             $this->assertNull($this->resolve((int)$this->f->users[$who]->id, 'evidence', $args), "$who cannot read a draft");
         }
-        project_guard::write('edit_design', (int)$this->f->project->id, (int)$this->f->project()->revision,
-            fn($p, grant $g) => file_store::withdraw($g, (int)$draft->id, 'No se usó (ficticio).'));
+        $withdraw = fn($p, grant $g) => file_store::withdraw($g, (int)$draft->id, 'No se usó (ficticio).');
+        project_guard::write('edit_design', $pid, (int)$this->f->project()->revision, $withdraw);
         $this->assertNotNull($this->resolve((int)$this->f->users['di']->id, 'evidence', $args));
         $this->assertNull($this->resolve((int)$this->f->users['expert']->id, 'evidence', $args));
     }

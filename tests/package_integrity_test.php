@@ -63,6 +63,8 @@ final class package_integrity_test extends \advanced_testcase {
      * availability is invented; production code carries none of the fictitious values.
      *
      * Criterios: PA-X-010A.
+     *
+     * @coversNothing
      */
     public function test_no_fictitious_values_in_production(): void {
         global $DB;
@@ -87,6 +89,8 @@ final class package_integrity_test extends \advanced_testcase {
      * fictitious data of the tests is labelled as such (D7, rule 6 of CLAUDE.md).
      *
      * Criterios: PA-X-010B.
+     *
+     * @coversNothing
      */
     public function test_prototype_names_are_not_permissions(): void {
         $this->resetAfterTest();
