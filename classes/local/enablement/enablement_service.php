@@ -62,39 +62,47 @@ final class enablement_service {
             throw new \invalid_parameter_exception('timeend must be after timestart');
         }
 
-        $open = $DB->record_exists_select(
-            'local_crea_enablement',
-            'scopeid = :scopeid AND userid = :userid AND func = :func AND timerevoked = 0 AND (timeend = 0 OR timeend > :now)',
-            ['scopeid' => $scopeid, 'userid' => $userid, 'func' => $func, 'now' => $now]
-        );
-        if ($open) {
-            throw new rule_exception('duplicate');
-        }
+        self::require_no_transaction();
         $reason = clean_param($reason, PARAM_TEXT);
-        $transaction = $DB->start_delegated_transaction();
-        $id = (int)$DB->insert_record('local_crea_enablement', (object)[
-            'scopeid' => $scopeid,
-            'userid' => $userid,
-            'func' => $func,
-            'timestart' => $timestart,
-            'timeend' => $timeend,
-            'grantedby' => $USER->id,
-            'reason' => $reason,
-            'timecreated' => $now,
-            'timemodified' => $now,
-        ]);
-        act_log::record([
-            'scopeid' => $scopeid,
-            'objecttype' => 'enablement',
-            'objectid' => $id,
-            'action' => 'enable',
-            'func' => 'admin',
-            'userid' => $USER->id,
-            'reason' => $reason,
-            'payload' => ['after' => ['userid' => $userid, 'func' => $func, 'timestart' => $timestart,
-                'timeend' => $timeend]],
-        ]);
-        $transaction->allow_commit();
+        // The same key as revoke(): a grant and a revoke of the same person, scope and function never
+        // interleave, and the duplicate check runs inside the lock (S2-12, Codex S1–S3 #2).
+        $lock = self::lock(self::key($scopeid, $userid, $func));
+        try {
+            $open = $DB->record_exists_select(
+                'local_crea_enablement',
+                'scopeid = :scopeid AND userid = :userid AND func = :func AND timerevoked = 0 AND (timeend = 0 OR timeend > :now)',
+                ['scopeid' => $scopeid, 'userid' => $userid, 'func' => $func, 'now' => $now]
+            );
+            if ($open) {
+                throw new rule_exception('duplicate');
+            }
+            $transaction = $DB->start_delegated_transaction();
+            $id = (int)$DB->insert_record('local_crea_enablement', (object)[
+                'scopeid' => $scopeid,
+                'userid' => $userid,
+                'func' => $func,
+                'timestart' => $timestart,
+                'timeend' => $timeend,
+                'grantedby' => $USER->id,
+                'reason' => $reason,
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ]);
+            act_log::record([
+                'scopeid' => $scopeid,
+                'objecttype' => 'enablement',
+                'objectid' => $id,
+                'action' => 'enable',
+                'func' => 'admin',
+                'userid' => $USER->id,
+                'reason' => $reason,
+                'payload' => ['after' => ['userid' => $userid, 'func' => $func, 'timestart' => $timestart,
+                    'timeend' => $timeend]],
+            ]);
+            $transaction->allow_commit();
+        } finally {
+            $lock->release();
+        }
         return $id;
     }
 
@@ -113,7 +121,9 @@ final class enablement_service {
         if ($reason === '') {
             throw new rule_exception('reasonrequired');
         }
-        $lock = self::lock("revoke_{$enablementid}");
+        self::require_no_transaction();
+        $key = $DB->get_record('local_crea_enablement', ['id' => $enablementid], 'scopeid, userid, func', MUST_EXIST);
+        $lock = self::lock(self::key((int)$key->scopeid, (int)$key->userid, (string)$key->func));
         try {
             $enablement = $DB->get_record('local_crea_enablement', ['id' => $enablementid], '*', MUST_EXIST);
             if ((int)$enablement->timerevoked > 0) {
@@ -154,6 +164,30 @@ final class enablement_service {
                 'timerevoked' => 0], 'after' => ['timerevoked' => $now]],
         ]);
         $transaction->allow_commit();
+    }
+
+    /**
+     * Lock key shared by grant() and revoke() for one person, scope and function.
+     *
+     * @param int $scopeid
+     * @param int $userid
+     * @param string $func
+     * @return string
+     */
+    private static function key(int $scopeid, int $userid, string $func): string {
+        return "enablement_{$scopeid}_{$userid}_{$func}";
+    }
+
+    /**
+     * The lock must outlive the real commit: enablement changes are always the outermost transaction
+     * (S2-12, Codex S1–S3 #3).
+     */
+    private static function require_no_transaction(): void {
+        global $DB;
+
+        if ($DB->is_transaction_started()) {
+            throw new \coding_exception('Enablement changes cannot run inside another transaction');
+        }
     }
 
     /**

@@ -188,6 +188,48 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     }
 
     /**
+     * A draft selected for deletion and cited by another request before the deletion reaches it
+     * survives with its bytes; deletion shares the project lock with every guarded write
+     * (Codex S1–S3 #1).
+     *
+     * Criterios: PA-X-009B.
+     *
+     * @covers \local_crea\privacy\provider::delete_uncited_draft
+     */
+    public function test_delete_rereads_under_project_lock(): void {
+        global $CFG, $DB;
+        $files = $this->laura_files();
+        $pid = (int)$this->f->project->id;
+        // Privacy selected the draft; then Laura cites it in a guarded write.
+        $this->setUser($this->f->users['di']);
+        $draftid = (int)$files['draft']->id;
+        project_guard::write('present', $pid, (int)$this->f->project()->revision, function ($p, grant $g) use ($draftid) {
+            $actid = \local_crea\local\evidence\act_log::record($g->act_fields() + ['objecttype' => 'module',
+                'objectid' => 101, 'objectversion' => 1, 'action' => 'present']);
+            file_store::cite($g, $actid, [$draftid]);
+        });
+        $this->assertFalse(provider::delete_uncited_draft($pid, $draftid));
+        $row = $DB->get_record('local_crea_file', ['id' => $draftid], '*', MUST_EXIST);
+        $this->assertSame('cited', $row->status);
+        $this->assertTrue(file_store::intact($row));
+
+        // While a write holds the project, deletion waits and gives up as busy: nothing is deleted.
+        $CFG->lock_factory = '\\core\\lock\\file_lock_factory';
+        $lock = \core\lock\lock_config::get_lock_factory('local_crea_project')->get_lock('project_' . $pid, 0);
+        $this->assertNotFalse($lock);
+        try {
+            provider::delete_uncited_draft($pid, (int)$files['withdrawn']->id);
+            $this->fail('The project is busy');
+        } catch (\local_crea\local\access\rule_exception $e) {
+            $this->assertSame('busy', $e->rule);
+        } finally {
+            $lock->release();
+        }
+        $this->assertTrue($DB->record_exists('local_crea_file', ['id' => $files['withdrawn']->id]));
+        $this->assertTrue(provider::delete_uncited_draft($pid, (int)$files['withdrawn']->id));
+    }
+
+    /**
      * Deletion keeps formal records (DT-6).
      *
      * @covers \local_crea\privacy\provider::delete_data_for_user

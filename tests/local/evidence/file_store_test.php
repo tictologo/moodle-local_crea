@@ -236,6 +236,26 @@ final class file_store_test extends \advanced_testcase {
         $actid = $this->cite([(int)$good->id, (int)$good->id]);
         $this->assertSame('cited', $DB->get_field('local_crea_file', 'status', ['id' => $good->id]));
         $this->assertSame($actid, (int)$DB->get_field('local_crea_file', 'citedbyact', ['id' => $good->id]));
+
+        // A file already cited is checked again before another act cites it (Codex S1–S3 #5).
+        $fresh = $this->draft('nuevo.pdf', '%PDF-1.4 nuevo (ficticio)');
+        $this->alter($DB->get_record('local_crea_file', ['id' => $good->id]));
+        $acts = $DB->count_records('local_crea_act');
+        try {
+            $this->cite([(int)$fresh->id, (int)$good->id]);
+            $this->fail('An altered cited file cannot be cited again');
+        } catch (rule_exception $e) {
+            $this->assertSame('incomplete', $e->rule);
+        }
+        file_store::stored_file($DB->get_record('local_crea_file', ['id' => $good->id]))->delete();
+        try {
+            $this->cite([(int)$fresh->id, (int)$good->id]);
+            $this->fail('A missing cited file cannot be cited again');
+        } catch (rule_exception $e) {
+            $this->assertSame('incomplete', $e->rule);
+        }
+        $this->assertSame($acts, $DB->count_records('local_crea_act'));
+        $this->assertSame('draft', $DB->get_field('local_crea_file', 'status', ['id' => $fresh->id]));
     }
 
     /**
@@ -304,6 +324,29 @@ final class file_store_test extends \advanced_testcase {
         $payload = json_decode($correction->payload);
         $this->assertSame($wrong->sha256, $payload->before->sha256);
         $this->assertSame($fixed->sha256, $payload->after->sha256);
+
+        // Retrying the same correction after reloading returns it: no second act or file (Codex S1–S3 #6).
+        $files = $DB->count_records('local_crea_file');
+        $acts = $DB->count_records('local_crea_act');
+        $again = $this->write('di', 'edit_design', fn(grant $g) => file_store::correct(
+            $g,
+            (int)$wrong->id,
+            'evidencia-corregida.pdf',
+            '%PDF-1.4 evidencia corregida (ficticia)',
+            'Se citó la página equivocada del acta (ficticio).'
+        ));
+        $this->assertSame((int)$fixed->id, (int)$again->id);
+        $this->assertSame($files, $DB->count_records('local_crea_file'));
+        $this->assertSame($acts, $DB->count_records('local_crea_act'));
+        // A different correction is a new one.
+        $other = $this->write('di', 'edit_design', fn(grant $g) => file_store::correct(
+            $g,
+            (int)$wrong->id,
+            'evidencia-corregida-2.pdf',
+            '%PDF-1.4 segunda corrección (ficticia)',
+            'Faltaba el anexo (ficticio).'
+        ));
+        $this->assertNotSame((int)$fixed->id, (int)$other->id);
 
         // The previous act and file stay as they were.
         $wrongnow = $DB->get_record('local_crea_file', ['id' => $wrong->id]);
@@ -395,6 +438,34 @@ final class file_store_test extends \advanced_testcase {
             $this->fail('Over the effective limit');
         } catch (rule_exception $e) {
             $this->assertSame('filesize', $e->rule);
+        }
+
+        // A legitimate grant kept from an earlier guarded write is useless in an ordinary transaction,
+        // and «consult» never writes (Codex S1–S3 #4).
+        global $DB;
+        $kept = $this->write('di', 'edit_design', fn(grant $g) => $g);
+        $files = $DB->count_records('local_crea_file');
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            file_store::store_draft($kept, 'module', 101, 1, 'evidence', 'fuera.pdf', '%PDF-1.4 fuera');
+            $this->fail('A kept grant is not a guarded write');
+        } catch (\coding_exception $e) {
+            $this->assertSame($files, $DB->count_records('local_crea_file'));
+        }
+        $transaction->allow_commit();
+        try {
+            $this->write('expert', 'consult', fn(grant $g) => file_store::store_draft(
+                $g,
+                'module',
+                101,
+                1,
+                'evidence',
+                'consulta.pdf',
+                '%PDF-1.4 consulta'
+            ));
+            $this->fail('consult does not write');
+        } catch (\coding_exception $e) {
+            $this->assertSame($files, $DB->count_records('local_crea_file'));
         }
 
         $grant = new grant(

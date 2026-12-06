@@ -18,6 +18,7 @@ namespace local_crea\local\evidence;
 
 use local_crea\local\access\grant;
 use local_crea\local\access\rule_exception;
+use local_crea\local\project\project_guard;
 
 /**
  * Files of CREA with purpose, author, SHA-256 and citation (T1 «Archivos», RF-X-003, RF-X-009).
@@ -203,12 +204,13 @@ final class file_store {
             if ($object !== null && $belongs !== [(string)$object[0], (int)$object[1], (int)$object[2]]) {
                 throw new rule_exception('otherobject');
             }
-            if ($row->status === 'cited') {
-                // Already cited by an earlier act: it stays as it is (RN-019) and may be cited again.
-                continue;
-            }
+            // Every file is checked, also one already cited: an act never cites missing or altered bytes.
             if (!self::intact($row)) {
                 throw new rule_exception('incomplete');
+            }
+            if ($row->status === 'cited') {
+                // Already cited by an earlier act: its first citation stays as it is (RN-019).
+                continue;
             }
             $rows[] = $row;
         }
@@ -267,6 +269,8 @@ final class file_store {
      * @return \stdClass New row of local_crea_file, cited by the correction act.
      */
     public static function correct(grant $grant, int $fileid, string $filename, string $content, string $reason): \stdClass {
+        global $DB;
+
         self::require_write($grant);
         if (trim($reason) === '') {
             throw new rule_exception('reasonrequired');
@@ -279,6 +283,21 @@ final class file_store {
         $sha = hash('sha256', $content);
         if (hash_equals($old->sha256, $sha)) {
             throw new rule_exception('unchanged');
+        }
+        // A retry of a correction already confirmed returns it: same antecedent, name and bytes are the
+        // same correction (Codex S1–S3 #6). The project lock makes this check and the insert atomic.
+        $filename = clean_param($filename, PARAM_FILE);
+        $done = $DB->get_records_select(
+            'local_crea_file',
+            'replacesid = :replacesid AND sha256 = :sha256 AND filename = :filename',
+            ['replacesid' => $old->id, 'sha256' => $sha, 'filename' => $filename],
+            'id ASC',
+            '*',
+            0,
+            1
+        );
+        if ($done) {
+            return reset($done);
         }
         $actid = act_log::record($grant->act_fields() + [
             'objecttype' => 'file',
@@ -489,14 +508,13 @@ final class file_store {
     }
 
     /**
-     * Writes only happen inside project_guard: a transaction is open and the grant names a project.
+     * Writes only happen inside project_guard::write() with this exact grant, and never with the
+     * read-only «consult» (S3-7, Codex S1–S3 #4).
      *
      * @param grant $grant
      */
     private static function require_write(grant $grant): void {
-        global $DB;
-
-        if (empty($grant->projectid) || !$DB->is_transaction_started()) {
+        if ($grant->action === 'consult' || !project_guard::is_active($grant)) {
             throw new \coding_exception('CREA files are written only inside project_guard::write()');
         }
     }

@@ -18,6 +18,7 @@ namespace local_crea\local\evidence;
 
 use local_crea\local\access\grant;
 use local_crea\local\access\rule_exception;
+use local_crea\local\project\project_guard;
 
 /**
  * Fixed versions of modules and cross-cutting components (T1 «Versiones y evidencias inmutables»,
@@ -65,7 +66,7 @@ final class snapshot {
     ): \stdClass {
         global $DB;
 
-        if ($grant->action !== 'present' || empty($grant->projectid) || !$DB->is_transaction_started()) {
+        if ($grant->action !== 'present' || !project_guard::is_active($grant)) {
             throw new \coding_exception('A version is presented only inside project_guard::write(\'present\')');
         }
         if (!in_array($objecttype, self::OBJECTTYPES, true) || $objectid <= 0) {

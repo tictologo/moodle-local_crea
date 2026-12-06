@@ -324,17 +324,41 @@ class provider implements
             $select .= " AND userid $insql";
             $params += $inparams;
         }
-        // A correction cites the file it replaces: such a file is never an uncited draft.
-        $fs = get_file_storage();
-        $contextid = \context_system::instance()->id;
-        foreach ($DB->get_records_select('local_crea_file', $select, $params) as $file) {
-            if ($DB->record_exists('local_crea_file', ['replacesid' => $file->id])) {
-                continue;
-            }
-            // Row first: a failure in between leaves an orphan blob for the cron, never a row without bytes.
-            $DB->delete_records('local_crea_file', ['id' => $file->id]);
-            $fs->delete_area_files($contextid, 'local_crea', $file->filearea, (int)$file->id);
+        foreach ($DB->get_records_select('local_crea_file', $select, $params, 'id ASC', 'id, projectid') as $candidate) {
+            self::delete_uncited_draft((int)$candidate->projectid, (int)$candidate->id);
         }
+    }
+
+    /**
+     * Delete one draft if, read again under the project lock, it is still a draft no act ever cited
+     * and no correction replaced. The lock is the one of project_guard::write(): a citation in
+     * progress finishes first and the draft then survives (Codex S1–S3 #1).
+     *
+     * @param int $projectid
+     * @param int $fileid
+     * @return bool Whether it was deleted.
+     */
+    public static function delete_uncited_draft(int $projectid, int $fileid): bool {
+        return (bool)\local_crea\local\project\project_guard::service($projectid, function () use ($fileid) {
+            global $DB;
+
+            $file = $DB->get_record('local_crea_file', ['id' => $fileid]);
+            if (!$file || $file->citedbyact !== null || $file->status === 'cited') {
+                return false;
+            }
+            if ($DB->record_exists('local_crea_file', ['replacesid' => $file->id])) {
+                return false;
+            }
+            // Row first, then bytes, both before the lock is released.
+            $DB->delete_records('local_crea_file', ['id' => $file->id]);
+            get_file_storage()->delete_area_files(
+                \context_system::instance()->id,
+                'local_crea',
+                $file->filearea,
+                (int)$file->id
+            );
+            return true;
+        });
     }
 
     /**

@@ -300,6 +300,20 @@ final class snapshot_test extends \advanced_testcase {
      * @covers \local_crea\local\evidence\snapshot::present
      */
     public function test_present_requires_guard(): void {
+        global $DB;
+
+        // A grant kept from an earlier guarded write does not present inside an ordinary transaction.
+        $this->setUser($this->f->users['di']);
+        $kept = project_guard::write('present', (int)$this->f->project->id, 0, fn($p, grant $g) => $g);
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            snapshot::present($kept, 'module', self::MODULE, $this->module());
+            $this->fail('A kept grant is not a guarded write');
+        } catch (\coding_exception $e) {
+            $this->assertSame(0, $DB->count_records('local_crea_version'));
+        }
+        $transaction->allow_commit();
+
         $grant = new grant(
             'present',
             'di',
