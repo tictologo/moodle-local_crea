@@ -21,13 +21,18 @@ use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use local_crea\local\access\grant;
 use local_crea\local\assignment\assignment_service;
+use local_crea\local\evidence\file_store;
+use local_crea\local\evidence\snapshot;
+use local_crea\local\project\project_guard;
 use local_crea\tests\fixture;
 
 /**
  * Privacy provider of local_crea (T1 «Privacidad», DT-6, D8).
  *
- * Criterios: PA-X-001A (datos de la persona exportables; actos formales conservados).
+ * Criterios: PA-X-001A (datos de la persona exportables; actos formales conservados), PA-X-009B
+ * (solo se borran borradores no citados; lo citado se conserva).
  *
  * @package    local_crea
  * @category   test
@@ -70,7 +75,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $names = array_map(fn($i) => $i->get_name(), $items);
         foreach (
             ['local_crea_scope', 'local_crea_enablement', 'local_crea_project', 'local_crea_assignment',
-                'local_crea_act'] as $table
+                'local_crea_act', 'local_crea_version', 'local_crea_file'] as $table
         ) {
             $this->assertContains($table, $names);
         }
@@ -119,6 +124,67 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         // Marta assigned Elena: the assignment is exported to her as its author.
         $assignments = $writer->get_data([$base, get_string('privacy:assignments', 'local_crea')]);
         $this->assertSame((int)$this->f->users['nobody']->id, $assignments->assignments[0]->userid);
+    }
+
+    /**
+     * Laura presents a version and keeps one cited evidence and two uncited drafts (one withdrawn).
+     *
+     * @return \stdClass[] Keyed cited, draft, withdrawn, version.
+     */
+    private function laura_files(): array {
+        $this->setUser($this->f->users['di']);
+        $pid = (int)$this->f->project->id;
+        $rev = (int)$this->f->project()->revision;
+        return project_guard::write('present', $pid, $rev, function ($p, grant $g) {
+            $version = snapshot::present($g, 'module', 101, ['title' => 'Módulo 1 (ficticio)']);
+            $cited = file_store::store_draft($g, 'module', 101, 1, 'evidence', 'citado.pdf', '%PDF-1.4 citado (ficticio)');
+            file_store::cite($g, (int)$version->actid, [(int)$cited->id]);
+            $draft = file_store::store_draft($g, 'module', 101, 1, 'evidence', 'borrador.pdf', '%PDF-1.4 borrador (ficticio)');
+            $withdrawn = file_store::store_draft($g, 'module', 101, 1, 'evidence', 'retirado.pdf', '%PDF-1.4 retirado');
+            file_store::withdraw($g, (int)$withdrawn->id, 'No se usó (ficticio).');
+            return ['cited' => $cited, 'draft' => $draft, 'withdrawn' => $withdrawn, 'version' => $version];
+        });
+    }
+
+    /**
+     * Export gives Laura her versions and files, with their bytes.
+     *
+     * @covers \local_crea\privacy\provider::export_user_data
+     */
+    public function test_export_versions_and_files(): void {
+        $files = $this->laura_files();
+        $system = \context_system::instance();
+        provider::export_user_data(new approved_contextlist($this->f->users['di'], 'local_crea', [$system->id]));
+        $writer = writer::with_context($system);
+        $base = get_string('pluginname', 'local_crea');
+
+        $versions = $writer->get_data([$base, get_string('privacy:versions', 'local_crea')]);
+        $this->assertSame($files['version']->sha256, $versions->versions[0]->sha256);
+        $path = [$base, get_string('privacy:files', 'local_crea')];
+        $exported = $writer->get_data($path);
+        $this->assertCount(4, $exported->files, 'Snapshot, cited, draft and withdrawn');
+        $this->assertNotEmpty($writer->get_files($path));
+    }
+
+    /**
+     * Deletion removes only Laura's uncited drafts with their bytes; versions, snapshots, cited files
+     * and acts stay (DT-6, RN-019).
+     *
+     * @covers \local_crea\privacy\provider::delete_data_for_user
+     */
+    public function test_delete_removes_only_uncited_drafts(): void {
+        global $DB;
+        $files = $this->laura_files();
+        $system = \context_system::instance();
+        $acts = $DB->count_records('local_crea_act');
+
+        provider::delete_data_for_user(new approved_contextlist($this->f->users['di'], 'local_crea', [$system->id]));
+        $this->assertFalse($DB->record_exists('local_crea_file', ['id' => $files['draft']->id]));
+        $this->assertFalse($DB->record_exists('local_crea_file', ['id' => $files['withdrawn']->id]));
+        $this->assertNull(file_store::stored_file($files['draft']));
+        $this->assertTrue(file_store::intact($DB->get_record('local_crea_file', ['id' => $files['cited']->id])));
+        $this->assertTrue(snapshot::verify($DB->get_record('local_crea_version', ['id' => $files['version']->id])));
+        $this->assertSame($acts, $DB->count_records('local_crea_act'));
     }
 
     /**

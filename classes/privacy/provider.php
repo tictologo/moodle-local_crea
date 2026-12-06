@@ -27,10 +27,11 @@ use core_privacy\local\request\writer;
  * Privacy provider for local_crea (T1 «Privacidad», DT-6).
  *
  * Everything lives in the system context. Export gives the person all their enablements,
- * assignments and acts. Deletion follows DT-6: enablements, assignments and acts are formal
- * evidence that other people need (RN-007, RN-019), so they are kept; the non formal data that
- * DT-6 allows to delete (preferences, read marks, notice log, uncited drafts) arrives with its
- * tables in later sessions and is deleted here then. DT-6 still waits for the legal criterion.
+ * assignments, acts, presented versions and files. Deletion follows DT-6: enablements, assignments,
+ * acts, versions and cited files are formal evidence that other people need (RN-007, RN-019), so
+ * they are kept; the person's uncited drafts (draft or withdrawn, never cited) are deleted with their
+ * bytes, the only path of CREA that removes a file (S3-4). Preferences, read marks and the notice
+ * log arrive with their tables in later sessions. DT-6 still waits for the legal criterion.
  *
  * @package    local_crea
  * @copyright  2026 Universidad Católica Luis Amigó
@@ -47,6 +48,8 @@ class provider implements
         'local_crea_project' => ['usermodified'],
         'local_crea_assignment' => ['userid', 'assignedby'],
         'local_crea_act' => ['userid'],
+        'local_crea_version' => ['presentedby'],
+        'local_crea_file' => ['userid'],
     ];
 
     /**
@@ -97,6 +100,19 @@ class provider implements
             'payload' => 'privacy:metadata:act:payload',
             'timecreated' => 'privacy:metadata:act:timecreated',
         ], 'privacy:metadata:act');
+        $collection->add_database_table('local_crea_version', [
+            'presentedby' => 'privacy:metadata:version:presentedby',
+            'timepresented' => 'privacy:metadata:version:timepresented',
+            'snapshot' => 'privacy:metadata:version:snapshot',
+        ], 'privacy:metadata:version');
+        $collection->add_database_table('local_crea_file', [
+            'userid' => 'privacy:metadata:file:userid',
+            'purpose' => 'privacy:metadata:file:purpose',
+            'filename' => 'privacy:metadata:file:filename',
+            'status' => 'privacy:metadata:file:status',
+            'timemodified' => 'privacy:metadata:timemodified',
+        ], 'privacy:metadata:file');
+        $collection->add_subsystem_link('core_files', [], 'privacy:metadata:filearea');
         return $collection;
     }
 
@@ -213,34 +229,111 @@ class provider implements
                     'local_crea'
                 )]), (object)['acts' => $data]);
             }
+
+            $versions = $DB->get_records('local_crea_version', ['presentedby' => $userid], 'id ASC');
+            $data = array_values(array_map(fn($v) => (object)[
+                'projectid' => (int)$v->projectid,
+                'objecttype' => $v->objecttype,
+                'objectid' => (int)$v->objectid,
+                'version' => (int)$v->version,
+                'sha256' => $v->sha256,
+                'changeclass' => $v->changeclass,
+                'timepresented' => \core_privacy\local\request\transform::datetime($v->timepresented),
+            ], $versions));
+            if ($data) {
+                writer::with_context($context)->export_data(array_merge($base, [get_string(
+                    'privacy:versions',
+                    'local_crea'
+                )]), (object)['versions' => $data]);
+            }
+
+            $files = $DB->get_records('local_crea_file', ['userid' => $userid], 'id ASC');
+            $filespath = array_merge($base, [get_string('privacy:files', 'local_crea')]);
+            $data = [];
+            foreach ($files as $f) {
+                $data[] = (object)[
+                    'projectid' => (int)$f->projectid,
+                    'objecttype' => $f->objecttype,
+                    'objectid' => (int)$f->objectid,
+                    'purpose' => $f->purpose,
+                    'filename' => $f->filename,
+                    'sha256' => $f->sha256,
+                    'status' => $f->status,
+                    'timecreated' => \core_privacy\local\request\transform::datetime($f->timecreated),
+                ];
+                writer::with_context($context)->export_area_files($filespath, 'local_crea', $f->filearea, (int)$f->id);
+            }
+            if ($data) {
+                writer::with_context($context)->export_data($filespath, (object)['files' => $data]);
+            }
         }
     }
 
     /**
-     * Delete all data in a context. Formal records are kept (DT-6): nothing to delete yet.
+     * Delete all data in a context: every uncited draft (DT-6). Formal records are kept.
      *
      * @param \context $context
      */
     public static function delete_data_for_all_users_in_context(\context $context): void {
-        // DT-6: enablements, assignments and acts are formal evidence and are kept.
+        if ($context->contextlevel != CONTEXT_SYSTEM) {
+            return;
+        }
+        self::delete_uncited_drafts(null);
     }
 
     /**
-     * Delete the data of one user. Formal records are kept (DT-6): nothing to delete yet.
+     * Delete the data of one user: their uncited drafts (DT-6). Formal records are kept.
      *
      * @param approved_contextlist $contextlist
      */
     public static function delete_data_for_user(approved_contextlist $contextlist): void {
-        // DT-6: enablements, assignments and acts are formal evidence and are kept.
+        foreach ($contextlist->get_contexts() as $context) {
+            if ($context->contextlevel == CONTEXT_SYSTEM) {
+                self::delete_uncited_drafts([(int)$contextlist->get_user()->id]);
+            }
+        }
     }
 
     /**
-     * Delete the data of several users. Formal records are kept (DT-6): nothing to delete yet.
+     * Delete the data of several users: their uncited drafts (DT-6). Formal records are kept.
      *
      * @param approved_userlist $userlist
      */
     public static function delete_data_for_users(approved_userlist $userlist): void {
-        // DT-6: enablements, assignments and acts are formal evidence and are kept.
+        if ($userlist->get_context()->contextlevel != CONTEXT_SYSTEM) {
+            return;
+        }
+        self::delete_uncited_drafts(array_map('intval', $userlist->get_userids()));
+    }
+
+    /**
+     * Delete drafts that no act ever cited, with their bytes. Cited files are formal evidence and stay.
+     *
+     * @param int[]|null $userids Authors; null = everyone.
+     */
+    private static function delete_uncited_drafts(?array $userids): void {
+        global $DB;
+
+        if ($userids === []) {
+            return;
+        }
+        $select = 'citedbyact IS NULL AND status <> :cited';
+        $params = ['cited' => 'cited'];
+        if ($userids !== null) {
+            [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'u');
+            $select .= " AND userid $insql";
+            $params += $inparams;
+        }
+        // A correction cites the file it replaces: such a file is never an uncited draft.
+        $fs = get_file_storage();
+        $contextid = \context_system::instance()->id;
+        foreach ($DB->get_records_select('local_crea_file', $select, $params) as $file) {
+            if ($DB->record_exists('local_crea_file', ['replacesid' => $file->id])) {
+                continue;
+            }
+            $fs->delete_area_files($contextid, 'local_crea', $file->filearea, (int)$file->id);
+            $DB->delete_records('local_crea_file', ['id' => $file->id]);
+        }
     }
 
     /**

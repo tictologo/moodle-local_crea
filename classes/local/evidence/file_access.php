@@ -1,0 +1,79 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_crea\local\evidence;
+
+use local_crea\local\access\access_service;
+
+/**
+ * Decides every download of a CREA file (T1 «Archivos», puerta de la etapa 0, S3-6).
+ *
+ * A file is served only when its row exists, its area and name match the URL, access_service grants
+ * «consult» on its project and its bytes still match the recorded SHA-256. Any other case answers
+ * the same «not found», so a direct URL reveals neither the project nor the file (RN-008). Altered
+ * bytes are never served and leave an act «file_altered».
+ *
+ * @package    local_crea
+ * @copyright  2026 Universidad Católica Luis Amigó
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class file_access {
+    /**
+     * Resolve a pluginfile request.
+     *
+     * @param \context $context Context of the URL.
+     * @param string $filearea
+     * @param array $args itemid, then the path and file name.
+     * @param int|null $userid Requester; current user when null.
+     * @return \stored_file|null The file to send as a download, or null for «not found».
+     */
+    public static function resolve(\context $context, string $filearea, array $args, ?int $userid = null): ?\stored_file {
+        global $DB, $USER;
+
+        $userid = $userid ?? (int)$USER->id;
+        if ($context->contextlevel != CONTEXT_SYSTEM || !in_array($filearea, file_store::areas(), true) || count($args) < 2) {
+            return null;
+        }
+        $itemid = (int)array_shift($args);
+        $filename = (string)array_pop($args);
+        $filepath = $args ? '/' . implode('/', $args) . '/' : '/';
+        $row = $itemid > 0 ? $DB->get_record('local_crea_file', ['id' => $itemid]) : false;
+        if (!$row || $row->filearea !== $filearea || $row->filename !== $filename || $filepath !== '/') {
+            return null;
+        }
+        if (!access_service::can('consult', (int)$row->projectid, 0, $userid)) {
+            return null;
+        }
+        $file = file_store::stored_file($row);
+        if (!$file) {
+            return null;
+        }
+        if (!file_store::intact($row)) {
+            act_log::record([
+                'projectid' => (int)$row->projectid,
+                'objecttype' => 'file',
+                'objectid' => (int)$row->id,
+                'objectversion' => (int)$row->objectversion,
+                'action' => 'file_altered',
+                'func' => 'service',
+                'userid' => $userid,
+                'payload' => ['sha256' => $row->sha256, 'status' => $row->status],
+            ]);
+            return null;
+        }
+        return $file;
+    }
+}
