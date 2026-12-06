@@ -1,6 +1,6 @@
 # Hoja de ruta · CREA MVP 0.5.0
 
-Actualizada: 6 dic 2026, 09:15 (Bogotá). F1 y F2 completadas (P1–P7 y T1 aprobados); F3 · Base segura en curso: S1 completada, sigue S2.
+Actualizada: 6 dic 2026, 10:10 (Bogotá). F1 y F2 completadas (P1–P7 y T1 aprobados); F3 · Base segura en curso: S1 y S2 completadas, sigue S3.
 
 Fuente de verdad del avance hacia la liberación 0.5.0 del 15 dic 2026. Plan aprobado: [CREA · Diagnóstico y plan de implementación](https://claude.ai/artifact/MH64oj8PvbaNdfnvLFRbCR). Desde S1 este archivo manda; el documento [CREA · Hoja de ruta y bitácora](https://claude.ai/artifact/AbmL6fdMonBpG9LJLrf3j4) queda como vista para Alejandro y se mantiene en sincronía.
 
@@ -44,7 +44,7 @@ Si hay retraso, primero sale del MVP el cambio de estructura (S18) y luego el es
 | Mar 8 | P7 | Ajustes de prototipos y aprobación definitiva | F1 | Aprobado |
 | Mar 8 | T1 | Diseño técnico (documento, sin código) | F2 | Aprobado |
 | Dom 6 | S1 | Esqueleto, CI 4.5+5.3, CLAUDE.md, AGENTS.md, fichas de etapa, docs/ | F3 | Completada |
-| Mié 9 | S2 | Ámbitos, habilitaciones, asignaciones e incompatibilidades | F3 | Pendiente |
+| Dom 6 | S2 | Ámbitos, habilitaciones, asignaciones e incompatibilidades | F3 | Completada (PR 2) |
 | Mié 9 | S3 | Actos inmutables, versiones y archivos | F3 | Pendiente |
 | Mié 9 | S4 | Iniciativa y programación desde ítems admitidos de Syllabus | F4 | Pendiente |
 | Jue 10 | S5 | Vista Proyectos e indicadores | F4 | Pendiente |
@@ -86,6 +86,20 @@ Si el MVP se atrasa, el cambio de estructura (RF-C03-009) y el escalamiento de r
 - No exigidos en la versión inicial: constructor libre de plantillas, editor integrado de guiones, importación automática de syllabus (D1 la cubre en parte), catálogo y restauración automática de semillas, migración automática de contenido entre cursos.
 - Excluidos: nuevas tipologías diagnósticas de Explora, resumen diario, control de asistencia, ranking de personas, cálculo automático de capacidad y depuración automática por antigüedad.
 
+## Puntos de revisión con Codex y Antigravity
+
+Regla de Alejandro (6 dic 2026): la sesión que cierra un punto entrega a Alejandro, en su último mensaje, las instrucciones listas para pegar al agente, y lo anota en el traspaso. Cada traspaso dice cuál es el próximo punto. Los informes vuelven a `docs/revisiones/<herramienta>/` y la sesión siguiente los lleva a correcciones o a `docs/decisiones.md`.
+
+| Al cerrar | Agente | Qué revisa |
+| --- | --- | --- |
+| S3 | Codex | Seguridad de la base S1–S3: política de acceso, asignaciones, actos, versiones y archivos |
+| S7 | Antigravity | Centro de dirección frente a P1 y P2, por función |
+| S9 | Codex | Centro de dirección y adaptador de Syllabus (S4–S9) |
+| S10 | Antigravity | Syllabus, plantillas y ficha frente a P3 |
+| S15 | Codex | Diseño instruccional (S10–S15) |
+| S18 | Codex | Validaciones, observaciones y cambio de estructura, aislado (S16–S18) |
+| F7 | Codex y Antigravity | Revisión final de seguridad y pasada final de interfaz |
+
 ## Puertas de calidad
 
 **Prototipo (F1).** Publicado como artefacto con librerías embebidas; fiel a V2.33; plantillas Mustache reales y solo clases Bootstrap comunes a 4.6 y 5.3; cada acción dice quién decide (D5); aprobado por Alejandro en su hilo.
@@ -105,6 +119,7 @@ Más reciente primero. Horas en Bogotá.
 
 | Fecha | Fase | Avance | Quién |
 | --- | --- | --- | --- |
+| 6 dic 2026, 10:10 | F3 | S2 completada: [PR 2](https://github.com/tictologo/moodle-local_crea/pull/2). Tablas `scope`, `enablement`, `project`, `assignment` y `act`; `access_service` con matriz de 23 actos; servicios de ámbito, habilitación y asignación con incompatibilidades, autoría histórica y revisión con lock; actos con huella SHA-256; privacidad completa (DT-6). 60 pruebas PHPUnit (PA-X-001A/B, PA-C01-004A/B, PA-X-002B). Revisión `control-calidad` atendida. Decisiones S2-1 a S2-12; puntos de revisión externa agregados. Traspaso: `docs/traspasos/2026-12-06-S2.md`. | Claude Code |
 | 6 dic 2026, 09:15 | F3 | S1 completada: [PR 1](https://github.com/tictologo/moodle-local_crea/pull/1) con CI en verde en las cuatro celdas (4.5/8.1/PostgreSQL, 4.5/8.3/MariaDB, 5.3/8.4/PostgreSQL, 5.3/8.4/MariaDB; PHPUnit 4 pruebas, Behat 1 escenario). Esqueleto instalable (`version.php` 4.5–5.3, cuatro capacidades de T1, privacidad, página de entrada), reglas del repositorio, fichas de etapa 0–6, T1, prototipos y especificación versionados en `docs/`. Decisiones S1-1 a S1-3. Traspaso: `docs/traspasos/2026-12-06-S1.md`. | Claude Code |
 | 6 dic 2026, 08:56 | F2 | T1 aprobado por Alejandro con el esquema de 23 tablas y DT-1..DT-7 (DT-6 requiere jurídica; DT-7 confirmar con TI). Puerta de diseño cerrada: https://claude.ai/artifact/1FNuC4f7ss123x2ou68Xoo | Claude Code; aprueba Alejandro |
 | 6 dic 2026, 08:50 | F1 | P6 aprobado por Alejandro sin cambios: https://claude.ai/artifact/V7Ct9b3HftEkZMV9b8nf8S | Claude Code |

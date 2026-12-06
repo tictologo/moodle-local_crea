@@ -46,6 +46,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        $this->preventResetByRollback();
         $this->f = new fixture($this->getDataGenerator());
         $this->getDataGenerator()->get_plugin_generator('local_crea')->create_enablement([
             'scopeid' => $this->f->scopea->id, 'userid' => $this->f->users['nobody']->id, 'func' => 'ev']);

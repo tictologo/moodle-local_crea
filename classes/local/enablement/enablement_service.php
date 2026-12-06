@@ -113,10 +113,27 @@ final class enablement_service {
         if ($reason === '') {
             throw new rule_exception('reasonrequired');
         }
-        $enablement = $DB->get_record('local_crea_enablement', ['id' => $enablementid], '*', MUST_EXIST);
-        if ((int)$enablement->timerevoked > 0) {
-            throw new rule_exception('alreadyrevoked');
+        $lock = self::lock("revoke_{$enablementid}");
+        try {
+            $enablement = $DB->get_record('local_crea_enablement', ['id' => $enablementid], '*', MUST_EXIST);
+            if ((int)$enablement->timerevoked > 0) {
+                throw new rule_exception('alreadyrevoked');
+            }
+            self::write_revoke($enablement, $reason);
+        } finally {
+            $lock->release();
         }
+    }
+
+    /**
+     * Mark an enablement revoked and record the act in one transaction.
+     *
+     * @param \stdClass $enablement
+     * @param string $reason
+     */
+    private static function write_revoke(\stdClass $enablement, string $reason): void {
+        global $DB, $USER;
+
         $now = time();
         $transaction = $DB->start_delegated_transaction();
         $DB->update_record('local_crea_enablement', (object)[
@@ -137,5 +154,19 @@ final class enablement_service {
                 'timerevoked' => 0], 'after' => ['timerevoked' => $now]],
         ]);
         $transaction->allow_commit();
+    }
+
+    /**
+     * Take a lock that serialises one enablement change.
+     *
+     * @param string $resource
+     * @return \core\lock\lock
+     */
+    private static function lock(string $resource): \core\lock\lock {
+        $lock = \core\lock\lock_config::get_lock_factory('local_crea_enablement')->get_lock($resource, 10);
+        if (!$lock) {
+            throw new rule_exception('busy');
+        }
+        return $lock;
     }
 }

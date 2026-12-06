@@ -27,11 +27,26 @@ namespace local_crea\local\access;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class grant {
+    /** @var string Action authorised. */
+    public readonly string $action;
+    /** @var string Function used: leader, di, expert, supervisor or ev. */
+    public readonly string $func;
+    /** @var int Actor. */
+    public readonly int $userid;
+    /** @var int Scope of the action. */
+    public readonly int $scopeid;
+    /** @var int|null Project, null for scope-level actions. */
+    public readonly ?int $projectid;
+    /** @var int|null Assignment that authorised it, if any. */
+    public readonly ?int $assignmentid;
+    /** @var int|null Enablement that authorised it. */
+    public readonly ?int $enablementid;
+
     /**
      * Constructor.
      *
      * @param string $action Action authorised.
-     * @param string $func Function used: leader, di, expert, supervisor or ev.
+     * @param string $func Function used.
      * @param int $userid Actor.
      * @param int $scopeid Scope of the action.
      * @param int|null $projectid Project, null for scope-level actions.
@@ -39,21 +54,21 @@ final class grant {
      * @param int|null $enablementid Enablement that authorised it.
      */
     public function __construct(
-        /** @var string Action authorised. */
-        public readonly string $action,
-        /** @var string Function used. */
-        public readonly string $func,
-        /** @var int Actor. */
-        public readonly int $userid,
-        /** @var int Scope of the action. */
-        public readonly int $scopeid,
-        /** @var int|null Project, null for scope-level actions. */
-        public readonly ?int $projectid,
-        /** @var int|null Assignment that authorised it. */
-        public readonly ?int $assignmentid,
-        /** @var int|null Enablement that authorised it. */
-        public readonly ?int $enablementid,
+        string $action,
+        string $func,
+        int $userid,
+        int $scopeid,
+        ?int $projectid,
+        ?int $assignmentid,
+        ?int $enablementid
     ) {
+        $this->action = $action;
+        $this->func = $func;
+        $this->userid = $userid;
+        $this->scopeid = $scopeid;
+        $this->projectid = $projectid;
+        $this->assignmentid = $assignmentid;
+        $this->enablementid = $enablementid;
     }
 
     /**

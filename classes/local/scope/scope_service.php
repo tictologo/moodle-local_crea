@@ -53,6 +53,29 @@ final class scope_service {
         }
         $now = time();
         $transaction = $DB->start_delegated_transaction();
+        try {
+            $id = self::insert_scope($name, $idnumber, $description, $units, $now);
+        } catch (\dml_write_exception $e) {
+            // Two simultaneous creations: the unique index keeps one, the other is a duplicate.
+            $transaction->rollback(new rule_exception('duplicate'));
+        }
+        $transaction->allow_commit();
+        return $id;
+    }
+
+    /**
+     * Insert the scope row and its act.
+     *
+     * @param string $name
+     * @param string $idnumber
+     * @param string $description
+     * @param string[] $units
+     * @param int $now
+     * @return int
+     */
+    private static function insert_scope(string $name, string $idnumber, string $description, array $units, int $now): int {
+        global $DB, $USER;
+
         $id = (int)$DB->insert_record('local_crea_scope', (object)[
             'name' => $name,
             'idnumber' => $idnumber,
@@ -72,7 +95,6 @@ final class scope_service {
             'userid' => $USER->id,
             'payload' => ['after' => ['name' => $name, 'idnumber' => $idnumber, 'syllabusunits' => $units]],
         ]);
-        $transaction->allow_commit();
         return $id;
     }
 }

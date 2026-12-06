@@ -117,6 +117,8 @@ final class access_denial_test extends \advanced_testcase {
 
         $DB->set_field('local_crea_scope', 'status', 'closed', ['id' => $f->scopea->id]);
         $this->assertFalse(access_service::can('validate_pedagogy', $pid, 0, (int)$f->users['supervisor']->id));
+        // Consultation of the record survives the closing of the scope (S2-11).
+        $this->assertTrue(access_service::can('consult', $pid, 0, (int)$f->users['supervisor']->id));
     }
 
     /**

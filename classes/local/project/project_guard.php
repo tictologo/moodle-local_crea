@@ -51,6 +51,14 @@ final class project_guard {
     public static function write(string $action, int $projectid, int $expectedrevision, callable $write) {
         global $DB, $USER;
 
+        if ($DB->is_transaction_started()) {
+            // The lock must outlive the real commit: the guard is always the outermost transaction.
+            throw new \coding_exception('project_guard::write() cannot run inside another transaction');
+        }
+        // Without authority the actor never waits for, nor learns about, a write in progress.
+        if (!access_service::can($action, $projectid)) {
+            throw new \local_crea\local\access\access_denied();
+        }
         $factory = \core\lock\lock_config::get_lock_factory('local_crea_project');
         $lock = $factory->get_lock('project_' . $projectid, self::LOCK_TIMEOUT);
         if (!$lock) {

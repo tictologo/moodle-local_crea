@@ -42,6 +42,10 @@ final class act_log_test extends \advanced_testcase {
         $b = ['c' => null, 'a' => ['x' => [3, 1], 'y' => 'Méndez'], 'b' => 1];
         $this->assertSame('{"a":{"x":[3,1],"y":"Méndez"},"b":1,"c":null}', canonical_json::encode($a));
         $this->assertSame(canonical_json::sha256($a), canonical_json::sha256($b));
+        // An empty list stays a list and differs from an empty object.
+        $this->assertSame('{"a":[]}', canonical_json::encode(['a' => []]));
+        $this->assertSame('[]', canonical_json::encode([]));
+        $this->assertSame('{"a":{}}', canonical_json::encode(['a' => new \stdClass()]));
     }
 
     /**

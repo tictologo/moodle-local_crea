@@ -147,7 +147,8 @@ final class access_service {
         global $DB;
 
         [$insql, $params] = $DB->get_in_or_equal($funcs, SQL_PARAMS_NAMED, 'func');
-        $params += ['scopeid' => $scopeid, 'userid' => $userid, 'now1' => time(), 'now2' => time()];
+        $now = time();
+        $params += ['scopeid' => $scopeid, 'userid' => $userid, 'now1' => $now, 'now2' => $now];
         $records = $DB->get_records_select(
             'local_crea_enablement',
             "scopeid = :scopeid AND userid = :userid AND func $insql AND timerevoked = 0
@@ -247,7 +248,9 @@ final class access_service {
             }
             $scopeid = (int)$project->scopeid;
         }
-        if ($scopeid <= 0 || !$DB->record_exists('local_crea_scope', ['id' => $scopeid, 'status' => 'active'])) {
+        // A closed scope stops every act but consultation, which keeps the record readable (RN-008, S2-11).
+        $scopeconditions = ['id' => $scopeid] + ($action === 'consult' ? [] : ['status' => 'active']);
+        if ($scopeid <= 0 || !$DB->record_exists('local_crea_scope', $scopeconditions)) {
             return null;
         }
 

@@ -315,4 +315,58 @@ final class assignment_service_test extends \advanced_testcase {
         $this->expectException(access_denied::class);
         assignment_service::end((int)$this->f->assignments['di']->id, 2, 'Intento ajeno.');
     }
+
+    /**
+     * While another write holds the project lock the leader gets «busy»; someone without authority
+     * gets the generic denial and never learns that a write is in progress.
+     *
+     * Criterios: PA-X-002B, PA-X-001B.
+     *
+     * @covers \local_crea\local\project\project_guard::write
+     */
+    public function test_busy_lock_is_not_revealed(): void {
+        $pid = (int)$this->f->project->id;
+        $nobody = (int)$this->f->users['nobody']->id;
+        $this->enable($nobody, 'ev');
+        // File locks are not re-entrant inside one process, so a held lock behaves like another request.
+        global $CFG;
+        $CFG->lock_factory = '\\core\\lock\\file_lock_factory';
+        $factory = \core\lock\lock_config::get_lock_factory('local_crea_project');
+        $lock = $factory->get_lock('project_' . $pid, 0);
+        $this->assertNotFalse($lock);
+        try {
+            $this->setUser($this->f->users['otherleader']);
+            try {
+                assignment_service::assign($pid, $nobody, 'ev', 0);
+                $this->fail('Denied expected');
+            } catch (access_denied $e) {
+                $this->assertSame(get_string('accessdenied', 'local_crea'), $e->getMessage());
+            }
+            $this->setUser($this->f->users['leader']);
+            $this->assert_rule('busy', fn() => assignment_service::assign($pid, $nobody, 'ev', 0, 'Encargo.'));
+        } finally {
+            $lock->release();
+        }
+        assignment_service::assign($pid, $nobody, 'ev', 0, 'Encargo.');
+    }
+
+    /**
+     * The guard refuses to run inside another transaction, where its lock would outlive the commit.
+     *
+     * Criterios: PA-X-002B.
+     *
+     * @covers \local_crea\local\project\project_guard::write
+     */
+    public function test_guard_rejects_outer_transaction(): void {
+        global $DB;
+        $pid = (int)$this->f->project->id;
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            assignment_service::assign($pid, (int)$this->f->users['nobody']->id, 'ev', 0);
+            $this->fail('coding_exception expected');
+        } catch (\coding_exception $e) {
+            $this->assertStringContainsString('inside another transaction', $e->getMessage());
+        }
+        $transaction->allow_commit();
+    }
 }

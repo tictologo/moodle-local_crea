@@ -57,13 +57,14 @@ final class canonical_json {
      * @return mixed
      */
     private static function normalise($value) {
-        if (is_object($value)) {
+        $isobject = is_object($value);
+        if ($isobject) {
             $value = get_object_vars($value);
         }
         if (!is_array($value)) {
             return $value;
         }
-        $islist = array_keys($value) === range(0, count($value) - 1);
+        $islist = !$isobject && array_is_list($value);
         $out = [];
         foreach ($value as $key => $item) {
             $out[$key] = self::normalise($item);

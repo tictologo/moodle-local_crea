@@ -2,7 +2,7 @@
 
 Memoria del proyecto **legible por cualquier agente** (Claude Code, Codex, Antigravity). Si algo aquí contradice `docs/decisiones.md`, prevalece el registro de decisiones.
 
-Última sincronización: 2026-12-06 (S1).
+Última sincronización: 2026-12-06 (S2).
 
 ## Producto
 - **CREA - Gestión de la virtualización** (`local_crea`), plugin local de Moodle para la Universidad Católica Luis Amigó. Gestiona la virtualización de cursos desde la demanda hasta «Recibido conforme por Experiencia Virtual».
@@ -23,7 +23,7 @@ C01 Centro de dirección · C02 Syllabus y plantillas · C03 Diseño instruccion
 
 ## Etapa y plan
 - Plan aprobado el 5 dic 2026: https://claude.ai/artifact/MH64oj8PvbaNdfnvLFRbCR. MVP opción B, liberación 0.5.0 el 15 dic 2026 (P1).
-- **Etapa de desarrollo desde el 6 dic 2026.** Puerta de diseño cerrada: prototipos P1–P6 aprobados (`docs/prototipos/`) y diseño técnico T1 aprobado (`docs/diseno/t1-diseno-tecnico.md`, 23 tablas MVP, DT-1..DT-7). S1 creó el esqueleto instalable y la CI 4.5 + 5.3.
+- **Etapa de desarrollo desde el 6 dic 2026.** Puerta de diseño cerrada: prototipos P1–P6 aprobados (`docs/prototipos/`) y diseño técnico T1 aprobado (`docs/diseno/t1-diseno-tecnico.md`, 23 tablas MVP, DT-1..DT-7). S1 creó el esqueleto instalable y la CI 4.5 + 5.3. S2 creó ámbitos, habilitaciones, proyecto, asignaciones, actos y la política de acceso central (`classes/local/access/access_service.php`).
 - Avance y sesiones: `docs/hoja-de-ruta.md`. Etapas 0–6: `docs/etapas/`.
 
 ## Integración con Syllabus
@@ -44,4 +44,5 @@ D7 familia de plantillas ficticia (propuesta) · D8/DT-6 privacidad frente a evi
 Cuenta de servicio con `local/syllabus:readadmitted` y `local/crea:syncsyllabus`; capability `local/syllabus:adoptpackage` en el rol de los líderes.
 
 ## Agentes
+Puntos de revisión externa: Codex al cerrar S3, S9, S15, S18 y F7; Antigravity al cerrar S7, S10 y F7. La sesión que cierra el punto entrega a Alejandro las instrucciones para el agente.
 Claude Code desarrolla y fusiona con CI en verde; Codex revisa código; Antigravity prueba interfaces. Instrucciones externas en `AGENTS.md`; informes en `docs/revisiones/<herramienta>/`.
