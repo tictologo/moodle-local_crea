@@ -2,7 +2,7 @@
 
 Memoria del proyecto **legible por cualquier agente** (Claude Code, Codex, Antigravity). Si algo aquí contradice `docs/decisiones.md`, prevalece el registro de decisiones.
 
-Última sincronización: 2026-12-07 (S4).
+Última sincronización: 2026-12-07 (S5, PR 6 abierta y pendiente de fusión).
 
 ## Producto
 - **CREA - Gestión de la virtualización** (`local_crea`), plugin local de Moodle para la Universidad Católica Luis Amigó. Gestiona la virtualización de cursos desde la demanda hasta «Recibido conforme por Experiencia Virtual».
@@ -23,7 +23,7 @@ C01 Centro de dirección · C02 Syllabus y plantillas · C03 Diseño instruccion
 
 ## Etapa y plan
 - Plan aprobado el 5 dic 2026: https://claude.ai/artifact/MH64oj8PvbaNdfnvLFRbCR. MVP opción B, liberación 0.5.0 el 15 dic 2026 (P1).
-- **Etapa de desarrollo desde el 6 dic 2026.** Puerta de diseño cerrada: prototipos P1–P6 aprobados (`docs/prototipos/`) y diseño técnico T1 aprobado (`docs/diseno/t1-diseno-tecnico.md`, 23 tablas MVP, DT-1..DT-7). S1 creó el esqueleto instalable y la CI 4.5 + 5.3. S2 creó ámbitos, habilitaciones, proyecto, asignaciones, actos y la política de acceso central (`classes/local/access/access_service.php`). S3 creó versiones fijas (`evidence/snapshot`), archivos con huella y citación (`evidence/file_store`) y descargas solo por la política (`evidence/file_access`, `local_crea_pluginfile`); la PR 3 se fusiona después de la revisión de Codex S1–S3. S4 (PR 5, abierta) añade el adaptador de Syllabus en `classes/local/syllabus/`, el servicio de proyectos en `classes/local/project/` (registrar, guardar y programar con mínimos) y un usuario de servicio configurable en ajustes (`local_crea/serviceuser`); esa cuenta no puede ser `nologin`, porque Syllabus la rechaza.
+- **Etapa de desarrollo desde el 6 dic 2026.** Puerta de diseño cerrada: prototipos P1–P6 aprobados (`docs/prototipos/`) y diseño técnico T1 aprobado (`docs/diseno/t1-diseno-tecnico.md`, 23 tablas MVP, DT-1..DT-7). S1 creó el esqueleto instalable y la CI 4.5 + 5.3. S2 creó ámbitos, habilitaciones, proyecto, asignaciones, actos y la política de acceso central (`classes/local/access/access_service.php`). S3 creó versiones fijas (`evidence/snapshot`), archivos con huella y citación (`evidence/file_store`) y descargas solo por la política (`evidence/file_access`, `local_crea_pluginfile`); la PR 3 se fusiona después de la revisión de Codex S1–S3. S4 (PR 5, fusionada en `main`) añade el adaptador de Syllabus en `classes/local/syllabus/`, el servicio de proyectos en `classes/local/project/` (registrar, guardar y programar con mínimos) y un usuario de servicio configurable en ajustes (`local_crea/serviceuser`); esa cuenta no puede ser `nologin`, porque Syllabus la rechaza. S5 (PR 6, abierta, versión 2026120701 / 0.4.1) añade la vista Proyectos del Centro de dirección con indicadores desde un corte, «Mis proyectos», «Abrir proyecto» (`project.php`) y el asistente «Registrar iniciativa» en modal; la acción `portfolio` está en `access_service`.
 - Avance y sesiones: `docs/hoja-de-ruta.md`. Etapas 0–6: `docs/etapas/`.
 
 ## Integración con Syllabus
