@@ -1,0 +1,107 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/ficha_module
+
+    Tools of a module (P4, UI-C03-002): Contexto académico, Momentos de aprendizaje and Apoyo al diseño,
+    with the selected tool. Each tool reads from its origin; nothing is preloaded (PA-C03-001A).
+
+    Example context (json):
+    {
+        "n": 1, "title": "Módulo", "infourl": "https://example.com", "sylurl": "https://example.com/s", "stage": "explore",
+        "groups": [{"label": "Momentos de aprendizaje", "items": [{"url": "https://example.com", "label": "Explora",
+        "icon": "", "colour": "", "current": true}]}],
+        "moment": {"label": "Explora", "line": "0 lecciones · 0 h en este momento", "emptytext": "Sin contenido."}
+    }
+}}
+<div class="local-crea-modshell">
+    <nav class="local-crea-mnav" aria-label="{{#str}} ficha_m_tools, local_crea, {{n}} {{/str}}">
+        {{#groups}}
+        <h4>{{label}}</h4>
+        {{#items}}<a href="{{url}}"{{#current}} aria-current="page"{{/current}}><span class="local-crea-ic {{colour}}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{{icon}}}</svg></span>{{label}}</a>{{/items}}
+        {{/groups}}
+    </nav>
+    <div class="local-crea-mbody">
+        <div class="local-crea-mtop"><b>{{title}}</b><div class="local-crea-acts"><a href="{{infourl}}">{{#str}} ficha_m_objective, local_crea {{/str}}</a><a href="{{sylurl}}">{{#str}} stage_m_syl_short, local_crea {{/str}}</a></div></div>
+        {{#info}}
+        <p class="local-crea-kick">{{#str}} ficha_m_info_kick, local_crea, {{n}} {{/str}}</p>
+        <div class="local-crea-mhead"><div><h3>{{#str}} stage_m_info, local_crea {{/str}}</h3><p>{{title}} · {{typology}}</p></div><span class="local-crea-st {{statecls}}">{{state}}</span></div>
+        <div class="local-crea-objbox">
+            <p class="local-crea-kick">{{#str}} ficha_m_essential, local_crea, {{n}} {{/str}}</p>
+            <p class="local-crea-objtext">{{statement}}</p>
+            <div class="local-crea-acts"><a class="btn btn-secondary" href="{{matrixurl}}">{{#str}} ficha_m_matrix, local_crea {{/str}}</a><a class="btn btn-secondary" href="{{guideurl}}">{{#str}} ficha_m_orient, local_crea {{/str}}</a></div>
+        </div>
+        <div class="local-crea-mhead"><h4 class="local-crea-fh3 mb-0">{{#str}} ficha_m_dedication, local_crea {{/str}}</h4><span class="local-crea-tag local-crea-tag-pr">{{#str}} ficha_m_proposal, local_crea {{/str}}</span></div>
+        <div class="local-crea-ded">
+            <div><p class="local-crea-kick">{{#str}} ficha_m_permodule, local_crea {{/str}}</p>{{#hashours}}<span class="big">{{hours}}</span> h{{/hashours}}{{^hashours}}<span class="big">—</span>{{/hashours}}</div>
+            <div><p class="local-crea-small mb-0">{{#str}} ficha_m_dedication_note, local_crea {{/str}}</p></div>
+        </div>
+        <div class="local-crea-mhead mb-0"><h4 class="local-crea-fh4 mb-0">{{#str}} ficha_m_route, local_crea {{/str}}</h4><span class="local-crea-st warn">{{sumlabel}}</span><b>{{sum}}{{#hashours}} / {{hours}}{{/hashours}} h</b></div>
+        <div class="local-crea-route3">{{#route}}<div><span>{{label}}</span><b>{{hours}} h</b><span class="local-crea-track"><i style="width: 0%"></i></span><a class="local-crea-lnk" href="{{url}}">{{#str}} ficha_m_seedesign, local_crea {{/str}}</a></div>{{/route}}</div>
+        <h4 class="local-crea-fh3">{{#str}} ficha_m_state, local_crea {{/str}}</h4>
+        <div class="local-crea-st4">{{#tiles}}<div><span>{{label}}</span><b>{{value}}</b><a class="btn btn-secondary" href="{{url}}">{{action}}</a></div>{{/tiles}}</div>
+        <div class="local-crea-twoc">
+            <div><h5>{{#str}} ficha_m_mediation, local_crea {{/str}}</h5><p>{{state}}</p><a class="btn btn-secondary" href="{{reviewurl}}">{{#str}} ficha_m_t_conf_go, local_crea {{/str}}</a></div>
+            <div><h5>{{#str}} ficha_m_impl, local_crea {{/str}}</h5><p>{{#str}} ficha_m_impl_pending, local_crea {{/str}}</p><div class="local-crea-acts"><button type="button" class="btn btn-secondary" disabled title="{{#str}} ficha_act_env_why, local_crea {{/str}}">{{#str}} ficha_act_env, local_crea {{/str}}</button><a class="btn btn-secondary" href="{{puburl}}">{{#str}} ficha_tab_pub, local_crea {{/str}}</a><a class="btn btn-secondary" href="{{qaurl}}">{{#str}} ficha_tab_qa, local_crea {{/str}}</a></div></div>
+        </div>
+        {{/info}}
+        {{#syl}}
+        <div class="local-crea-mhead"><div><p class="local-crea-kick">{{#str}} stage_m_syl, local_crea {{/str}}{{#source}} · {{source}}{{/source}}</p><h3>{{title}}</h3><p>{{course}}</p></div><span class="local-crea-tag local-crea-tag-sy">{{#str}} ficha_m_readonly, local_crea {{/str}}</span></div>
+        {{#damaged}}<div class="alert alert-danger" role="alert">{{damaged}}</div>{{/damaged}}
+        {{#hasmodel}}
+        <h4 class="local-crea-sech3 local-crea-sech3-first">{{#str}} ficha_m_ident, local_crea {{/str}}</h4>
+        <div class="local-crea-tiles">{{#tiles}}<div><span>{{k}}</span><b>{{v}}</b></div>{{/tiles}}</div>
+        <p class="local-crea-small">{{#str}} ficha_m_d2, local_crea {{/str}}</p>
+        <h4 class="local-crea-sech3">{{#str}} ficha_m_essential_h, local_crea {{/str}}</h4>
+        <div class="local-crea-oblk"><small>{{#str}} ficha_m_essential, local_crea, {{n}} {{/str}} · {{title}} · {{#str}} ficha_m_typology, local_crea, {{typology}} {{/str}}</small><p>{{statement}}</p></div>
+        <h4 class="local-crea-sech3">{{#str}} ficha_m_transversals, local_crea {{/str}}</h4>
+        {{#transversals}}<div class="local-crea-oblk"><small>{{k}}</small><p>{{v}}</p></div>{{/transversals}}
+        {{^hastransversals}}<p class="local-crea-small">{{#str}} ficha_m_absent, local_crea {{/str}}</p>{{/hastransversals}}
+        <h4 class="local-crea-sech3">{{#str}} ficha_m_themes, local_crea {{/str}}</h4>
+        {{#hasthemes}}<ul>{{#themes}}<li>{{.}}</li>{{/themes}}</ul>{{/hasthemes}}
+        {{^hasthemes}}<p class="local-crea-small">{{#str}} ficha_m_absent, local_crea {{/str}}</p>{{/hasthemes}}
+        <h4 class="local-crea-sech3">{{#str}} ficha_m_bibliography, local_crea {{/str}}</h4>
+        {{#hasbibliography}}<ul>{{#bibliography}}<li>{{.}}</li>{{/bibliography}}</ul>{{/hasbibliography}}
+        {{^hasbibliography}}<p class="local-crea-small">{{#str}} ficha_m_absent, local_crea {{/str}}</p>{{/hasbibliography}}
+        {{/hasmodel}}
+        {{^hasmodel}}{{^damaged}}<div class="local-crea-empty"><b>{{#str}} ficha_m_nosource, local_crea {{/str}}</b></div>{{/damaged}}{{/hasmodel}}
+        <div class="local-crea-acts mt-3"><a class="btn btn-secondary" href="{{syllabusurl}}">{{#str}} ficha_m_fullsyllabus, local_crea {{/str}}</a></div>
+        {{/syl}}
+        {{#moment}}
+        <p class="local-crea-kick">{{#str}} ficha_m_moment_kick, local_crea {{/str}}</p>
+        <div class="local-crea-mhead"><div><h3>{{label}}</h3><p>{{line}}</p></div></div>
+        <div class="local-crea-empty"><b>{{#str}} ficha_m_empty, local_crea {{/str}}</b>{{emptytext}}</div>
+        <p class="local-crea-small mt-3">{{#str}} ficha_m_moment_note, local_crea {{/str}}</p>
+        {{/moment}}
+        {{#resources}}
+        <div class="local-crea-mhead"><div><h3>{{title}}</h3><p>{{sub}}</p></div>{{#produrl}}<a class="btn btn-secondary" href="{{produrl}}">{{#str}} ficha_m_prod_all, local_crea {{/str}}</a>{{/produrl}}</div>
+        <div class="local-crea-empty"><b>{{empty}}</b>{{emptytext}}</div>
+        {{#note}}<p class="local-crea-small mt-3">{{note}}</p>{{/note}}
+        {{/resources}}
+        {{#review}}
+        <div class="local-crea-mhead"><div><h3>{{#str}} ficha_m_review, local_crea {{/str}}</h3><p>{{#str}} ficha_m_review_sub, local_crea {{/str}}</p></div></div>
+        <div class="local-crea-mhead"><h4 class="local-crea-fh3 mb-0">{{#str}} ficha_m_mediation_v, local_crea, {{version}} {{/str}}</h4><span class="local-crea-st">{{#str}} ficha_m_notpresented, local_crea {{/str}}</span></div>
+        <p>{{summary}}</p>
+        <p class="local-crea-small">{{#str}} ficha_m_review_rule, local_crea {{/str}}</p>
+        <h4 class="local-crea-fh3">{{#str}} ficha_m_conformities, local_crea {{/str}}</h4>
+        <ul class="local-crea-conf">{{#conf}}<li><span class="local-crea-ico na" aria-hidden="true">·</span><div><b>{{label}}</b> · {{#str}} ficha_m_conf_pending, local_crea {{/str}}<small>{{detail}}</small></div></li>{{/conf}}</ul>
+        <h4 class="local-crea-fh3">{{#str}} ficha_m_observations, local_crea {{/str}}</h4>
+        <div class="local-crea-empty local-crea-empty-sm"><b>{{#str}} ficha_m_noobs, local_crea {{/str}}</b></div>
+        {{/review}}
+        {{#guide}}{{> local_crea/ficha_guide}}{{/guide}}
+    </div>
+</div>

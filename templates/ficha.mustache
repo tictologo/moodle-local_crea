@@ -1,0 +1,94 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/ficha
+
+    Ficha of a project (P4, UI-C03-001): identity, people, «Alcance del trabajo» with the integral view
+    and one card per module, the six original tabs (only in the integral view) and the panel.
+    The bar of each module is illustrative (PA-C03-001B): «Vista integral» has no percentage.
+
+    Example context (json):
+    {
+        "projectid": 1, "code": "EJ-001", "title": "Curso de ejemplo", "sub": "Unidad · 2 módulos",
+        "backurl": "https://example.com", "backlabel": "Mis proyectos", "situation": "En desarrollo", "pill": "teal",
+        "seed": "Sin vincular", "others": [{"id": 2, "label": "EJ-002 · Otro"}], "switchurl": "https://example.com/p",
+        "return": "", "people": [{"k": "DI", "v": "Persona A"}],
+        "cards": [{"url": "https://example.com", "kicker": "Curso completo", "title": "Vista integral", "bar": false,
+        "line": "Entregables transversales", "current": true}, {"url": "https://example.com/m", "kicker": "Módulo 1",
+        "title": "Módulo", "bar": true, "pct": 0, "line": "48 horas académicas · Sin iniciar", "current": false}],
+        "integral": true, "tabs": [{"url": "https://example.com", "label": "Resumen", "icon": "", "current": true}],
+        "regionlabel": "Resumen", "consult": "", "notices": [], "body": "<p>Panel</p>"
+    }
+}}
+<div class="local-crea local-crea-fichapage" data-region="local_crea-ficha">
+    <div class="local-crea-phead">
+        <p class="local-crea-pcrumb"><a href="{{backurl}}">← {{backlabel}}</a> <span aria-hidden="true">/</span> {{code}}</p>
+        <div class="local-crea-ptop">
+            <div>
+                <h2>{{title}}</h2>
+                <p class="local-crea-psub">{{sub}}</p>
+            </div>
+            <div class="local-crea-pacts">
+                {{#others.0}}
+                <form method="get" action="{{switchurl}}" class="local-crea-pswitch" data-region="local_crea-pswitch">
+                    <label class="sr-only visually-hidden" for="local-crea-pswitch-{{projectid}}">{{#str}} ficha_switch, local_crea {{/str}}</label>
+                    <select class="form-control custom-select form-select" id="local-crea-pswitch-{{projectid}}" name="id">
+                        <option value="">{{#str}} ficha_switch, local_crea {{/str}}</option>
+                        {{#others}}<option value="{{id}}">{{label}}</option>{{/others}}
+                    </select>
+                    {{#return}}<input type="hidden" name="return" value="{{return}}">{{/return}}
+                    <button type="submit" class="btn btn-outline-secondary local-crea-pswitch-go">{{#str}} ficha_switch_go, local_crea {{/str}}</button>
+                </form>
+                {{/others.0}}
+                <button type="button" class="btn btn-primary" disabled title="{{#str}} ficha_act_env_why, local_crea {{/str}}">{{#str}} ficha_act_env, local_crea {{/str}}</button>
+                <button type="button" class="btn btn-secondary" disabled title="{{#str}} ficha_act_structure_why, local_crea {{/str}}">{{#str}} ficha_act_structure, local_crea {{/str}}</button>
+                <button type="button" class="btn btn-secondary" disabled title="{{#str}} ficha_act_validation_why, local_crea {{/str}}">{{#str}} ficha_act_validation, local_crea {{/str}}</button>
+            </div>
+        </div>
+        <div class="local-crea-pmeta"><span class="local-crea-pill {{#pill}}local-crea-pill-{{pill}}{{/pill}}">{{situation}}</span><span>{{#str}} ficha_seed, local_crea, {{seed}} {{/str}}</span></div>
+        <div class="local-crea-plan">{{#people}}<span>{{k}}: <b>{{v}}</b></span>{{/people}}</div>
+    </div>
+    <div class="local-crea-scopebar">
+        <h3 id="local-crea-alc-{{projectid}}">{{#str}} ficha_scope, local_crea {{/str}}</h3>
+        <small>{{#str}} ficha_scope_note, local_crea {{/str}} <button type="button" class="local-crea-info" data-action="local_crea-barinfo" title="{{#str}} ficha_barinfo_title, local_crea {{/str}}" aria-label="{{#str}} ficha_barinfo_title, local_crea {{/str}}">i</button></small>
+    </div>
+    <p class="local-crea-barinfo" id="local-crea-barinfo-{{projectid}}" data-region="local_crea-barinfo">{{#str}} ficha_barinfo, local_crea {{/str}}</p>
+    <nav class="local-crea-mcards" aria-labelledby="local-crea-alc-{{projectid}}">
+        {{#cards}}
+        <a class="local-crea-mchoice" href="{{url}}"{{#current}} aria-current="page"{{/current}}>
+            <span class="local-crea-kicker">{{kicker}}</span>
+            <strong>{{title}}</strong>
+            {{#bar}}<span class="local-crea-mprog"><span class="local-crea-track"><i style="width: {{pct}}%"></i></span><b>{{pct}}%</b></span>{{/bar}}
+            <small>{{line}}</small>
+        </a>
+        {{/cards}}
+    </nav>
+    {{#integral}}
+    <nav class="local-crea-ptabs2" aria-label="{{#str}} ficha_tabs, local_crea {{/str}}">
+        {{#tabs}}<a class="local-crea-ptab" href="{{url}}"{{#current}} aria-current="page"{{/current}}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{{icon}}}</svg>{{label}}</a>{{/tabs}}
+    </nav>
+    {{/integral}}
+    <div class="local-crea-pcontent{{^integral}} local-crea-pcontent-module{{/integral}}" id="local-crea-panel" role="region" aria-label="{{regionlabel}}" tabindex="-1">
+        {{#consult}}<p class="local-crea-pcaption">{{consult}}</p>{{/consult}}
+        {{#notices}}
+        <div class="alert alert-{{tone}}" role="status">
+            <b>{{title}}</b>{{#text}}<br>{{text}}{{/text}}{{#who}}<div class="local-crea-who">{{who}}</div>{{/who}}
+        </div>
+        {{/notices}}
+        {{{body}}}
+    </div>
+</div>

@@ -1,0 +1,29 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/ficha_placeholder
+
+    Producción, Publicación and Calidad (P4): their components (C04 to C06) come after the MVP 0.5.0.
+    The tab keeps its place and shows what its indicator reads today.
+
+    Example context (json):
+    {"title": "Producción integral", "text": "Llega después.", "rows": [{"k": "Indicador", "v": "0 / 0"}]}
+}}
+<div class="local-crea-ph">
+    <b>{{title}}</b>{{text}}
+    {{#rows.0}}<dl class="local-crea-phmeta mt-3 mb-0">{{#rows}}<dt>{{k}}</dt><dd>{{v}}</dd>{{/rows}}</dl>{{/rows.0}}
+</div>

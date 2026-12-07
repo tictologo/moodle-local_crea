@@ -1,0 +1,58 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/ficha_design
+
+    Diseño of the integral view (P4, UI-C03-003): the four transversal spaces. Each consolidated view
+    reads from its object of origin and leads to it; nothing has a copy of its own.
+
+    Example context (json):
+    {
+        "items": [{"url": "https://example.com", "label": "Presentación", "current": true}],
+        "pres": true, "eval": false, "guide": false, "gen": false, "hasmodules": true, "ess": "0", "tr": "0",
+        "modules": [{"n": 1, "title": "Módulo", "moments": [{"label": "Explora", "items": [], "url": "https://example.com"}]}]
+    }
+}}
+<div class="local-crea-mhead"><div><p class="local-crea-kick">{{#str}} ficha_scope_all_kicker, local_crea {{/str}}</p><h3>{{#str}} ficha_design_title, local_crea {{/str}}</h3><p>{{#str}} ficha_design_sub, local_crea {{/str}}</p></div></div>
+<div class="local-crea-modshell">
+    <nav class="local-crea-mnav local-crea-tnav" aria-label="{{#str}} ficha_design_spaces, local_crea {{/str}}">
+        {{#items}}<a href="{{url}}"{{#current}} aria-current="page"{{/current}}>{{label}}</a>{{/items}}
+    </nav>
+    <div class="local-crea-mbody">
+        {{#pres}}
+        <h4 class="local-crea-fh3">{{#str}} ficha_pres_title, local_crea {{/str}}</h4>
+        <p class="local-crea-small">{{#str}} ficha_pres_pages, local_crea {{/str}}</p>
+        <h5 class="local-crea-fh4">{{#str}} ficha_pres_route, local_crea {{/str}}</h5>
+        {{#modules}}
+        <h6 class="local-crea-fh5">{{title}}</h6>
+        {{#moments}}<p class="mb-1"><b>{{label}}</b></p><ul>{{#items}}<li>{{.}}</li>{{/items}}{{^items}}<li class="local-crea-small">{{#str}} ficha_unspecified, local_crea {{/str}}</li>{{/items}}</ul>{{/moments}}
+        {{/modules}}
+        {{^hasmodules}}<div class="local-crea-empty"><b>{{#str}} ficha_sum_nomodules, local_crea {{/str}}</b></div>{{/hasmodules}}
+        {{/pres}}
+        {{#eval}}
+        <h4 class="local-crea-fh3">{{#str}} ficha_space_eval, local_crea {{/str}}</h4>
+        <div class="local-crea-empty"><b>{{#str}} ficha_eval_empty, local_crea {{/str}}</b>{{#str}} ficha_eval_emptytext, local_crea {{/str}}</div>
+        <div class="local-crea-pmeta mt-2"><span class="local-crea-st warn">{{#str}} ficha_eval_ess, local_crea, {{ess}} {{/str}}</span><span class="local-crea-st warn">{{#str}} ficha_eval_tr, local_crea, {{tr}} {{/str}}</span></div>
+        <p class="local-crea-small mb-0">{{#str}} ficha_eval_note, local_crea {{/str}}</p>
+        {{/eval}}
+        {{#guide}}{{> local_crea/ficha_guide}}{{/guide}}
+        {{#gen}}
+        <h4 class="local-crea-fh3">{{#str}} ficha_space_gen, local_crea {{/str}}</h4>
+        <div class="local-crea-empty"><b>{{#str}} ficha_gen_empty, local_crea {{/str}}</b>{{#str}} ficha_gen_emptytext, local_crea {{/str}}</div>
+        {{/gen}}
+    </div>
+</div>

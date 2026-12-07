@@ -1,0 +1,111 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/ficha_summary
+
+    Resumen of the ficha (P4): indicators with their origin, «Requiere atención», integral state of the
+    routes and transversal components. No global average of the module bars (PA-C03-001B).
+
+    Example context (json):
+    {
+        "source": "Fuente curricular adoptada: versión 1", "situation": "En desarrollo", "line": "Seguimiento",
+        "indicators": [{"name": "Diseño", "value": "0 / 3", "desc": "Módulos", "url": "https://example.com", "text": false}],
+        "attention": [], "hasroutes": true, "routes": [{"url": "https://example.com", "n": "01", "title": "Módulo",
+        "design": "Sin iniciar", "designcls": "", "resources": "0 / 0", "publication": "Por generar", "quality": "Pendiente"}],
+        "spaces": [{"url": "https://example.com", "title": "Presentación", "design": "Sin iniciar", "publication": "Pendiente"}],
+        "syllabusurl": "https://example.com/s"
+    }
+}}
+<div class="local-crea-strip"><b>{{#str}} ficha_sum_owner, local_crea {{/str}}</b><span>{{source}} · {{situation}}</span></div>
+<div class="local-crea-sumhead"><h3>{{#str}} ficha_sum_title, local_crea {{/str}}</h3><p>{{line}}</p></div>
+<div class="local-crea-sumgrid">
+    <section aria-labelledby="local-crea-indh">
+        <h4 class="local-crea-fh3" id="local-crea-indh">{{#str}} ficha_sum_indicators, local_crea {{/str}}</h4>
+        <div class="local-crea-inds">
+            {{#indicators}}
+            <div class="local-crea-ind">
+                <h5>{{name}}</h5>
+                <div class="local-crea-ind-n{{#text}} local-crea-ind-t{{/text}}">{{value}}</div>
+                <small>{{desc}}</small>
+                <a href="{{url}}">{{#str}} ficha_consultgo, local_crea {{/str}}</a>
+            </div>
+            {{/indicators}}
+        </div>
+        <p class="local-crea-small">{{#str}} ficha_sum_indnote, local_crea {{/str}}</p>
+    </section>
+    <section aria-labelledby="local-crea-atth">
+        <h4 class="local-crea-fh3" id="local-crea-atth">{{#str}} ficha_sum_attention, local_crea {{/str}}</h4>
+        {{#attention.0}}
+        <ul class="local-crea-attn">{{#attention}}<li><a href="{{url}}"><b>{{title}}</b><small>{{detail}}</small></a></li>{{/attention}}</ul>
+        {{/attention.0}}
+        {{^attention.0}}<p class="local-crea-small">{{#str}} ficha_sum_noattention, local_crea {{/str}}</p>{{/attention.0}}
+    </section>
+</div>
+<div class="local-crea-two">
+    <section aria-labelledby="local-crea-rh">
+        <h4 class="local-crea-fh3" id="local-crea-rh">{{#str}} ficha_sum_routes, local_crea {{/str}}</h4>
+        {{#hasroutes}}
+        <div class="table-responsive local-crea-vtable">
+            <table class="table local-crea-stack mb-0">
+                <thead><tr>
+                    <th scope="col">{{#str}} ficha_col_module, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} ficha_tab_design, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} ficha_col_resources, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} ficha_tab_pub, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} ficha_tab_qa, local_crea {{/str}}</th>
+                </tr></thead>
+                <tbody>
+                    {{#routes}}
+                    <tr>
+                        <td data-l="{{#str}} ficha_col_module, local_crea {{/str}}"><a class="local-crea-lnk" href="{{url}}"><span class="n">{{n}}</span>{{title}} ↗</a></td>
+                        <td data-l="{{#str}} ficha_tab_design, local_crea {{/str}}"><span class="local-crea-st {{designcls}}">{{design}}</span></td>
+                        <td data-l="{{#str}} ficha_col_resources, local_crea {{/str}}">{{resources}}</td>
+                        <td data-l="{{#str}} ficha_tab_pub, local_crea {{/str}}"><span class="local-crea-st">{{publication}}</span></td>
+                        <td data-l="{{#str}} ficha_tab_qa, local_crea {{/str}}"><span class="local-crea-st warn">{{quality}}</span></td>
+                    </tr>
+                    {{/routes}}
+                </tbody>
+            </table>
+        </div>
+        <p class="local-crea-small mt-2">{{#str}} ficha_sum_barnote, local_crea {{/str}}</p>
+        {{/hasroutes}}
+        {{^hasroutes}}
+        <div class="local-crea-empty"><b>{{#str}} ficha_sum_nomodules, local_crea {{/str}}</b>{{#str}} ficha_sum_nomodules_text, local_crea {{/str}} <a href="{{syllabusurl}}">{{#str}} ficha_tab_syl, local_crea {{/str}}</a></div>
+        {{/hasroutes}}
+    </section>
+    <section aria-labelledby="local-crea-th">
+        <h4 class="local-crea-fh3" id="local-crea-th">{{#str}} ficha_sum_spaces, local_crea {{/str}}</h4>
+        <div class="table-responsive local-crea-vtable">
+            <table class="table local-crea-stack mb-0">
+                <thead><tr>
+                    <th scope="col">{{#str}} ficha_col_component, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} ficha_tab_design, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} ficha_tab_pub, local_crea {{/str}}</th>
+                </tr></thead>
+                <tbody>
+                    {{#spaces}}
+                    <tr>
+                        <td data-l="{{#str}} ficha_col_component, local_crea {{/str}}"><a class="local-crea-lnk" href="{{url}}">{{title}} ↗</a></td>
+                        <td data-l="{{#str}} ficha_tab_design, local_crea {{/str}}"><span class="local-crea-st">{{design}}</span></td>
+                        <td data-l="{{#str}} ficha_tab_pub, local_crea {{/str}}"><span class="local-crea-st">{{publication}}</span></td>
+                    </tr>
+                    {{/spaces}}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>

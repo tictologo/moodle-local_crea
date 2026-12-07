@@ -21,6 +21,7 @@ use local_crea\local\access\grant;
 use local_crea\local\access\incompatibility as inc;
 use local_crea\local\access\rule_exception;
 use local_crea\local\curricular\curricular_service as cur;
+use local_crea\local\design\module_service;
 use local_crea\local\evidence\act_log;
 
 /**
@@ -152,6 +153,8 @@ final class start_service {
                 'timestarted' => $now,
             ]);
             $adopted = cur::adopted((int)$project->id);
+            // Each essential objective of the adopted source becomes a module with its own identity (S11-1).
+            $modules = module_service::materialize((int)$project->id);
             act_log::record($grant->act_fields() + [
                 'objecttype' => 'project',
                 'objectid' => (int)$project->id,
@@ -161,7 +164,7 @@ final class start_service {
                 'payload' => ['before' => 'programmed', 'after' => 'development', 'timestarted' => $now,
                     'curricularid' => (int)$adopted->id, 'curricularversion' => (int)$adopted->version,
                     'curricularsha256' => (string)$adopted->sha256, 'templateid' => (int)$project->templateid,
-                    'conditions' => self::CONDITIONS],
+                    'conditions' => self::CONDITIONS, 'modules' => $modules],
             ]);
         });
         return $expectedrevision + 1;

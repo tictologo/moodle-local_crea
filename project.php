@@ -15,10 +15,11 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * «Abrir proyecto» (P1, RF-C01-005): the project keeps its identity, people, date and situation.
+ * Ficha of a project (P4, UI-C03-001, RF-C03-001): identity, people, scope selector and the six tabs.
  *
  * Knowing the link gives nothing: without consult authority the page shows the generic denial, the
  * same for a project of another scope and for one that does not exist (PA-C01-005B, RN-008).
+ * The Syllabus tab is syllabus.php, with the same head.
  *
  * @package    local_crea
  * @copyright  2026 Universidad Católica Luis Amigó
@@ -29,8 +30,8 @@ require(__DIR__ . '/../../config.php');
 
 use local_crea\local\access\access_service;
 use local_crea\local\project\portfolio;
+use local_crea\output\ficha;
 use local_crea\output\page;
-use local_crea\output\project_header;
 
 require_login();
 
@@ -39,6 +40,10 @@ require_capability('local/crea:view', $context);
 
 $id = required_param('id', PARAM_INT);
 $return = optional_param('return', '', PARAM_LOCALURL);
+$tab = optional_param('tab', 'sum', PARAM_ALPHA);
+$key = optional_param('m', '', PARAM_TEXT);
+$stage = optional_param('stage', '', PARAM_ALPHA);
+$space = optional_param('space', 'pres', PARAM_ALPHA);
 
 $PAGE->set_context($context);
 $PAGE->set_url(new moodle_url('/local/crea/project.php', ['id' => $id]));
@@ -51,9 +56,9 @@ $backurl = $return !== '' ? new moodle_url($return) : new moodle_url('/local/cre
 $backlabel = get_string($backurl->get_param('view') === 'mine' || !$leader ? 'nav_mine' : 'nav_centre', 'local_crea');
 $output = $PAGE->get_renderer('core');
 
-echo $OUTPUT->header();
-echo page::nav($leader, '');
 if (!access_service::can('consult', $id)) {
+    echo $OUTPUT->header();
+    echo page::nav($leader, '');
     echo $output->render_from_template('local_crea/denied', [
         'message' => get_string('denied_project', 'local_crea'),
         'backurl' => (new moodle_url('/local/crea/index.php'))->out(false),
@@ -63,8 +68,40 @@ if (!access_service::can('consult', $id)) {
 }
 
 $project = $DB->get_record('local_crea_project', ['id' => $id], '*', MUST_EXIST);
-echo $output->render_from_template(
-    'local_crea/project_summary',
-    project_header::export($project, $backurl, $backlabel, 'summary', $return)
-);
+$ficha = new ficha($project, (int)$USER->id, $backurl, $return);
+if ($tab === 'syl') {
+    redirect($ficha->url(['tab' => 'syl']));
+}
+$module = $ficha->module($key);
+$problem = $key !== '' && $module === null;
+$stages = array_merge(...array_values(array_map('array_keys', ficha::STAGES)));
+$ficha->set_tab($tab);
+if ($module !== null) {
+    // Coming back to a module opens the tool used last in this session (PA-C03-001A).
+    $remembered = $SESSION->local_crea_stage[$id][$module['key']] ?? 'explore';
+    $stage = in_array($stage, $stages, true) && optional_param('stage', '', PARAM_ALPHA) !== '' ? $stage : $remembered;
+    $SESSION->local_crea_stage[$id][$module['key']] = $stage;
+    $body = $output->render_from_template('local_crea/ficha_module', $ficha->module_view($module, $stage));
+} else if ($tab === 'design') {
+    $body = $output->render_from_template(
+        'local_crea/ficha_design',
+        $ficha->design(in_array($space, ficha::SPACES, true) ? $space : 'pres')
+    );
+} else if (in_array($tab, ['prod', 'pub', 'qa'], true)) {
+    $body = $output->render_from_template('local_crea/ficha_placeholder', $ficha->placeholder($tab));
+} else {
+    $tab = 'sum';
+    $body = $output->render_from_template('local_crea/ficha_summary', $ficha->summary());
+}
+if ($problem) {
+    $body = $OUTPUT->notification(get_string('ficha_nomodule', 'local_crea'), \core\output\notification::NOTIFY_WARNING)
+        . $body;
+}
+
+$PAGE->set_url($ficha->url(array_filter(['tab' => $tab, 'm' => $module ? $module['key'] : '',
+    'stage' => $module ? $stage : '', 'space' => !$module && $tab === 'design' ? $space : ''])));
+ficha::require_js($PAGE);
+echo $OUTPUT->header();
+echo page::nav($leader, '');
+echo $output->render_from_template('local_crea/ficha', $ficha->export($tab, $module, $body, $backurl, $backlabel));
 echo $OUTPUT->footer();

@@ -141,5 +141,15 @@ function xmldb_local_crea_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120707, 'local', 'crea');
     }
 
+    if ($oldversion < 2026120708) {
+        // S11: modules of the design with a stable identity (RF-C03-001, S11-1).
+        if (!$dbman->table_exists('local_crea_module')) {
+            $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', 'local_crea_module');
+        }
+        // Projects that already started keep the modules of the source they adopted (S11-2).
+        \local_crea\local\design\module_service::materialize_started();
+        upgrade_plugin_savepoint(true, 2026120708, 'local', 'crea');
+    }
+
     return true;
 }
