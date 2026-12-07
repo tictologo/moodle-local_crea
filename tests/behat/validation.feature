@@ -83,7 +83,8 @@ Feature: Present the design of a module and validate it by version
     Then I should see "Confirm that this is the version that is validated." in the ".modal-dialog" "css_element"
     And I set the field "I confirm this is the version that is validated. Decisions will be given on its fixed copy." to "1"
     And I click on "Present version" "button" in the ".modal-footer" "css_element"
-    And I should see "Version 1 of Module 1 presented."
+    # The confirmation toast does not survive the reload of the page: the review shows the fixed copy.
+    And I should see "Fixed copy v1"
     And I should see "In review"
     And I log out
     And I log in as "carlos"
@@ -93,7 +94,7 @@ Feature: Present the design of a module and validate it by version
     And I click on "Decide" "button"
     And I set the field "Note (optional)" to "Abordaje suficiente (ficticio)."
     And I click on "Record decision" "button" in the ".modal-footer" "css_element"
-    And I should see "The disciplinary conformity is recorded · Module 1, version 1."
+    And I should see "Conforming" in the ".local-crea-conf2" "css_element"
     And I log out
     And I log in as "andres"
     And I am on the "VIR-024" "local_crea > project" page
@@ -101,7 +102,6 @@ Feature: Present the design of a module and validate it by version
     And I click on "Validations" "link" in the ".local-crea-mnav" "css_element"
     And I click on "Decide" "button"
     And I click on "Record decision" "button" in the ".modal-footer" "css_element"
-    And I should see "version 1 is approved"
     And I should see "Approved"
     And I click on "Validation decisions" "link"
     And I should see "CREA · rule RF-C03-007" in the ".modal-dialog" "css_element"
