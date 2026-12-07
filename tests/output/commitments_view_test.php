@@ -244,4 +244,33 @@ final class commitments_view_test extends \advanced_testcase {
             'kind' => 'general']));
         $this->assertSame('authorized', $DB->get_field('local_crea_decision', 'status', ['id' => $decision->id]));
     }
+
+    /**
+     * Inside the Centro the view uses the reading of the figures and shows the same as when it reads on
+     * its own, also the pending request of a suspended project (S9-15).
+     *
+     * Criterios: PA-C01-007A.
+     *
+     * @covers \local_crea\output\commitments_view::export_for_template
+     * @covers \local_crea\local\project\portfolio::load
+     */
+    public function test_shared_reading_shows_the_same(): void {
+        global $DB, $PAGE;
+        $suspended = $DB->get_record('local_crea_project', ['code' => 'CREA-006'], '*', MUST_EXIST);
+        foreach ([$this->f->project->id, $suspended->id] as $projectid) {
+            $DB->insert_record('local_crea_decision', (object)['projectid' => $projectid, 'kind' => 'general',
+                'proposerid' => $this->f->users['di']->id, 'reason' => 'Motivo ficticio.',
+                'targetdate' => cal::timestamp_of(cal::add_working_days(cal::today(), 9)), 'status' => 'pending',
+                'timecreated' => time(), 'timemodified' => time()]);
+        }
+        $this->setUser($this->f->users['leader']);
+        $ids = commitments_view::visible_projects((int)$this->f->users['leader']->id);
+        $projects = \local_crea\local\project\portfolio::scope_projects((int)$this->f->scopea->id);
+        $data = \local_crea\local\project\portfolio::load($projects);
+        $output = $PAGE->get_renderer('core');
+        $own = (new commitments_view($ids))->export_for_template($output);
+        $shared = (new commitments_view($ids, [], $projects, $data))->export_for_template($output);
+        $this->assertEquals($own, $shared);
+        $this->assertNotSame('', $this->group($shared, 'suspended')['rows'][0]['pendingrequest']);
+    }
 }

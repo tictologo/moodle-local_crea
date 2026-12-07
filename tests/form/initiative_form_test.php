@@ -223,4 +223,101 @@ final class initiative_form_test extends \advanced_testcase {
         $this->expectException(access_denied::class);
         $this->form($this->initiative(['wizaction' => 'save']));
     }
+
+    /**
+     * A form opened before another write is stale: the revision travels with it and nothing it carries
+     * overwrites the newer draft (RN-023, S9-8, Codex H1).
+     *
+     * Criterios: PA-C01-001A, PA-C01-002B.
+     *
+     * @covers \local_crea\form\initiative_form::process_dynamic_submission
+     */
+    public function test_stale_form_changes_nothing(): void {
+        global $DB;
+
+        $result = $this->form($this->initiative(['wizaction' => 'save']))->process_dynamic_submission();
+        $projectid = (int)$result['projectid'];
+        $opened = (int)$DB->get_field('local_crea_project', 'revision', ['id' => $projectid]);
+        // Another leader saves a new title meanwhile.
+        \local_crea\local\project\project_service::save_initiative($projectid, $opened, ['title' => 'Título nuevo (ficticio)']);
+        $acts = $DB->count_records('local_crea_act', ['projectid' => $projectid]);
+
+        $old = $this->initiative(['wizaction' => 'save', 'projectid' => $projectid, 'revision' => $opened,
+            'title' => 'Título anterior (ficticio)', 'diid' => $this->f->users['di']->id]);
+        try {
+            $this->form($old)->process_dynamic_submission();
+            $this->fail('A stale form was saved');
+        } catch (\local_crea\local\access\rule_exception $e) {
+            $this->assertSame('stale', $e->rule);
+        }
+        $this->assertSame('Título nuevo (ficticio)', $DB->get_field('local_crea_project', 'title', ['id' => $projectid]));
+        $this->assertSame($acts, $DB->count_records('local_crea_act', ['projectid' => $projectid]));
+        $this->assertSame(0, $DB->count_records('local_crea_assignment', ['projectid' => $projectid]));
+    }
+
+    /**
+     * Changing only the DI of a saved initiative assigns them (the unchanged project is not an error),
+     * and saving again with nothing changed ends as saved (S9-8, Codex H11).
+     *
+     * Criterios: PA-C01-001A, PA-C01-004A.
+     *
+     * @covers \local_crea\form\initiative_form::process_dynamic_submission
+     */
+    public function test_change_only_the_holder(): void {
+        global $DB;
+
+        $result = $this->form($this->initiative(['wizaction' => 'save']))->process_dynamic_submission();
+        $projectid = (int)$result['projectid'];
+        $revision = (int)$DB->get_field('local_crea_project', 'revision', ['id' => $projectid]);
+        $result = $this->form($this->initiative(['wizaction' => 'save', 'projectid' => $projectid,
+            'revision' => $revision, 'diid' => $this->f->users['di']->id]))->process_dynamic_submission();
+        $this->assertSame('saved', $result['result']);
+        $this->assertTrue($DB->record_exists('local_crea_assignment', ['projectid' => $projectid,
+            'userid' => $this->f->users['di']->id, 'func' => 'di', 'timeend' => 0]));
+        $this->assertSame($revision + 1, (int)$DB->get_field('local_crea_project', 'revision', ['id' => $projectid]));
+
+        $result = $this->form($this->initiative(['wizaction' => 'save', 'projectid' => $projectid,
+            'revision' => $revision + 1, 'diid' => $this->f->users['di']->id]))->process_dynamic_submission();
+        $this->assertSame('saved', $result['result']);
+        $this->assertSame($revision + 1, (int)$DB->get_field('local_crea_project', 'revision', ['id' => $projectid]));
+    }
+
+    /**
+     * A retry of the same registration returns the initiative already created; another operation with
+     * equal data is another demand; a key of someone else is refused (S9-9, Codex H2).
+     *
+     * Criterios: PA-C01-001A, PA-X-002B.
+     *
+     * @covers \local_crea\form\initiative_form::process_dynamic_submission
+     * @covers \local_crea\local\project\project_service::register
+     */
+    public function test_retry_returns_the_same_initiative(): void {
+        global $DB;
+
+        $key = random_string(32);
+        $first = $this->form($this->initiative(['wizaction' => 'save', 'operation' => $key]))->process_dynamic_submission();
+        $again = $this->form($this->initiative(['wizaction' => 'save', 'operation' => $key]))->process_dynamic_submission();
+        $this->assertSame($first['projectid'], $again['projectid']);
+        $this->assertSame(1, $DB->count_records('local_crea_act', ['action' => 'register', 'projectid' => $first['projectid']]));
+        $this->assertSame(1, $DB->count_records('local_crea_operation', ['operation' => $key]));
+
+        $other = $this->form($this->initiative(['wizaction' => 'save', 'operation' => random_string(32)]))
+            ->process_dynamic_submission();
+        $this->assertNotSame($first['projectid'], $other['projectid'], 'Equal data, another demand');
+
+        // A fresh wizard carries a new key of its own.
+        $html = $this->form(['projectid' => 0, 'scopeid' => $this->f->scopea->id])->render();
+        $this->assertMatchesRegularExpression('/name="operation"[^>]*value="[A-Za-z0-9]{32}"/', $html);
+
+        $this->setUser($this->f->users['otherleader']);
+        $inb = $DB->count_records('local_crea_project', ['scopeid' => $this->f->scopeb->id]);
+        try {
+            \local_crea\local\project\project_service::register((int)$this->f->scopeb->id, ['title' => 'X (ficticio)',
+                'unitname' => 'Y (ficticia)', 'purpose' => 'Z.'], $key);
+            $this->fail('Took the operation of someone else');
+        } catch (\local_crea\local\access\rule_exception $e) {
+            $this->assertSame('duplicate', $e->rule);
+        }
+        $this->assertSame($inb, $DB->count_records('local_crea_project', ['scopeid' => $this->f->scopeb->id]));
+    }
 }

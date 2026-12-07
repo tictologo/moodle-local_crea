@@ -30,7 +30,7 @@ require(__DIR__ . '/../../config.php');
 use local_crea\local\access\access_service;
 use local_crea\local\project\portfolio;
 use local_crea\output\page;
-use local_crea\output\project_rows;
+use local_crea\output\project_header;
 
 require_login();
 
@@ -63,20 +63,8 @@ if (!access_service::can('consult', $id)) {
 }
 
 $project = $DB->get_record('local_crea_project', ['id' => $id], '*', MUST_EXIST);
-$cut = portfolio::cut();
-$row = project_rows::export([$id => $project], $cut, 'mine', $backurl)[0];
-echo $output->render_from_template('local_crea/project_summary', [
-    'code' => $row['code'],
-    'unit' => $row['unit'],
-    'title' => $row['title'],
-    'situation' => $row['situation'],
-    'pill' => $row['pill'],
-    'priority' => $row['priority'],
-    'di' => $row['di'] ?: get_string('tobeassigned', 'local_crea'),
-    'expert' => $row['expert'] ?: get_string('tobeassigned', 'local_crea'),
-    'supervisor' => $row['supervisor'] ?: get_string('tobedesignated', 'local_crea'),
-    'general' => $row['general'] ?: get_string('centre_toagree', 'local_crea'),
-    'backurl' => $backurl->out(false),
-    'backlabel' => $backlabel,
-]);
+echo $output->render_from_template(
+    'local_crea/project_summary',
+    project_header::export($project, $backurl, $backlabel, 'summary', $return)
+);
 echo $OUTPUT->footer();

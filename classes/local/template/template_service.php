@@ -312,10 +312,28 @@ final class template_service {
     public static function adoptable(): array {
         global $DB;
 
-        return array_values($DB->get_records(
+        // A published version whose manifest no longer matches its fingerprint is not offered (S9-10).
+        return array_values(array_filter($DB->get_records(
             'local_crea_template',
             ['status' => 'published'],
             'familyidnumber ASC, version DESC'
+        ), fn($row) => self::intact($row)));
+    }
+
+    /**
+     * Every project that keeps a template version, for the table of versions (one query, S9-16).
+     *
+     * @return \stdClass[] id, code, scopeid and templateid, by code.
+     */
+    public static function uses(): array {
+        global $DB;
+
+        return array_values($DB->get_records_select(
+            'local_crea_project',
+            'templateid > 0',
+            [],
+            'code ASC, id ASC',
+            'id, code, scopeid, templateid'
         ));
     }
 

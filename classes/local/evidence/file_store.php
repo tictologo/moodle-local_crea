@@ -84,6 +84,17 @@ final class file_store {
     }
 
     /**
+     * Whether a file name is of a type accepted for a purpose (RN-018).
+     *
+     * @param string $purpose
+     * @param string $filename
+     * @return bool
+     */
+    public static function accepts(string $purpose, string $filename): bool {
+        return file_extension_in_typegroup(clean_param($filename, PARAM_FILE), self::rule($purpose)['types']);
+    }
+
+    /**
      * Store a draft file from its bytes.
      *
      * Idempotent (PA-X-003A): if the same bytes with the same name are already stored, not withdrawn,

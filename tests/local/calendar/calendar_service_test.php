@@ -40,6 +40,7 @@ final class calendar_service_test extends \advanced_testcase {
         global $CFG;
         parent::setUpBeforeClass();
         require_once($CFG->dirroot . '/local/crea/tests/classes/fixture.php');
+        require_once($CFG->dirroot . '/local/crea/tests/classes/lock_hook.php');
     }
 
     /**
@@ -186,5 +187,52 @@ final class calendar_service_test extends \advanced_testcase {
         $this->assertEquals([['commitmentid' => (int)$general->id, 'kind' => 'general', 'projectid' => (int)$f->project->id,
             'responsibleid' => 0]], $payload['affected']);
         $this->assertSame(0, $DB->count_records('local_crea_act', ['action' => 'reschedule']));
+    }
+
+    /**
+     * Authority that ends while the leader waits for the calendar lock writes nothing: it is decided
+     * again once the lock is held (S9-11, review by Codex H7).
+     *
+     * Criterios: PA-C01-007B, PA-X-001B.
+     *
+     * @covers \local_crea\local\calendar\calendar_service::publish_day
+     * @covers \local_crea\local\calendar\calendar_service::withdraw_day
+     */
+    public function test_authority_ends_while_waiting(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+        $f = new fixture($this->getDataGenerator());
+        $scopeid = (int)$f->scopea->id;
+        $this->setUser($f->users['leader']);
+        $this->assertSame(1, calendar_service::publish_day($scopeid, 20261208, 'holiday', 'Inmaculada Concepción'));
+        $acts = $DB->count_records('local_crea_act');
+
+        $CFG->lock_factory = '\\local_crea\\tests\\lock_hook';
+        $revoke = function () use ($DB, $f) {
+            $DB->set_field('local_crea_enablement', 'timerevoked', time() - 1, ['id' => $f->enablements['leader']->id]);
+        };
+        try {
+            \local_crea\tests\lock_hook::$before = $revoke;
+            try {
+                calendar_service::publish_day($scopeid, 20261209, 'closure', 'Cierre ficticio');
+                $this->fail('Published with an authority that had ended');
+            } catch (access_denied $e) {
+                $this->assertFalse($DB->record_exists('local_crea_holiday', ['day' => 20261209]));
+            }
+            $DB->set_field('local_crea_enablement', 'timerevoked', 0, ['id' => $f->enablements['leader']->id]);
+            \local_crea\tests\lock_hook::$before = $revoke;
+            try {
+                calendar_service::withdraw_day($scopeid, 20261208, 'Retiro ficticio');
+                $this->fail('Withdrew with an authority that had ended');
+            } catch (access_denied $e) {
+                $this->assertSame('published', $DB->get_field('local_crea_holiday', 'status', ['day' => 20261208]));
+            }
+        } finally {
+            \local_crea\tests\lock_hook::$before = null;
+            unset($CFG->lock_factory);
+        }
+        $this->assertSame($acts, $DB->count_records('local_crea_act'), 'No act after the authority ended');
+        $this->assertSame(1, calendar_service::version());
     }
 }
