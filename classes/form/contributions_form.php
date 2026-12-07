@@ -79,6 +79,29 @@ final class contributions_form extends design_modal_form {
             'n' => $activity->n, 'moment' => get_string('stage_m_' . $moment, 'local_crea'), 'title' => s($activity->title),
             'evaluative' => get_string('design_evaluative_' . $activity->evaluative, 'local_crea')]), ['class' => 'small']));
         $this->add_weight_fields();
+        $foreign = $this->foreign();
+        if ($foreign) {
+            // A contribution to an objective that is no longer in the adopted source is withdrawn here (S14-2).
+            $this->_form->addElement('advcheckbox', 'dropforeign', '', get_string(
+                'eval_contrib_dropforeign',
+                'local_crea',
+                evaluation_service::points(array_sum($foreign))
+            ));
+        }
+    }
+
+    /**
+     * Contributions of the activity to objectives that are no longer columns of the matrix.
+     *
+     * @return int[] Objective UUID => hundredths.
+     */
+    private function foreign(): array {
+        $activity = $this->activity();
+        if (!$activity) {
+            return [];
+        }
+        $columns = array_column($this->objectives(), 'uuid', 'uuid');
+        return array_diff_key(activity_service::contributions((int)$activity->id), $columns);
     }
 
     /**
@@ -116,7 +139,7 @@ final class contributions_form extends design_modal_form {
             (int)$data->projectid,
             (int)$data->revision,
             $this->activityuuid(),
-            array_map('intval', $this->weights_from($data))
+            $this->weights_checked($data) + (!empty($data->dropforeign) ? array_map(fn() => 0, $this->foreign()) : [])
         );
         $ok = evaluation_service::state($this->projectid())['ok'];
         return ['message' => get_string($ok ? 'eval_saved_ok' : 'eval_saved_pending', 'local_crea'),

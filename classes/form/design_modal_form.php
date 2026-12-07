@@ -200,7 +200,8 @@ abstract class design_modal_form extends source_modal_form {
         foreach ($this->objectives() as $i => $objective) {
             $raw = str_replace(',', '.', trim((string)($data['w' . $i] ?? '')));
             $raw = $raw === '' ? '0' : $raw;
-            $value = is_numeric($raw) ? (int)round((float)$raw * 100) : null;
+            // Plain decimals only: «1e2» or «0x10» are not contributions.
+            $value = preg_match('/^\d{1,3}(\.\d{1,2})?$/', $raw) ? (int)round((float)$raw * 100) : null;
             $outside = $value !== null && ($value < 0 || $value > activity_service::MAX_WEIGHT);
             if ($value !== null && (abs((float)$raw * 100 - $value) > 0.0001 || $outside)) {
                 $value = null;
@@ -208,6 +209,20 @@ abstract class design_modal_form extends source_modal_form {
             $out[$objective['uuid']] = $value;
         }
         return $out;
+    }
+
+    /**
+     * Contributions of a validated form, refusing a value that is not one (never turned into 0 silently).
+     *
+     * @param array|\stdClass $data
+     * @return int[] Objective UUID => hundredths.
+     */
+    protected function weights_checked($data): array {
+        $weights = $this->weights_from($data);
+        if (in_array(null, $weights, true)) {
+            throw new \local_crea\local\access\rule_exception('weightinvalid');
+        }
+        return $weights;
     }
 
     /**
@@ -225,7 +240,7 @@ abstract class design_modal_form extends source_modal_form {
         foreach ($weights as $value) {
             if ($value === null) {
                 $raw = str_replace(',', '.', trim((string)($data['w' . $i] ?? '')));
-                $errors['w' . $i] = get_string(is_numeric($raw) && (float)$raw < 0 ? 'eval_contrib_negative'
+                $errors['w' . $i] = get_string(preg_match('/^-\d/', $raw) ? 'eval_contrib_negative'
                     : 'rule_weightinvalid', 'local_crea');
             }
             $i++;

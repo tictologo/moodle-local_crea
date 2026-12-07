@@ -326,7 +326,7 @@ final class activity_service {
                     'action' => $action,
                     'result' => 'saved',
                     'payload' => ['module' => $module->uuid, 'uuid' => $row->uuid, 'moment' => $moment,
-                        'modkind' => $fields['modkind'], 'before' => $before, 'after' => $fields,
+                        'title' => $fields['title'], 'modkind' => $fields['modkind'], 'before' => $before, 'after' => $fields,
                         'contributionsbefore' => $contributions, 'contributionsafter' => $after],
                 ]);
                 return $DB->get_record('local_crea_activity', ['id' => $row->id], '*', MUST_EXIST);
@@ -387,7 +387,8 @@ final class activity_service {
                     'action' => 'edit_contributions',
                     'result' => 'saved',
                     'payload' => ['module' => $module->uuid, 'uuid' => $row->uuid, 'moment' => $row->moment,
-                        'component' => 'evaluation', 'contributionsbefore' => $before, 'contributionsafter' => $after,
+                        'title' => $row->title, 'component' => 'evaluation', 'contributionsbefore' => $before,
+                        'contributionsafter' => $after,
                         'affected' => ['module' => $module->uuid, 'version' => (int)$module->version]],
                 ]);
                 return $row;
@@ -417,8 +418,8 @@ final class activity_service {
 
     /**
      * New contributions of an activity: the typed ones replace those of their columns, and a contribution to
-     * an objective that is no longer a column of the matrix stays until the DI resolves it (it is listed as
-     * a difference). An objective that is not a column cannot be set.
+     * an objective that is no longer a column of the matrix stays until the DI withdraws it with a zero (it
+     * is listed as a difference). An objective that is not a column cannot be set.
      *
      * @param int $projectid
      * @param int[] $before Objective UUID => hundredths.
@@ -430,7 +431,8 @@ final class activity_service {
         $after = $before;
         foreach ($weights as $uuid => $weight) {
             $uuid = (string)$uuid;
-            if (!isset($columns[$uuid])) {
+            // A contribution to an objective that is no longer a column can only be withdrawn (S14-2).
+            if (!isset($columns[$uuid]) && !($weight === 0 && isset($before[$uuid]))) {
                 throw new rule_exception('designnotfound');
             }
             unset($after[$uuid]);

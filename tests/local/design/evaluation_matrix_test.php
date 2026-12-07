@@ -254,7 +254,10 @@ final class evaluation_matrix_test extends \advanced_testcase {
         // The form of «Contribuciones» says it with the words of P5 and saves nothing.
         $args = ['projectid' => $id, 'revision' => $this->rev(), 'module' => $this->module(1)->uuid,
             'activity' => $this->evidence[1]->uuid];
-        foreach (['-5' => 'eval_contrib_negative', '120' => 'rule_weightinvalid', 'diez' => 'rule_weightinvalid'] as $v => $key) {
+        foreach (
+            ['-5' => 'eval_contrib_negative', '120' => 'rule_weightinvalid', 'diez' => 'rule_weightinvalid',
+            '1e1' => 'rule_weightinvalid'] as $v => $key
+        ) {
             $form = new contributions_form(null, null, 'post', '', [], true, contributions_form::mock_ajax_submit($args
                 + ['w1' => $v]), true);
             $this->assertFalse($form->is_validated());
@@ -327,6 +330,37 @@ final class evaluation_matrix_test extends \advanced_testcase {
         $this->assertSame($acts + 1, $DB->count_records('local_crea_act'));
         $this->assertSame(['m2' => 2000, 't1' => 500], activity_service::contributions((int)$this->evidence[1]->id));
         $this->assertNotSame($before, $this->stored());
+    }
+
+    /**
+     * A contribution to an objective that is no longer in the adopted source is explained as a difference,
+     * cannot be raised and is withdrawn by the DI in «Contribuciones»; nothing else of the activity changes.
+     *
+     * Criterios: PA-C03-004B.
+     *
+     * @covers \local_crea\local\design\activity_service::save_contributions
+     * @covers \local_crea\local\design\evaluation_service::state
+     * @covers \local_crea\form\contributions_form
+     */
+    public function test_foreign_contribution_is_withdrawn(): void {
+        global $DB;
+        $id = (int)$this->f->project->id;
+        $DB->insert_record('local_crea_contribution', (object)['activityid' => $this->evidence[1]->id,
+            'objectiveuuid' => 't9', 'weight' => 300, 'timecreated' => time(), 'timemodified' => time()]);
+        $this->assertContains('foreign', array_column(evaluation_service::state($id)['diffs'], 'code'));
+        $this->assert_rule('designnotfound', fn() => activity_service::save_contributions(
+            $id,
+            $this->rev(),
+            $this->evidence[1]->uuid,
+            ['t9' => 500]
+        ));
+        $args = ['projectid' => $id, 'revision' => $this->rev(), 'module' => $this->module(1)->uuid,
+            'activity' => $this->evidence[1]->uuid, 'w0' => '0', 'w1' => '30', 'w2' => '0', 'w3' => '5', 'dropforeign' => 1];
+        $form = new contributions_form(null, null, 'post', '', [], true, contributions_form::mock_ajax_submit($args), true);
+        $this->assertTrue($form->is_validated());
+        $form->process_dynamic_submission();
+        $this->assertSame(['m2' => 3000, 't1' => 500], activity_service::contributions((int)$this->evidence[1]->id));
+        $this->assertTrue(evaluation_service::state($id)['ok']);
     }
 
     /**

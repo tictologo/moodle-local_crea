@@ -203,7 +203,7 @@ final class activity_form extends design_modal_form {
             ['title' => $data->title, 'intention' => $data->intention, 'hours' => self::hundredths($data->hours),
                 'modkind' => $data->modkind, 'modality' => $data->modality, 'evaluative' => $data->evaluative,
                 'orientation' => $data->orientation ?? '', 'criteria' => $data->criteria ?? '',
-                'weights' => array_map('intval', $this->weights_from($data))]
+                'weights' => $this->weights_checked($data)]
         );
         return $this->back(
             $this->activityuuid() === '' ? 'design_activity_added' : 'design_lesson_saved',

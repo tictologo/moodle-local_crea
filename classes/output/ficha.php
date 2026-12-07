@@ -379,7 +379,7 @@ final class ficha {
                 'activity' => $activity->uuid,
                 'url' => $this->origin_url($row['module'], $moment, $activity->uuid, 'matrix'),
                 'contriblabel' => get_string('eval_contrib_for', 'local_crea', $activity->title),
-                'originlabel' => get_string('ficha_eval_origin', 'local_crea', $activity->title),
+                'originlabel' => get_string('eval_activity_for', 'local_crea', $activity->title),
             ];
         }
         $diffs = array_map([evaluation::class, 'explain'], $state['diffs']);
@@ -451,7 +451,9 @@ final class ficha {
                         . evaluation::points($old) . ' → ' . evaluation::points($new);
                 }
             }
-            $title = $DB->get_field('local_crea_activity', 'title', ['uuid' => (string)($data['uuid'] ?? '')]);
+            // The title the activity had in the act; older acts without it read the current one.
+            $title = isset($data['title']) ? (string)$data['title']
+                : $DB->get_field('local_crea_activity', 'title', ['uuid' => (string)($data['uuid'] ?? '')]);
             $moment = ($data['moment'] ?? '') === 'demonstrate' ? 'show' : (string)($data['moment'] ?? 'share');
             $user = \core_user::get_user((int)$act->userid);
             $log[] = [
@@ -1075,7 +1077,9 @@ require(['core/notification', 'core_form/modalform', 'core/toast'], function(Not
         var editing = !!(button.dataset.activity && isunit) || !!button.dataset.page;
         var title = S[editing ? spec[2] : spec[1]];
         if (button.dataset.action === 'local_crea-contrib') {
-            title += ' · ' + button.closest('tr').querySelector('b').textContent;
+            // The title of the activity is user text: escaped, because the modal title is HTML.
+            title += ' · ' + button.closest('tr').querySelector('b').textContent.replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
         var form = new ModalForm({
             formClass: 'local_crea\\\\form\\\\' + spec[0],
