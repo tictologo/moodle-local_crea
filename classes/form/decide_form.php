@@ -17,6 +17,7 @@
 namespace local_crea\form;
 
 use local_crea\local\access\access_service;
+use local_crea\local\access\incompatibility;
 use local_crea\local\validation\validation_service;
 
 /**
@@ -89,7 +90,7 @@ final class decide_form extends validation_modal_form {
             get_string('val_m_who', 'local_crea') => $this->actor(),
         ]);
         $funcs = array_map(fn($a) => $a->func, access_service::current_assignments($this->projectid(), (int)$USER->id));
-        if (in_array('expert', $funcs, true) && in_array('supervisor', $funcs, true)) {
+        if (in_array(incompatibility::EXPERT, $funcs, true) && in_array(incompatibility::SUPERVISOR, $funcs, true)) {
             $mform->addElement('html', \html_writer::div(s(get_string(
                 'val_combined_mine',
                 'local_crea',
@@ -160,6 +161,9 @@ final class decide_form extends validation_modal_form {
         );
         $version = $result['version'];
         $m = $this->module_by_id((int)$version->objectid);
+        if (!$m) {
+            throw new \local_crea\local\access\access_denied();
+        }
         $a = (object)['role' => get_string('val_role_' . $role, 'local_crea'), 'n' => $m['n'], 'v' => (int)$version->version,
             'other' => get_string('val_role_' . ($role === 'disc' ? 'ped' : 'disc'), 'local_crea'),
             'who' => $this->view()->who($role === 'disc' ? 'ped' : 'disc'),

@@ -81,6 +81,9 @@ final class present_form extends validation_modal_form {
             return;
         }
         $m = $this->module_by_id((int)$module->id);
+        if (!$m) {
+            throw new \local_crea\local\access\access_denied();
+        }
         $state = validation_service::module_state($module);
         $view = $this->view();
         $number = (int)$state['number'];
@@ -95,8 +98,9 @@ final class present_form extends validation_modal_form {
             get_string('val_m_reviewers', 'local_crea') => get_string('val_m_reviewers_v', 'local_crea', (object)[
                 'disc' => $view->who('disc'), 'ped' => $view->who('ped')]),
         ]);
+        $needs = $view->needs($module);
         $mform->addElement('html', $OUTPUT->render_from_template('local_crea/validation_consist', [
-            'version' => $number, 'consist' => $view->consistency($module), 'needs' => $needs = $view->needs($module),
+            'version' => $number, 'consist' => $view->consistency($module), 'needs' => $needs,
             'hasneeds' => (bool)$needs,
         ]));
         $mform->addElement('static', 'consistency', '', '');
@@ -152,6 +156,9 @@ final class present_form extends validation_modal_form {
         $data = $this->get_data();
         $version = validation_service::present_module((int)$data->projectid, (int)$data->revision, (string)$data->module);
         $m = $this->module_by_id((int)$version->objectid);
+        if (!$m) {
+            throw new \local_crea\local\access\access_denied();
+        }
         $url = $this->get_page_url_for_dynamic_submission();
         return ['message' => get_string('val_presented', 'local_crea', (object)['v' => (int)$version->version,
             'n' => $m['n'], 'copy' => $this->view()->copy_name('module', $m['n'], (int)$version->version),

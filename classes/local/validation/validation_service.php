@@ -112,8 +112,10 @@ final class validation_service {
         if ($kind === 'presentation') {
             $content['pages'] = transversal_service::pages($projectid);
             // The student sees the resources of use «Presentación del curso» with the pages (Codex S10–S15, question 4).
-            $content['resources'] = array_map(fn($n) => [$n->uuid, (string)$n->title, (string)$n->typology],
-                transversal_service::resources($projectid, 'presentation'));
+            $content['resources'] = array_map(
+                fn($n) => [$n->uuid, (string)$n->title, (string)$n->typology],
+                transversal_service::resources($projectid, 'presentation')
+            );
         } else if ($kind === 'guide') {
             $content['orientation'] = transversal_service::orientation($projectid);
         } else {
@@ -507,8 +509,8 @@ final class validation_service {
      *
      * @param string $objecttype
      * @param int $objectid
-     * @return array[] version (row), file (row of the copy or null), decisions (acts present, fix, conform and
-     *         approve on it, oldest first).
+     * @return array[] version (row), file (row of the copy or null), decisions (acts conform and approve on it,
+     *         oldest first; who presented or fixed it is the version's own presentedby and actid).
      */
     public static function versions(string $objecttype, int $objectid): array {
         global $DB;

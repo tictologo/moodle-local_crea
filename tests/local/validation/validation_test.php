@@ -354,6 +354,46 @@ final class validation_test extends \advanced_testcase {
     }
 
     /**
+     * Whoever was DI of the project never validates it, even after the assignment ended and with the
+     * function of expert (RN-003, RN-009); in a suspended project nobody validates. Nothing is written.
+     *
+     * Criterios: PA-C03-007B.
+     *
+     * @covers \local_crea\local\validation\validation_service::conform_module
+     * @covers \local_crea\local\validation\validation_service::conform_component
+     * @covers \local_crea\local\validation\validation_service::conform_need
+     */
+    public function test_former_designer_and_suspended_project(): void {
+        global $DB;
+        $id = (int)$this->f->project->id;
+        foreach (['about', 'goals', 'route', 'support', 'commitments'] as $page) {
+            transversal_service::save_page($id, $this->rev(), $page, 'Texto ficticio de ' . $page . '.');
+        }
+        $need = transversal_service::add_resource($id, $this->rev(), ['title' => 'Infografía ficticia',
+            'intention' => 'Propósito ficticio.', 'typology' => 'infographic', 'origin' => 'own', 'placement' => 'course']);
+        $version = validation_service::present_module($id, $this->rev(), $this->module(0)->uuid);
+
+        // The expert was DI of this project in the past (assignment ended).
+        $crea = $this->getDataGenerator()->get_plugin_generator('local_crea');
+        $crea->create_assignment(['projectid' => $id, 'userid' => $this->f->users['expert']->id, 'func' => 'di',
+            'timestart' => time() - 30 * DAYSECS, 'timeend' => time() - 20 * DAYSECS]);
+        $this->as('expert');
+        $versions = $DB->count_records('local_crea_version');
+        $this->assert_denied(fn() => validation_service::conform_module($id, $this->rev(), (int)$version->id, 'disc'));
+        $this->assert_denied(fn() => validation_service::conform_component($id, $this->rev(), 'presentation', 'disc'));
+        $this->assert_denied(fn() => validation_service::conform_need($id, $this->rev(), $need->uuid, 'disc'));
+        $this->assertSame($versions, $DB->count_records('local_crea_version'));
+
+        // The supervisor, never DI, does not validate while the project is suspended.
+        $DB->set_field('local_crea_project', 'mgmtstate', 'suspended', ['id' => $id]);
+        $this->as('supervisor');
+        $this->assert_denied(fn() => validation_service::conform_module($id, $this->rev(), (int)$version->id, 'ped'));
+        $this->assert_denied(fn() => validation_service::conform_component($id, $this->rev(), 'presentation', 'ped'));
+        $this->assert_denied(fn() => validation_service::conform_need($id, $this->rev(), $need->uuid, 'ped'));
+        $this->assertSame($versions, $DB->count_records('local_crea_version'));
+    }
+
+    /**
      * A general resource receives its own conformities; with both it is ready for its authorisation in
      * Production (C04), which this act does not do.
      *

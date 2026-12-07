@@ -54,12 +54,15 @@ abstract class validation_modal_form extends source_modal_form {
     }
 
     /**
-     * Role of the request: disc or ped.
+     * Role of the request: disc or ped (empty for the presentation); any other value is refused.
      *
      * @return string
      */
     protected function role(): string {
         $role = (string)$this->optional_param('role', '', PARAM_ALPHA);
+        if ($role !== '' && !in_array($role, ['disc', 'ped'], true)) {
+            throw new \local_crea\local\access\access_denied();
+        }
         return $role === 'ped' ? 'ped' : 'disc';
     }
 

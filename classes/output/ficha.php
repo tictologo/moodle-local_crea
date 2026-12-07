@@ -498,8 +498,8 @@ final class ficha {
     /**
      * «Validación progresiva del componente» of the presentation or the guide (P5 trans_validation): the
      * conformities stay inactive while something is missing, with what and who gives each one (PA-C03-005B);
-     * the expert and the designated supervisor give them on the version (S16). The record lists the own edits and the changes of the
-     * activities the component depends on, with author and date (PA-C03-006A).
+     * the expert and the designated supervisor give them on the version (S16). The record lists the own edits
+     * and the changes of the activities the component depends on, with author and date (PA-C03-006A).
      *
      * @param string $kind presentation or guide.
      * @return array
@@ -1282,8 +1282,8 @@ require(['core/notification', 'core_form/modalform', 'core/toast', 'core/modal']
         'local_crea-gori': ['guide_form', 'guide_general_modal', 'guide_general_modal'],
         'local_crea-need': ['need_form', 'res_modal', 'res_modal'],
         'local_crea-present': ['present_form', 'val_present_title', 'val_present_title'],
-        'local_crea-decide': ['decide_form', '', ''],
-        'local_crea-conf': ['conformity_form', '', '']
+        'local_crea-decide': ['decide_form', 'val_decide_save', 'val_decide_save'],
+        'local_crea-conf': ['conformity_form', 'val_conf_save', 'val_conf_save']
     };
     var saves = {'local_crea-need': 'res_add_button', 'local_crea-present': 'val_present_button',
         'local_crea-decide': 'val_decide_save', 'local_crea-conf': 'val_conf_save'};
@@ -1349,7 +1349,19 @@ require(['core/notification', 'core_form/modalform', 'core/toast', 'core/modal']
             var shown = root.querySelector('section[data-region="' + button.dataset.target + '"]');
             if (shown) {
                 e.preventDefault();
-                Modal.create({title: escape(shown.dataset.title), body: shown.innerHTML, large: true, show: true,
+                // A copy with its own ids, so that the dialogue does not repeat the ids of the hidden region.
+                var copy = shown.cloneNode(true);
+                copy.querySelectorAll('[id]').forEach(function(node) {
+                    node.id += '-dlg';
+                });
+                ['aria-labelledby', 'aria-describedby', 'for'].forEach(function(attr) {
+                    copy.querySelectorAll('[' + attr + ']').forEach(function(node) {
+                        node.setAttribute(attr, node.getAttribute(attr).split(' ').map(function(ref) {
+                            return ref ? ref + '-dlg' : ref;
+                        }).join(' '));
+                    });
+                });
+                Modal.create({title: escape(shown.dataset.title), body: copy.innerHTML, large: true, show: true,
                     removeOnClose: true, returnElement: button});
             }
         } else if (action === 'local_crea-preview') {

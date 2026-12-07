@@ -39,9 +39,14 @@ final class snapshot {
      * general resource, which P6 validates one by one). */
     public const OBJECTTYPES = ['module', 'component', 'need'];
 
-    /** @var string[] Guarded writes that may fix a version: the DI presents a module; an expert or a supervisor
-     * fixes the copy of a component or general resource that they validate, which has no presentation (S16-2). */
-    private const FIXERS = ['present' => 'present', 'validate_discipline' => 'fix', 'validate_pedagogy' => 'fix'];
+    /** @var array[] Guarded writes that may fix a version, with the act they record and the objects they may fix:
+     * the DI presents a module; an expert or a supervisor fixes the copy of a component or general resource that
+     * they validate, which has no presentation (S16-2). A validator never fixes a design version of the DI. */
+    private const FIXERS = [
+        'present' => ['act' => 'present', 'types' => ['module']],
+        'validate_discipline' => ['act' => 'fix', 'types' => ['component', 'need']],
+        'validate_pedagogy' => ['act' => 'fix', 'types' => ['component', 'need']],
+    ];
 
     /** @var string[] Change classes (P5): initial, editorial carries conformities, the rest do not. */
     public const CHANGECLASSES = ['initial', 'editorial', 'didactic', 'evaluative', 'tutoring', 'resource'];
@@ -79,6 +84,9 @@ final class snapshot {
         if (!in_array($objecttype, self::OBJECTTYPES, true) || $objectid <= 0) {
             throw new \coding_exception('Unknown versioned object: ' . $objecttype);
         }
+        if (!in_array($objecttype, self::FIXERS[$grant->action]['types'], true)) {
+            throw new \coding_exception('A ' . $grant->action . ' write cannot fix a ' . $objecttype . ' version');
+        }
         if (!in_array($changeclass, self::CHANGECLASSES, true)) {
             throw new \coding_exception('Unknown change class: ' . $changeclass);
         }
@@ -100,7 +108,7 @@ final class snapshot {
             'objecttype' => $objecttype,
             'objectid' => $objectid,
             'objectversion' => $number,
-            'action' => self::FIXERS[$grant->action],
+            'action' => self::FIXERS[$grant->action]['act'],
             'result' => $changeclass,
             'payload' => ['sha256' => $sha, 'previous' => $current ? (int)$current->version : 0],
         ]);
