@@ -271,4 +271,33 @@ class local_crea_generator extends component_generator_base {
         $row->id = (int)$DB->insert_record('local_crea_template', $row);
         return $row;
     }
+    /**
+     * Module of the design (S11), as the start of the development leaves it.
+     *
+     * @param array $record Needs projectid and title; optional typology, hours (whole hours), sortorder,
+     *        objectiveuuid, status.
+     * @return stdClass
+     */
+    public function create_module(array $record): stdClass {
+        global $DB;
+
+        $projectid = (int)$record['projectid'];
+        $order = (int)($record['sortorder'] ?? ($DB->count_records('local_crea_module', ['projectid' => $projectid]) + 1));
+        $now = time();
+        $row = (object)[
+            'projectid' => $projectid,
+            'uuid' => \core\uuid::generate(),
+            'objectiveuuid' => (string)($record['objectiveuuid'] ?? 'm' . $order),
+            'sortorder' => $order,
+            'title' => $record['title'] ?? null,
+            'typology' => $record['typology'] ?? null,
+            'hours' => isset($record['hours']) && $record['hours'] !== '' ? (int)round((float)$record['hours'] * 100) : null,
+            'status' => (string)($record['status'] ?? 'active'),
+            'version' => 0,
+            'timecreated' => $now,
+            'timemodified' => $now,
+        ];
+        $row->id = $DB->insert_record('local_crea_module', $row);
+        return $row;
+    }
 }

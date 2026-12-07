@@ -35,7 +35,7 @@ use local_crea\local\access\rule_exception;
 use local_crea\local\curricular\curricular_service;
 use local_crea\local\project\portfolio;
 use local_crea\output\page;
-use local_crea\output\project_header;
+use local_crea\output\ficha;
 use local_crea\output\syllabus_view;
 
 require_login();
@@ -117,19 +117,14 @@ if ($view->manual_form()) {
 }
 
 syllabus_view::require_js($PAGE);
+ficha::require_js($PAGE);
 echo $OUTPUT->header();
 echo page::nav($leader, '');
-echo $output->render_from_template(
-    'local_crea/project_summary',
-    project_header::export($project, $backurl, $backlabel, 'syllabus', $return)
-);
-if ($problem !== null) {
-    echo $OUTPUT->notification($problem, \core\output\notification::NOTIFY_ERROR);
-}
-echo $output->render_from_template('local_crea/syllabus_tab', $view->export((bool)$adopt));
+$body = $problem !== null ? $OUTPUT->notification($problem, \core\output\notification::NOTIFY_ERROR) : '';
+$body .= $output->render_from_template('local_crea/syllabus_tab', $view->export((bool)$adopt));
 if ($form) {
-    echo html_writer::start_div('local-crea');
-    $form->display();
-    echo html_writer::end_div();
+    $body .= html_writer::div($form->render(), 'local-crea');
 }
+$ficha = new ficha($project, (int)$USER->id, $backurl, $return);
+echo $output->render_from_template('local_crea/ficha', $ficha->export('syl', null, $body, $backurl, $backlabel));
 echo $OUTPUT->footer();

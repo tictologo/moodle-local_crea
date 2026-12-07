@@ -28,7 +28,7 @@ namespace local_crea\tests;
  * @copyright  2026 Universidad Católica Luis Amigó
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-final class fixture {
+class fixture {
     /** @var \stdClass Scope A. */
     public \stdClass $scopea;
     /** @var \stdClass Scope B. */
