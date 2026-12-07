@@ -511,6 +511,7 @@ $string['design_typology'] = 'Typology of the module';
 $string['design_undefined'] = 'Not defined';
 $string['design_view_page'] = 'View page {$a->nn} · {$a->title}';
 $string['design_weight'] = 'Contribution to the integral matrix (%)';
+$string['design_weight_drop'] = 'If this activity stops being summative, its contributions to the matrix are withdrawn when saving; the change stays in the record.';
 $string['design_weight_note'] = 'Only summative activities contribute. The final weight is reconciled in the matrix (80 essential / 20 transversal, P5).';
 $string['design_weight_notsummative'] = 'A {$a} activity does not contribute to the integral matrix. Leave the contribution at 0 or change its evaluation to «Summative» if the design justifies it. Nothing was saved (RN-016).';
 $string['ficha_act_env'] = 'Virtual environment ↗';

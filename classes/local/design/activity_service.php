@@ -361,10 +361,10 @@ final class activity_service {
                FROM {local_crea_contribution} c
                JOIN {local_crea_activity} a ON a.id = c.activityid
                JOIN {local_crea_module} m ON m.id = a.moduleid
-              WHERE m.projectid = ? AND m.status = 'active' AND a.status = 'active' AND a.evaluative = 'summative'
-           ORDER BY m.sortorder, m.id, a.moment, a.sortorder, a.id, c.objectiveuuid",
+              WHERE m.projectid = ? AND m.status = 'active' AND a.status = 'active' AND a.evaluative = 'summative'",
             [$projectid]
         );
+        // Route order (Explora, Comparte, Demuestra), not the alphabetical one of the moment key.
         $order = array_flip(self::MOMENTS);
         $rows = array_values($rows);
         usort($rows, fn($x, $y) => [(int)$x->msort, $order[$x->moment], (int)$x->asort, $x->objectiveuuid]

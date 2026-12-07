@@ -376,6 +376,64 @@ final class share_demonstrate_test extends \advanced_testcase {
     }
 
     /**
+     * A revision that is no longer the current one is refused (two tabs, double click), an activity asked
+     * through another module is not found, and a suspended project or one not yet in development leaves
+     * the design in consultation; nothing changes (RN-008, RN-023).
+     *
+     * Criterios: PA-C03-003B.
+     *
+     * @covers \local_crea\local\design\activity_service::save_activity
+     */
+    public function test_stale_other_module_and_suspended(): void {
+        global $DB;
+        [$forum, $assign] = $this->forum_and_assignment();
+        $id = (int)$this->f->project->id;
+        $uuid = (string)$this->module(0)->uuid;
+        $old = $this->rev();
+        activity_service::save_activity($id, $old, $uuid, 'demonstrate', $assign->uuid, self::data([
+            'title' => $assign->title, 'modkind' => 'assign', 'evaluative' => 'summative', 'weight' => 3000]));
+        $acts = $DB->count_records('local_crea_act');
+        $rows = $DB->get_records('local_crea_contribution', null, 'id');
+        $this->assert_rule('stale', fn() => activity_service::save_activity(
+            $id,
+            $old,
+            $uuid,
+            'demonstrate',
+            $assign->uuid,
+            self::data(['title' => $assign->title, 'modkind' => 'assign', 'evaluative' => 'summative', 'weight' => 5000])
+        ));
+        // The forum of module 1 asked through module 2 is not found, nor moved.
+        $this->assert_rule('designnotfound', fn() => activity_service::save_activity(
+            $id,
+            $this->rev(),
+            (string)$this->module(1)->uuid,
+            'share',
+            $forum->uuid,
+            self::data(['title' => 'Movida'])
+        ));
+        $this->assertSame((int)$this->module(0)->id, (int)$DB->get_field(
+            'local_crea_activity',
+            'moduleid',
+            ['id' => $forum->id]
+        ));
+
+        foreach (['mgmtstate' => 'suspended', 'status' => 'programmed'] as $field => $value) {
+            $previous = $DB->get_field('local_crea_project', $field, ['id' => $id]);
+            $DB->set_field('local_crea_project', $field, $value, ['id' => $id]);
+            try {
+                activity_service::save_activity($id, $this->rev(), $uuid, 'share', '', self::data(['title' => 'Nueva']));
+                $this->fail('The design is consultation only when the project is ' . $value);
+            } catch (access_denied $e) {
+                $this->assertInstanceOf(access_denied::class, $e);
+            }
+            $DB->set_field('local_crea_project', $field, $previous, ['id' => $id]);
+        }
+        $this->assertEquals($rows, $DB->get_records('local_crea_contribution', null, 'id'));
+        $this->assertSame($acts, $DB->count_records('local_crea_act'));
+        $this->assertSame(2, activity_service::count((int)$this->module(0)->id));
+    }
+
+    /**
      * The matrix space rendered as the page shows it.
      *
      * @param ficha $ficha

@@ -126,6 +126,13 @@ final class activity_form extends design_modal_form {
             self::options('design_evaluative_', activity_service::EVALUATIVE)
         );
         $mform->addElement('float', 'weight', get_string('design_weight', 'local_crea'));
+        if ($this->activity() && activity_service::contributions((int)$this->activity()->id)) {
+            // Leaving the summative character takes every contribution of the activity with it (S13-3).
+            $mform->addElement('static', 'weightdrop', '', \html_writer::span(
+                get_string('design_weight_drop', 'local_crea'),
+                'small text-warning'
+            ));
+        }
         $mform->addElement('static', 'weightnote', '', \html_writer::span(
             get_string('design_weight_note', 'local_crea'),
             'small text-muted'

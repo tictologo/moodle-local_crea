@@ -511,6 +511,7 @@ $string['design_typology'] = 'Tipología del módulo';
 $string['design_undefined'] = 'Sin definir';
 $string['design_view_page'] = 'Ver página {$a->nn} · {$a->title}';
 $string['design_weight'] = 'Aporte a la matriz integral (%)';
+$string['design_weight_drop'] = 'Si esta actividad deja de ser sumativa, al guardar se retiran sus aportes a la matriz; el cambio queda en el registro.';
 $string['design_weight_note'] = 'Solo las actividades sumativas aportan. El peso definitivo se concilia en la matriz (80 esenciales / 20 transversales, P5).';
 $string['design_weight_notsummative'] = 'Una actividad {$a} no aporta a la matriz integral. Deja el aporte en 0 o cambia su evaluación a «Sumativa» si el diseño lo justifica. No se guardó nada (RN-016).';
 $string['ficha_act_env'] = 'Entorno virtual ↗';
