@@ -62,7 +62,7 @@ Feature: Presentation of five pages, tutoring guide and general resources
     And I should not see "Validate disciplinary"
 
   @javascript @pa_c03_005
-  Scenario: The ID completes the fifth page and the presentation can be validated (PA-C03-005A)
+  Scenario: The ID completes the fifth page and previews it (PA-C03-005A, validation in S16)
     Given I log in as "laura"
     And I am on the "VIR-024" "local_crea > project" page
     And I click on "Design" "link" in the ".local-crea-ptabs2" "css_element"

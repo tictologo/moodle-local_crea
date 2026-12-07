@@ -2340,3 +2340,7 @@ ul.local-crea-diff {
     font-size: 12px;
     color: #566a74;
 }
+
+.local-crea-ptext {
+    white-space: pre-line;
+}

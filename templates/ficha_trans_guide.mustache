@@ -27,11 +27,11 @@
      "validation": {"vals": [], "log": [], "haslog": false, "nlog": 0}}
 }}
 <div class="local-crea-tband" id="local-crea-missing"><h4>{{#str}} guide_general_title, local_crea {{/str}}</h4>{{#can}}<button type="button" class="btn btn-secondary" data-action="local_crea-gori">{{#str}} guide_general_edit, local_crea {{/str}}</button>{{/can}}</div>
-{{#orientation}}<p>{{orientation}}</p>{{/orientation}}{{^orientation}}<p class="local-crea-pend">{{#str}} guide_general_pending, local_crea {{/str}}</p>{{/orientation}}
+{{#orientation}}<p class="local-crea-ptext">{{orientation}}</p>{{/orientation}}{{^orientation}}<p class="local-crea-pend">{{#str}} guide_general_pending, local_crea {{/str}}</p>{{/orientation}}
 <p class="local-crea-intern"><b>{{#str}} guide_intern_title, local_crea {{/str}}</b> {{#str}} guide_intern_text, local_crea {{/str}}</p>
 <div class="local-crea-tband"><h4>{{#str}} ficha_space_guide, local_crea {{/str}}</h4></div>
 <div class="local-crea-guide">
-    {{#orientation}}<p>{{orientation}}</p>{{/orientation}}{{^orientation}}<p class="local-crea-pend">{{#str}} guide_general_pending_design, local_crea {{/str}}</p>{{/orientation}}
+    {{#orientation}}<p class="local-crea-ptext">{{orientation}}</p>{{/orientation}}{{^orientation}}<p class="local-crea-pend">{{#str}} guide_general_pending_design, local_crea {{/str}}</p>{{/orientation}}
     {{#modules}}
     <h5>{{#str}} ficha_module_n, local_crea, {{n}} {{/str}} · {{title}}</h5>
     {{#moments}}

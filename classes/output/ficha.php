@@ -524,8 +524,17 @@ final class ficha {
         foreach ($this->modules as $m) {
             $numbers[$m['key']] = $m['n'];
         }
+        $acts = transversal::changes($projectid, $kind);
+        $uuids = array_unique(array_filter(array_map(fn($a) => (string)($a->data['uuid'] ?? ''), $acts)));
+        $activities = [];
+        if ($uuids) {
+            foreach ($DB->get_records_list('local_crea_activity', 'uuid', $uuids, '', 'uuid, title, moment') as $row) {
+                $activities[$row->uuid] = $row;
+            }
+        }
+        $users = [];
         $log = [];
-        foreach (transversal::changes($projectid, $kind) as $act) {
+        foreach ($acts as $act) {
             $data = $act->data;
             if ($act->change === 'own') {
                 $page = $kind === 'presentation' ? get_string('pres_page_' . $data['key'], 'local_crea') : '';
@@ -533,8 +542,7 @@ final class ficha {
                     : 'guide_log_edited';
                 $what = get_string($key, 'local_crea', $page);
             } else {
-                $where = ['uuid' => (string)($data['uuid'] ?? '')];
-                $activity = $DB->get_record('local_crea_activity', $where, 'title, moment');
+                $activity = $activities[(string)($data['uuid'] ?? '')] ?? null;
                 $after = (array)($data['after'] ?? []);
                 $moment = (string)($data['moment'] ?? ($activity->moment ?? 'explore'));
                 $what = get_string($act->change === 'route' ? 'pres_log_route' : 'guide_log_orientation', 'local_crea', (object)[
@@ -543,7 +551,7 @@ final class ficha {
                     'title' => (string)($data['title'] ?? ($after['title'] ?? ($activity->title ?? ''))),
                 ]);
             }
-            $user = \core_user::get_user((int)$act->userid);
+            $user = $users[(int)$act->userid] ??= \core_user::get_user((int)$act->userid);
             $log[] = ['what' => $what, 'by' => $user ? fullname($user) : '',
                 'at' => userdate((int)$act->timecreated, get_string('strftimedatetimeshort', 'langconfig'))];
         }

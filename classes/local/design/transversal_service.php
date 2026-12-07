@@ -46,6 +46,9 @@ final class transversal_service {
     /** @var string The page whose list of activities is read from the modules. */
     public const ROUTE_PAGE = 'route';
 
+    /** @var int Acts read for the record of a component: the most recent (volume of the MVP, S9-16). */
+    private const LOG_READ = 200;
+
     /** @var string[] Typologies of a general resource (P5). */
     public const TYPOLOGIES = ['video', 'infographic', 'document', 'podcast', 'interactive'];
 
@@ -284,9 +287,12 @@ final class transversal_service {
         );
         $acts = $DB->get_records_select(
             'local_crea_act',
-            "projectid = :projectid AND action $insql",
+            "projectid = :projectid AND objecttype IN ('module', 'component') AND action $insql",
             $params + ['projectid' => $projectid],
-            'timecreated DESC, id DESC'
+            'timecreated DESC, id DESC',
+            '*',
+            0,
+            self::LOG_READ
         );
         $out = [];
         foreach ($acts as $act) {

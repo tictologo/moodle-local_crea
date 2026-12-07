@@ -27,7 +27,7 @@
 }}
 <div class="local-crea-preview">
     <p class="local-crea-intern mb-2"><b>{{#str}} pres_preview_student, local_crea {{/str}}</b> {{#str}} pres_preview_note, local_crea {{/str}}</p>
-    {{#pages}}<h5>{{title}}</h5>{{^pending}}<p>{{text}}</p>{{/pending}}{{#pending}}<p class="local-crea-pend">{{#str}} pres_preview_pending, local_crea {{/str}}</p>{{/pending}}
+    {{#pages}}<h5>{{title}}</h5>{{^pending}}<p class="local-crea-ptext">{{text}}</p>{{/pending}}{{#pending}}<p class="local-crea-pend">{{#str}} pres_preview_pending, local_crea {{/str}}</p>{{/pending}}
     {{#isroute}}<div class="local-crea-proute">{{#route}}<h6>{{title}}</h6>{{#moments}}{{#hasitems}}<b>{{label}}</b><ul>{{#items}}<li>{{title}} · {{#str}} pres_hours, local_crea, {{hours}} {{/str}}</li>{{/items}}</ul>{{/hasitems}}{{/moments}}{{/route}}</div>{{/isroute}}{{/pages}}
     <h5>{{#str}} pres_resources, local_crea {{/str}}</h5>
     {{#hasresources}}<ul>{{#resources}}<li>{{title}} · {{typology}}</li>{{/resources}}</ul>{{/hasresources}}
