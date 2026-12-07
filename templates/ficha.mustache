@@ -23,7 +23,7 @@
 
     Example context (json):
     {
-        "projectid": 1, "code": "EJ-001", "title": "Curso de ejemplo", "sub": "Unidad · 2 módulos",
+        "projectid": 1, "srclass": "sr-only", "selectclass": "custom-select", "code": "EJ-001", "title": "Curso de ejemplo", "sub": "Unidad · 2 módulos",
         "backurl": "https://example.com", "backlabel": "Mis proyectos", "situation": "En desarrollo", "pill": "teal",
         "seed": "Sin vincular", "others": [{"id": 2, "label": "EJ-002 · Otro"}], "switchurl": "https://example.com/p",
         "return": "", "people": [{"k": "DI", "v": "Persona A"}],
@@ -45,8 +45,8 @@
             <div class="local-crea-pacts">
                 {{#others.0}}
                 <form method="get" action="{{switchurl}}" class="local-crea-pswitch" data-region="local_crea-pswitch">
-                    <label class="sr-only visually-hidden" for="local-crea-pswitch-{{projectid}}">{{#str}} ficha_switch, local_crea {{/str}}</label>
-                    <select class="form-control custom-select form-select" id="local-crea-pswitch-{{projectid}}" name="id" required>
+                    <label class="{{srclass}}" for="local-crea-pswitch-{{projectid}}">{{#str}} ficha_switch, local_crea {{/str}}</label>
+                    <select class="form-control {{selectclass}}" id="local-crea-pswitch-{{projectid}}" name="id" required>
                         <option value="">{{#str}} ficha_switch, local_crea {{/str}}</option>
                         {{#others}}<option value="{{id}}">{{label}}</option>{{/others}}
                     </select>

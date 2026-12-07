@@ -149,6 +149,16 @@ final class ficha {
     }
 
     /**
+     * Whether the theme uses Bootstrap 5 (Moodle 5.0+), whose behat run rejects the Bootstrap 4 classes.
+     *
+     * @return bool
+     */
+    public static function bs5(): bool {
+        global $CFG;
+        return (int)$CFG->branch >= 500;
+    }
+
+    /**
      * Context of local_crea/ficha: head, scope selector, tabs (only in the integral view) and the panel.
      *
      * @param string $tab One of {@see self::TABS}.
@@ -191,6 +201,8 @@ final class ficha {
         }
         return [
             'projectid' => (int)$p->id,
+            'srclass' => self::bs5() ? 'visually-hidden' : 'sr-only',
+            'selectclass' => self::bs5() ? 'form-select' : 'custom-select',
             'code' => $p->code,
             'title' => $p->title,
             'sub' => implode(' · ', $sub),
