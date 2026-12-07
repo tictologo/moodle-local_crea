@@ -1,0 +1,44 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/decision_sheet
+
+    Sheet of a pending request of the general date (prototype P2, tpl-decision).
+
+    Example context (json):
+    {
+        "by": "Persona de ejemplo · Diseñador instruccional", "created": "1 de diciembre de 2026",
+        "reason": "Retraso en la entrega del syllabus por la unidad.", "proposal": "Mover la recepción al 18 dic.",
+        "now": "4 de diciembre de 2026", "then": "18 de diciembre de 2026", "nonworking": false
+    }
+}}
+<div class="crea-sheet mb-3">
+    <dl class="row mb-1">
+        <dt class="col-sm-5">{{#str}} schedule_requestedby, local_crea {{/str}}</dt><dd class="col-sm-7">{{by}}</dd>
+        <dt class="col-sm-5">{{#str}} schedule_requestdate, local_crea {{/str}}</dt><dd class="col-sm-7">{{created}}</dd>
+    </dl>
+    <h3 class="h6">{{#str}} schedule_reasonimpacttitle, local_crea {{/str}}</h3>
+    <p class="mb-1">{{reason}}</p>
+    {{#proposal}}<p class="mb-1">{{proposal}}</p>{{/proposal}}
+    <div class="d-flex align-items-center border rounded p-2 my-2" style="gap: 12px;">
+        <div><small class="d-block text-muted">{{#str}} schedule_now, local_crea {{/str}}</small><strong>{{now}}</strong></div>
+        <span aria-hidden="true">→</span>
+        <div><small class="d-block text-muted">{{#str}} schedule_then, local_crea {{/str}}</small><strong>{{then}}</strong></div>
+    </div>
+    {{#nonworking}}<p class="text-danger small">{{#str}} schedule_thennonworking, local_crea {{/str}}</p>{{/nonworking}}
+    <p class="small text-muted mb-0">{{#str}} history_noreception, local_crea {{/str}}</p>
+</div>

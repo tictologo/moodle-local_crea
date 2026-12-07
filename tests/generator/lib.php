@@ -138,4 +138,60 @@ class local_crea_generator extends component_generator_base {
         $record->id = $DB->insert_record('local_crea_assignment', $record);
         return $record;
     }
+
+    /**
+     * Create a commitment of a project. Dates accept a timestamp or a strtotime() text («## today ##»).
+     *
+     * @param array $record Needs projectid, kind and datecurrent.
+     * @return stdClass
+     */
+    public function create_commitment(array $record): stdClass {
+        global $DB;
+
+        $now = time();
+        foreach (['datecurrent', 'dateoriginal'] as $field) {
+            if (isset($record[$field]) && !is_numeric($record[$field])) {
+                $record[$field] = strtotime($record[$field]);
+            }
+        }
+        $record = (object)array_merge([
+            'objecttype' => null,
+            'objectid' => null,
+            'dateoriginal' => $record['datecurrent'] ?? 0,
+            'responsibleid' => 0,
+            'status' => 'agreed',
+            'usermodified' => 0,
+            'timecreated' => $now,
+            'timemodified' => $now,
+        ], $record);
+        $record->id = $DB->insert_record('local_crea_commitment', $record);
+        return $record;
+    }
+
+    /**
+     * Create a dependency of a project.
+     *
+     * @param array $record Needs projectid and statement.
+     * @return stdClass
+     */
+    public function create_dependency(array $record): stdClass {
+        global $DB;
+
+        $now = time();
+        $record = (object)array_merge([
+            'objecttype' => null,
+            'objectid' => null,
+            'responsibleid' => 0,
+            'responsiblename' => 'Responsable ficticio',
+            'resolvecondition' => 'Condición ficticia.',
+            'duedate' => 0,
+            'impediment' => 0,
+            'status' => 'open',
+            'usermodified' => 0,
+            'timecreated' => $now,
+            'timemodified' => $now,
+        ], $record);
+        $record->id = $DB->insert_record('local_crea_dependency', $record);
+        return $record;
+    }
 }

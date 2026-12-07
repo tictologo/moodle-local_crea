@@ -287,7 +287,8 @@ final class project_service {
     }
 
     /**
-     * Current commitments of a project, keyed by kind (one per kind until S6 adds operational ones).
+     * Current requested, planned start and general commitments of a project, keyed by kind.
+     * Operational dates are many per project and live in schedule_service (S6).
      *
      * @param int $projectid
      * @return \stdClass[]
@@ -298,7 +299,7 @@ final class project_service {
         $list = [];
         $records = $DB->get_records_select(
             'local_crea_commitment',
-            "projectid = :projectid AND status <> 'void'",
+            "projectid = :projectid AND status <> 'void' AND kind <> 'operational'",
             ['projectid' => $projectid],
             'id ASC'
         );

@@ -84,5 +84,21 @@ function xmldb_local_crea_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120700, 'local', 'crea');
     }
 
+    if ($oldversion < 2026120701) {
+        // S6: operational dates, decisions on a project and the institutional calendar (RF-C01-007, RN-021; S6-1).
+        $table = new xmldb_table('local_crea_commitment');
+        $field = new xmldb_field('title', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'objectid');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $file = __DIR__ . '/install.xml';
+        foreach (['local_crea_decision', 'local_crea_holiday'] as $tablename) {
+            if (!$dbman->table_exists($tablename)) {
+                $dbman->install_one_table_from_xmldb_file($file, $tablename);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026120701, 'local', 'crea');
+    }
+
     return true;
 }
