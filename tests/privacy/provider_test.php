@@ -165,6 +165,44 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     }
 
     /**
+     * Whoever requests or decides a change of date, and whoever publishes a calendar day, finds it in
+     * the export (S6).
+     *
+     * Criterios: PA-X-001A.
+     *
+     * @covers \local_crea\privacy\provider::export_user_data
+     * @covers \local_crea\privacy\provider::get_users_in_context
+     */
+    public function test_export_decisions_and_calendar(): void {
+        global $DB;
+
+        $system = \context_system::instance();
+        $pid = (int)$this->f->project->id;
+        $DB->insert_record('local_crea_decision', (object)['projectid' => $pid, 'kind' => 'general',
+            'proposerid' => $this->f->users['di']->id, 'reason' => 'Motivo ficticio.', 'targetdate' => make_timestamp(2027, 3, 19),
+            'status' => 'authorized', 'conditions' => 'Condición ficticia.', 'decidedby' => $this->f->users['supervisor']->id,
+            'timedecided' => time(), 'usermodified' => $this->f->users['supervisor']->id, 'timecreated' => time(),
+            'timemodified' => time()]);
+        $DB->insert_record('local_crea_holiday', (object)['day' => 20261208, 'kind' => 'holiday',
+            'description' => 'Festivo ficticio', 'publishedby' => $this->f->users['leader']->id, 'status' => 'published',
+            'usermodified' => $this->f->users['leader']->id, 'timecreated' => time(), 'timemodified' => time()]);
+
+        $userlist = new userlist($system, 'local_crea');
+        provider::get_users_in_context($userlist);
+        $this->assertContains((int)$this->f->users['supervisor']->id, $userlist->get_userids());
+
+        $base = get_string('pluginname', 'local_crea');
+        provider::export_user_data(new approved_contextlist($this->f->users['di'], 'local_crea', [$system->id]));
+        $data = writer::with_context($system)->get_data([$base, get_string('privacy:decisions', 'local_crea')]);
+        $this->assertSame('Motivo ficticio.', $data->decisions[0]->reason);
+
+        writer::reset();
+        provider::export_user_data(new approved_contextlist($this->f->users['leader'], 'local_crea', [$system->id]));
+        $data = writer::with_context($system)->get_data([$base, get_string('privacy:calendar', 'local_crea')]);
+        $this->assertSame(20261208, $data->calendar[0]->day);
+    }
+
+    /**
      * Laura presents a version and keeps one cited evidence and two uncited drafts (one withdrawn).
      *
      * @return \stdClass[] Keyed cited, draft, withdrawn, version.

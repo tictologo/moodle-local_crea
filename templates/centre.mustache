@@ -109,7 +109,8 @@
         {{/hasrows}}
     {{/tabprojects}}
     {{#tabcommitments}}
-        <div class="local-crea-empty"><strong>{{#str}} centre_tab_commitments, local_crea {{/str}}</strong>{{#str}} centre_tablater, local_crea {{/str}}</div>
+        {{#kpilabel}}<p class="local-crea-count">{{#str}} centre_byindicator, local_crea, {{kpilabel}} {{/str}} <a href="{{kpiclearurl}}">{{#str}} centre_remove, local_crea {{/str}}</a></p>{{/kpilabel}}
+        {{{commitmentsview}}}
     {{/tabcommitments}}
     {{#tabassignments}}
         <div class="local-crea-empty"><strong>{{#str}} centre_tab_assignments, local_crea {{/str}}</strong>{{#str}} centre_tablater, local_crea {{/str}}</div>

@@ -67,6 +67,8 @@ final class access_matrix_test extends \advanced_testcase {
             'edit_design' => ['edit_design', 'project', ['di']],
             'present' => ['present', 'project', ['di']],
             'apply_structure' => ['apply_structure', 'project', ['di']],
+            'request_general_date' => ['request_general_date', 'project', ['di']],
+            'operational_date' => ['operational_date', 'project', ['di']],
         ];
     }
 

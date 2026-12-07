@@ -16,6 +16,7 @@
 
 namespace local_crea\output;
 
+use local_crea\local\access\access_service;
 use local_crea\local\project\portfolio;
 use local_crea\local\project\project_service;
 
@@ -89,8 +90,9 @@ final class centre implements \renderable, \templatable {
             $indicator = $indicators[$key];
             $on = $this->filters['kpi'] === $key;
             // Choosing an indicator clears the table filters to show every record behind the figure. The
-            // overdue commitments open in Proyectos until the view Compromisos arrives (S6, decision S5-3).
-            $target = $on ? ['tab' => 'projects'] : ['kpi' => $key, 'tab' => 'projects'];
+            // overdue commitments open in Compromisos, as in P1 (S5-3, S6-6).
+            $tab = $key === 'ven' ? 'commitments' : 'projects';
+            $target = $on ? ['tab' => $tab] : ['kpi' => $key, 'tab' => $tab];
             $url = new \moodle_url('/local/crea/index.php', ['scope' => (int)$this->scope->id] + $target);
             $sub = get_string('kpi_' . $key . '_sub', 'local_crea');
             if ($key === 'dec' && $indicator->count !== null) {
@@ -141,6 +143,15 @@ final class centre implements \renderable, \templatable {
             'actionurl' => (new \moodle_url('/local/crea/index.php'))->out(false),
             'tab' => $this->tab,
         ];
+        if ($this->tab === 'commitments') {
+            // Same projects and filters as Proyectos, read through the access policy (S6-6).
+            $visible = array_values(array_filter($ids, fn($id) => access_service::can('consult', $id)));
+            $view = new commitments_view($visible, ['only' => array_map('intval', array_keys($list))]);
+            $context['commitmentsview'] = $output->render_from_template(
+                'local_crea/commitments_view',
+                $view->export_for_template($output)
+            );
+        }
         return $context;
     }
 

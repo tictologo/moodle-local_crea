@@ -34,6 +34,10 @@ final class access_service {
     /** @var string[] Management situations in which a project accepts acts. */
     private const ACTIVE = ['active'];
 
+    /** @var string[] Stages with an agreed general commitment that is not yet fulfilled (RF-C01-007). */
+    public const COMMITTED = ['programmed', 'development', 'construction', 'approved', 'evvalidation', 'adjustments',
+        'ready', 'pendingreception'];
+
     /**
      * Authority matrix. For each action:
      * - by: functions that may perform it, in order of preference;
@@ -74,7 +78,7 @@ final class access_service {
         'authorize_structure' => ['by' => [inc::SUPERVISOR], 'level' => 'project', 'states' => self::ACTIVE,
             'stages' => ['development'], 'validator' => true],
         'authorize_general_date' => ['by' => [inc::SUPERVISOR], 'level' => 'project', 'states' => self::ACTIVE,
-            'stages' => null, 'validator' => true],
+            'stages' => self::COMMITTED, 'validator' => true],
         'validate_pedagogy' => ['by' => [inc::SUPERVISOR], 'level' => 'project', 'states' => self::ACTIVE,
             'stages' => ['development'], 'validator' => true],
         'verify_observation' => ['by' => [inc::SUPERVISOR], 'level' => 'project', 'states' => self::ACTIVE,
@@ -95,6 +99,11 @@ final class access_service {
             'stages' => ['development'], 'validator' => false],
         'apply_structure' => ['by' => [inc::DI], 'level' => 'project', 'states' => self::ACTIVE,
             'stages' => ['development'], 'validator' => false],
+        // The DI coordinates operational dates within the general commitment and asks to move it (RF-C01-007, S6-3).
+        'request_general_date' => ['by' => [inc::DI], 'level' => 'project', 'states' => self::ACTIVE,
+            'stages' => self::COMMITTED, 'validator' => false],
+        'operational_date' => ['by' => [inc::DI], 'level' => 'project', 'states' => self::ACTIVE,
+            'stages' => self::COMMITTED, 'validator' => false],
     ];
 
     /**

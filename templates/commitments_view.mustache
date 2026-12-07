@@ -1,0 +1,93 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/commitments_view
+
+    View «Compromisos» of the Centro de dirección (UI-C01-003, prototype P1).
+
+    Context variables required for this template:
+    * countline - Count of records.
+    * groups - Five groups with key, title, count, hasrows and rows.
+    * empty - True when the viewer has no project.
+
+    Example context (json):
+    {
+        "countline": "1 de 1 registros · Ordenados por recepción conforme prevista",
+        "empty": false,
+        "groups": [{"key": "active", "title": "Activos con compromiso", "count": 1, "hasrows": true, "rows": [{
+            "id": 1, "code": "COD-001", "title": "Proyecto de ejemplo", "di": "Persona de ejemplo",
+            "original": "4 de diciembre de 2026", "current": "4 de diciembre de 2026",
+            "pendingrequest": "Solicitud pendiente: 18 de diciembre de 2026 · no vigente",
+            "start": "2 de noviembre de 2026", "realstart": "Real: registrado el 2 de noviembre de 2026",
+            "requested": "4 de diciembre de 2026", "situation": "En desarrollo", "situationclass": "", "overdue": true
+        }]}]
+    }
+}}
+<div class="local-crea-commitments" data-region="local_crea-commitments">
+    <p class="crea-count text-muted mb-1" aria-live="polite">{{countline}}</p>
+    <p class="crea-note small">{{#str}} commitments_note, local_crea {{/str}}</p>
+    {{#empty}}
+    <div class="alert alert-info" role="status">
+        <strong>{{#str}} commitments_empty, local_crea {{/str}}</strong>
+        {{#str}} commitments_emptytext, local_crea {{/str}}
+    </div>
+    {{/empty}}
+    {{^empty}}
+    {{#groups}}
+    <h3 class="crea-grp h5 mt-4" id="local_crea-group-{{key}}">{{title}} ({{count}})</h3>
+    {{#hasrows}}
+    <div class="table-responsive">
+        <table class="table table-sm generaltable crea-stack" aria-labelledby="local_crea-group-{{key}}">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} commitments_col_project, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} commitments_col_original, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} commitments_col_current, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} commitments_col_start, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} commitments_col_requested, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} commitments_col_situation, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} commitments_col_history, local_crea {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#rows}}
+                <tr data-projectid="{{id}}">
+                    <td><strong>{{title}}</strong><span class="d-block small text-muted">{{code}} · {{di}}</span></td>
+                    <td>{{original}}</td>
+                    <td>{{current}}{{#pendingrequest}}<span class="d-block small text-muted">{{pendingrequest}}</span>{{/pendingrequest}}</td>
+                    <td>{{start}}<span class="d-block small text-muted">{{realstart}}</span></td>
+                    <td>{{requested}}</td>
+                    <td>
+                        <span class="badge badge-light bg-light text-dark crea-pill {{situationclass}}">{{situation}}</span>
+                        {{#overdue}}<span class="badge badge-danger bg-danger crea-pill crea-pill-red">{{#str}} commitments_overdue, local_crea {{/str}}</span>{{/overdue}}
+                    </td>
+                    <td>
+                        <button type="button" class="btn btn-secondary btn-sm" data-action="local_crea-consult"
+                            data-projectid="{{id}}" data-title="{{title}}">{{#str}} commitments_consult, local_crea {{/str}}</button>
+                    </td>
+                </tr>
+                {{/rows}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasrows}}
+    {{^hasrows}}
+    <p class="text-muted">{{#str}} commitments_emptygroup, local_crea {{/str}}</p>
+    {{/hasrows}}
+    {{/groups}}
+    {{/empty}}
+</div>

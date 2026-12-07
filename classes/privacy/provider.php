@@ -50,6 +50,8 @@ class provider implements
         'local_crea_file' => ['userid'],
         'local_crea_commitment' => ['responsibleid', 'usermodified'],
         'local_crea_dependency' => ['responsibleid', 'usermodified'],
+        'local_crea_decision' => ['proposerid', 'decidedby', 'usermodified'],
+        'local_crea_holiday' => ['publishedby', 'usermodified'],
     ];
 
     /**
@@ -116,6 +118,7 @@ class provider implements
             'responsibleid' => 'privacy:metadata:commitment:responsibleid',
             'usermodified' => 'privacy:metadata:commitment:usermodified',
             'datecurrent' => 'privacy:metadata:commitment:datecurrent',
+            'title' => 'privacy:metadata:commitment:title',
             'timemodified' => 'privacy:metadata:timemodified',
         ], 'privacy:metadata:commitment');
         $collection->add_database_table('local_crea_dependency', [
@@ -125,6 +128,22 @@ class provider implements
             'responsiblename' => 'privacy:metadata:dependency:responsiblename',
             'timemodified' => 'privacy:metadata:timemodified',
         ], 'privacy:metadata:dependency');
+        $collection->add_database_table('local_crea_decision', [
+            'proposerid' => 'privacy:metadata:decision:proposerid',
+            'reason' => 'privacy:metadata:reason',
+            'targetdate' => 'privacy:metadata:decision:targetdate',
+            'conditions' => 'privacy:metadata:decision:conditions',
+            'decidedby' => 'privacy:metadata:decision:decidedby',
+            'timedecided' => 'privacy:metadata:decision:timedecided',
+            'usermodified' => 'privacy:metadata:decision:usermodified',
+            'timemodified' => 'privacy:metadata:timemodified',
+        ], 'privacy:metadata:decision');
+        $collection->add_database_table('local_crea_holiday', [
+            'publishedby' => 'privacy:metadata:holiday:publishedby',
+            'description' => 'privacy:metadata:holiday:description',
+            'usermodified' => 'privacy:metadata:holiday:usermodified',
+            'timemodified' => 'privacy:metadata:timemodified',
+        ], 'privacy:metadata:holiday');
         $collection->add_subsystem_link('core_files', [], 'privacy:metadata:filearea');
         return $collection;
     }
@@ -269,6 +288,7 @@ class provider implements
             $data = array_values(array_map(fn($c) => (object)[
                 'projectid' => (int)$c->projectid,
                 'kind' => $c->kind,
+                'title' => $c->title,
                 'dateoriginal' => $c->dateoriginal ? \core_privacy\local\request\transform::date($c->dateoriginal) : null,
                 'datecurrent' => $c->datecurrent ? \core_privacy\local\request\transform::date($c->datecurrent) : null,
                 'responsibleid' => (int)$c->responsibleid,
@@ -301,6 +321,52 @@ class provider implements
                     'privacy:dependencies',
                     'local_crea'
                 )]), (object)['dependencies' => $data]);
+            }
+
+            $decisions = $DB->get_records_select(
+                'local_crea_decision',
+                'proposerid = :u1 OR decidedby = :u2 OR usermodified = :u3',
+                ['u1' => $userid, 'u2' => $userid, 'u3' => $userid],
+                'id ASC'
+            );
+            $data = array_values(array_map(fn($d) => (object)[
+                'projectid' => (int)$d->projectid,
+                'kind' => $d->kind,
+                'proposerid' => (int)$d->proposerid,
+                'reason' => $d->reason,
+                'targetdate' => $d->targetdate ? \core_privacy\local\request\transform::date($d->targetdate) : null,
+                'status' => $d->status,
+                'conditions' => $d->conditions,
+                'decidedby' => (int)$d->decidedby,
+                'timedecided' => $d->timedecided ? \core_privacy\local\request\transform::datetime($d->timedecided) : null,
+                'timecreated' => \core_privacy\local\request\transform::datetime($d->timecreated),
+            ], $decisions));
+            if ($data) {
+                writer::with_context($context)->export_data(array_merge($base, [get_string(
+                    'privacy:decisions',
+                    'local_crea'
+                )]), (object)['decisions' => $data]);
+            }
+
+            $days = $DB->get_records_select(
+                'local_crea_holiday',
+                'publishedby = :u1 OR usermodified = :u2',
+                ['u1' => $userid, 'u2' => $userid],
+                'day ASC'
+            );
+            $data = array_values(array_map(fn($h) => (object)[
+                'day' => (int)$h->day,
+                'kind' => $h->kind,
+                'description' => $h->description,
+                'status' => $h->status,
+                'publishedby' => (int)$h->publishedby,
+                'timemodified' => \core_privacy\local\request\transform::datetime($h->timemodified),
+            ], $days));
+            if ($data) {
+                writer::with_context($context)->export_data(array_merge($base, [get_string(
+                    'privacy:calendar',
+                    'local_crea'
+                )]), (object)['calendar' => $data]);
             }
 
             $files = $DB->get_records('local_crea_file', ['userid' => $userid], 'id ASC');

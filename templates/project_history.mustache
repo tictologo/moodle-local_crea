@@ -1,0 +1,83 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/project_history
+
+    «Consultar» of the view Compromisos: dates and «Historial de decisiones y compromisos» (UI-C01-003, P1).
+
+    Context variables required for this template:
+    * projectid, revision, code, title, situation - Project.
+    * requested, current, original, start, realstart - Dates in America/Bogota.
+    * di, expert, supervisor - Current people.
+    * operational, hasoperational - Operational dates.
+    * items - History lines with text, who, date and pending.
+    * pendingid, canreschedule, canrequest, candecide - Actions the viewer may take.
+
+    Example context (json):
+    {
+        "projectid": 4, "revision": 3, "code": "COD-001", "title": "Proyecto de ejemplo",
+        "situation": "En desarrollo", "requested": "4 de diciembre de 2026", "current": "18 de diciembre de 2026",
+        "original": "4 de diciembre de 2026", "start": "2 de noviembre de 2026", "realstart": "2 de noviembre de 2026",
+        "di": "Persona de ejemplo", "expert": "Persona de ejemplo", "supervisor": "Persona de ejemplo", "hasoperational": false, "operational": [],
+        "items": [{"text": "Compromiso general acordado: 4 de diciembre de 2026", "who": "Persona de ejemplo · Líder del ámbito",
+            "date": "20 de octubre de 2026", "pending": false}],
+        "pendingid": 0, "canreschedule": true, "canrequest": false, "candecide": false
+    }
+}}
+<div class="local-crea-history" data-region="local_crea-history" data-projectid="{{projectid}}" data-revision="{{revision}}">
+    <p class="mb-2"><span class="badge badge-light bg-light text-dark crea-pill">{{situation}}</span> <span class="text-muted small">{{code}}</span></p>
+    <dl class="row crea-grid mb-0">
+        <dt class="col-sm-5">{{#str}} history_requested, local_crea {{/str}}</dt><dd class="col-sm-7">{{requested}}</dd>
+        <dt class="col-sm-5">{{#str}} history_current, local_crea {{/str}}</dt>
+        <dd class="col-sm-7">{{current}}{{#original}}<span class="d-block small text-muted">{{#str}} history_original, local_crea, {{original}} {{/str}}</span>{{/original}}</dd>
+        <dt class="col-sm-5">{{#str}} history_start, local_crea {{/str}}</dt><dd class="col-sm-7">{{start}} / {{realstart}}</dd>
+        <dt class="col-sm-5">{{#str}} func_di, local_crea {{/str}}</dt><dd class="col-sm-7">{{di}}</dd>
+        <dt class="col-sm-5">{{#str}} func_expert, local_crea {{/str}}</dt><dd class="col-sm-7">{{expert}}</dd>
+        <dt class="col-sm-5">{{#str}} func_supervisor, local_crea {{/str}}</dt><dd class="col-sm-7">{{supervisor}}</dd>
+    </dl>
+    <p class="small text-muted">{{#str}} history_noreception, local_crea {{/str}}</p>
+    {{#hasoperational}}
+    <hr>
+    <h3 class="h6">{{#str}} history_operationaltitle, local_crea {{/str}}</h3>
+    <ul class="list-unstyled mb-0">
+        {{#operational}}<li>{{title}} · {{date}}</li>{{/operational}}
+    </ul>
+    {{/hasoperational}}
+    <hr>
+    <h3 class="h6" id="local_crea-history-title">{{#str}} history_title, local_crea {{/str}}</h3>
+    {{#items.0}}
+    <ul class="crea-tl list-unstyled" aria-labelledby="local_crea-history-title">
+        {{#items}}
+        <li class="mb-2{{#pending}} crea-pend text-warning{{/pending}}">{{text}}<small class="d-block text-muted">{{who}} · {{date}}</small></li>
+        {{/items}}
+    </ul>
+    {{/items.0}}
+    {{^items.0}}
+    <p class="text-muted">{{#str}} history_empty, local_crea {{/str}}</p>
+    {{/items.0}}
+    <div class="d-flex flex-wrap mt-3" style="gap: 8px;">
+        {{#canreschedule}}
+        <button type="button" class="btn btn-secondary" data-action="local_crea-reschedule" data-projectid="{{projectid}}">{{#str}} schedule_reschedulebutton, local_crea {{/str}}</button>
+        {{/canreschedule}}
+        {{#candecide}}
+        <button type="button" class="btn btn-primary" data-action="local_crea-decide" data-projectid="{{projectid}}">{{#str}} schedule_decidebutton, local_crea {{/str}}</button>
+        {{/candecide}}
+        {{#canrequest}}
+        <button type="button" class="btn btn-secondary" data-action="local_crea-request" data-projectid="{{projectid}}">{{#str}} schedule_requestbutton, local_crea {{/str}}</button>
+        {{/canrequest}}
+    </div>
+</div>

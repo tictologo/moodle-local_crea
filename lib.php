@@ -44,3 +44,21 @@ function local_crea_pluginfile($course, $cm, $context, $filearea, $args, $forced
     send_stored_file($file, 0, 0, true, $options);
     return false;
 }
+
+/**
+ * Fragment «Consultar» of the view Compromisos (UI-C01-003): only through the access policy.
+ *
+ * @param array $args projectid.
+ * @return string
+ */
+function local_crea_output_fragment_project_history(array $args): string {
+    global $OUTPUT, $USER;
+
+    $projectid = clean_param($args['projectid'] ?? 0, PARAM_INT);
+    try {
+        $history = new \local_crea\output\project_history((int)$projectid, (int)$USER->id);
+    } catch (\local_crea\local\access\access_denied $e) {
+        return $OUTPUT->notification(get_string('accessdenied', 'local_crea'), \core\output\notification::NOTIFY_WARNING);
+    }
+    return $OUTPUT->render_from_template('local_crea/project_history', $history->export_for_template($OUTPUT));
+}
