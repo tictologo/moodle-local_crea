@@ -81,8 +81,11 @@ final class template_withdraw_form extends \core_form\dynamic_form {
         }
         $row = $this->row();
         if ($row) {
-            $others = $DB->count_records_select('local_crea_template', 'familyidnumber = :family AND status = :status AND id <> :id',
-                ['family' => $row->familyidnumber, 'status' => 'published', 'id' => $row->id]);
+            $others = $DB->count_records_select(
+                'local_crea_template',
+                'familyidnumber = :family AND status = :status AND id <> :id',
+                ['family' => $row->familyidnumber, 'status' => 'published', 'id' => $row->id]
+            );
             if ($others === 0) {
                 $mform->addElement('html', \html_writer::div(
                     \html_writer::tag('b', get_string('tpl_lastpublished', 'local_crea')) . ' ' .
@@ -93,7 +96,8 @@ final class template_withdraw_form extends \core_form\dynamic_form {
             }
             $count = count(template_service::in_use((int)$row->id));
             $intro = $count ? get_string('tpl_keptby', 'local_crea', $count) : get_string('tpl_keptbynone', 'local_crea');
-            $mform->addElement('html', \html_writer::tag('p', s($intro . ' ' . get_string('tpl_nomoreoffered', 'local_crea'))));
+            // Both texts are language strings.
+            $mform->addElement('html', \html_writer::tag('p', $intro . ' ' . get_string('tpl_nomoreoffered', 'local_crea')));
         }
         $mform->addElement('textarea', 'reason', get_string('tpl_reason', 'local_crea'), ['rows' => 3]);
         $mform->setType('reason', PARAM_TEXT);

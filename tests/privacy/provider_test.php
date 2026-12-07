@@ -203,6 +203,35 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     }
 
     /**
+     * Template versions name who published and withdrew them: exported, and kept on deletion (DT-6).
+     *
+     * @covers \local_crea\privacy\provider::export_user_data
+     * @covers \local_crea\privacy\provider::delete_data_for_user
+     */
+    public function test_export_templates(): void {
+        global $DB;
+
+        $system = \context_system::instance();
+        $leaderid = (int)$this->f->users['leader']->id;
+        $row = $this->getDataGenerator()->get_plugin_generator('local_crea')->create_template(['family' => 'FICT-BASE',
+            'version' => 1, 'status' => 'withdrawn', 'publishedby' => $leaderid, 'withdrawreason' => 'Motivo ficticio.']);
+        $DB->set_field('local_crea_template', 'withdrawnby', $leaderid, ['id' => $row->id]);
+
+        $userlist = new userlist($system, 'local_crea');
+        provider::get_users_in_context($userlist);
+        $this->assertContains($leaderid, $userlist->get_userids());
+
+        $base = get_string('pluginname', 'local_crea');
+        provider::export_user_data(new approved_contextlist($this->f->users['leader'], 'local_crea', [$system->id]));
+        $data = writer::with_context($system)->get_data([$base, get_string('privacy:templates', 'local_crea')]);
+        $this->assertSame('FICT-BASE', $data->templates[0]->family);
+        $this->assertSame('Motivo ficticio.', $data->templates[0]->withdrawreason);
+
+        provider::delete_data_for_user(new approved_contextlist($this->f->users['leader'], 'local_crea', [$system->id]));
+        $this->assertSame($leaderid, (int)$DB->get_field('local_crea_template', 'withdrawnby', ['id' => $row->id]));
+    }
+
+    /**
      * Laura presents a version and keeps one cited evidence and two uncited drafts (one withdrawn).
      *
      * @return \stdClass[] Keyed cited, draft, withdrawn, version.

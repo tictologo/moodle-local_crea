@@ -33,8 +33,14 @@ use local_crea\tests\fixture;
  * @copyright  2026 Universidad Católica Luis Amigó
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_crea\local\template\template_service
+ * @covers     \local_crea\form\template_publish_form
+ * @covers     \local_crea\form\template_withdraw_form
+ * @covers     \local_crea\output\templates_view
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(template_service::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(template_publish_form::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(template_withdraw_form::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(templates_view::class)]
 final class template_service_test extends \advanced_testcase {
     /** @var fixture */
     private fixture $f;
@@ -135,6 +141,8 @@ final class template_service_test extends \advanced_testcase {
         foreach ([[$this->manifest(1, ['Estructura cambiada.']), 'templateimmutable'],
                 [$this->manifest(0), 'templateorder'],
                 ['{"family": {}}', 'manifest'],
+                [str_replace('"Versi', '["anidado"],"Versi', $this->manifest(5)), 'manifest'],
+                [str_replace('"version":5', '"version":99999999', $this->manifest(5)), 'manifest'],
                 ['no es json', 'manifest']] as [$json, $rule]) {
             try {
                 template_service::prepare($json, $admin);
@@ -353,9 +361,11 @@ final class template_service_test extends \advanced_testcase {
         $this->assertCount(3, $data['families'][0]['acts']);
         $this->assertFalse($data['families'][0]['versions'][0]['canwithdraw']);
 
-        // The DI sees no action and cannot open the forms.
+        // The DI sees no action on a prepared version and cannot open the forms.
+        template_service::prepare($this->manifest(2), $admin);
         $this->setUser($this->f->users['di']);
         $data = (new templates_view($this->f->scopea, $scopes, (int)$this->f->users['di']->id))->export_for_template($OUTPUT);
+        $this->assertSame(2, $data['families'][0]['versions'][0]['version']);
         $this->assertFalse($data['families'][0]['versions'][0]['canpublish']);
         $this->expectException(access_denied::class);
         $form = new template_withdraw_form(null, null, 'post', '', [], true, template_withdraw_form::mock_ajax_submit(

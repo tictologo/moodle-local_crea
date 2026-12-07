@@ -516,6 +516,7 @@ $string['rule_selfassign'] = 'Nobody can assign themselves.';
 $string['rule_sourcerequired'] = 'Enter the source of the declaration.';
 $string['rule_stale'] = 'The project changed since you opened it. Reload it and try again.';
 $string['rule_templatealtered'] = 'The package does not match its registered fingerprint. It cannot be published; tell development.';
+$string['rule_templatebusy'] = 'Another change to this template family is being saved. Try again in a moment.';
 $string['rule_templateimmutable'] = 'That version is already registered with other content. A registered package is never modified: prepare the next version.';
 $string['rule_templateorder'] = 'The version must come after the last one registered in the family.';
 $string['rule_templatestale'] = 'The version changed since you opened it. Reload the page and try again.';

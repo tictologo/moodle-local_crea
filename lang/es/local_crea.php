@@ -516,6 +516,7 @@ $string['rule_selfassign'] = 'Nadie puede asignarse a sí mismo.';
 $string['rule_sourcerequired'] = 'Indica la fuente de la declaración.';
 $string['rule_stale'] = 'El proyecto cambió desde que lo abrió. Recárguelo e inténtelo de nuevo.';
 $string['rule_templatealtered'] = 'El paquete no coincide con su huella registrada. No se puede publicar; avise a desarrollo.';
+$string['rule_templatebusy'] = 'Otro cambio de esta familia de plantillas se está guardando. Inténtelo de nuevo en un momento.';
 $string['rule_templateimmutable'] = 'Esa versión ya está registrada con otro contenido. Un paquete registrado no se modifica: prepare la versión siguiente.';
 $string['rule_templateorder'] = 'La versión debe ser posterior a la última registrada de la familia.';
 $string['rule_templatestale'] = 'La versión cambió desde que la abrió. Recargue la página e inténtelo de nuevo.';

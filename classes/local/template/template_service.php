@@ -38,6 +38,9 @@ final class template_service {
     /** @var string[] Kinds of template a package may cover (RF-C02-004). */
     public const KINDS = ['syllabus', 'design', 'delivery'];
 
+    /** @var int Highest version number a package may carry. */
+    private const MAXVERSION = 999999;
+
     /** @var string Function recorded in the act of preparation: development, outside the project functions. */
     public const DEVELOPMENT = 'development';
 
@@ -53,13 +56,31 @@ final class template_service {
         if (!is_array($data)) {
             throw new rule_exception('manifest');
         }
+        if (!is_array($data['family'] ?? null)) {
+            throw new rule_exception('manifest');
+        }
         $idnumber = clean_param((string)($data['family']['idnumber'] ?? ''), PARAM_ALPHANUMEXT);
         $name = trim(clean_param((string)($data['family']['name'] ?? ''), PARAM_TEXT));
         $package = trim(clean_param((string)($data['package'] ?? ''), PARAM_TEXT));
         $version = $data['version'] ?? null;
+        foreach (['kinds', 'changes'] as $list) {
+            foreach ((array)($data[$list] ?? []) as $item) {
+                if (!is_scalar($item)) {
+                    throw new rule_exception('manifest');
+                }
+            }
+        }
+        foreach ([$data['family']['idnumber'] ?? '', $data['family']['name'] ?? '', $data['package'] ?? ''] as $item) {
+            if (!is_scalar($item)) {
+                throw new rule_exception('manifest');
+            }
+        }
         $kinds = array_values(array_unique(array_map('strval', (array)($data['kinds'] ?? []))));
         $components = [];
         foreach ((array)($data['components'] ?? []) as $component) {
+            if (!is_array($component) || !is_scalar($component['key'] ?? '') || !is_scalar($component['name'] ?? '')) {
+                throw new rule_exception('manifest');
+            }
             $key = clean_param((string)($component['key'] ?? ''), PARAM_ALPHANUMEXT);
             $label = trim(clean_param((string)($component['name'] ?? ''), PARAM_TEXT));
             if ($key === '' || $label === '' || isset($components[$key])) {
@@ -73,7 +94,7 @@ final class template_service {
         ), fn($c) => $c !== ''));
         if (
             $idnumber === '' || \core_text::strlen($idnumber) > 100 || $name === '' || $package === '' ||
-            \core_text::strlen($package) > 100 || !is_int($version) || $version < 0 || !$kinds ||
+            \core_text::strlen($package) > 100 || !is_int($version) || $version < 0 || $version > self::MAXVERSION || !$kinds ||
             array_diff($kinds, self::KINDS) || !$components
         ) {
             throw new rule_exception('manifest');
@@ -167,7 +188,7 @@ final class template_service {
      * @return \stdClass Row after the change.
      */
     public static function publish(int $scopeid, int $templateid, string $reference, bool $reviewed): \stdClass {
-        $grant = access_service::authorize('template_publish', 0, $scopeid);
+        access_service::authorize('template_publish', 0, $scopeid);
         $reference = trim(clean_param($reference, PARAM_TEXT));
         if ($reference === '') {
             throw new rule_exception('referencerequired');
@@ -176,9 +197,11 @@ final class template_service {
             throw new rule_exception('packagereviewed');
         }
         $family = self::family_of($templateid);
-        return self::change($family, function () use ($grant, $templateid, $reference) {
+        return self::change($family, function () use ($scopeid, $templateid, $reference) {
             global $DB;
 
+            // Authority is checked again under the lock: an enablement may have ended meanwhile (RN-008).
+            $grant = access_service::authorize('template_publish', 0, $scopeid);
             $row = $DB->get_record('local_crea_template', ['id' => $templateid], '*', MUST_EXIST);
             if ($row->status !== 'prepared') {
                 throw new rule_exception('templatestale');
@@ -194,7 +217,10 @@ final class template_service {
             $row->publishref = \core_text::substr($reference, 0, 255);
             $row->usermodified = $grant->userid;
             $row->timemodified = $now;
-            $DB->update_record('local_crea_template', $row);
+            // Only the columns of the publication: the package itself is never written again.
+            $DB->update_record('local_crea_template', (object)['id' => $row->id, 'status' => $row->status,
+                'publishedby' => $row->publishedby, 'timepublished' => $row->timepublished, 'publishref' => $row->publishref,
+                'usermodified' => $row->usermodified, 'timemodified' => $row->timemodified]);
             act_log::record($grant->act_fields() + [
                 'objecttype' => 'template',
                 'objectid' => (int)$row->id,
@@ -217,15 +243,17 @@ final class template_service {
      * @return \stdClass Row after the change.
      */
     public static function withdraw(int $scopeid, int $templateid, string $reason): \stdClass {
-        $grant = access_service::authorize('template_withdraw', 0, $scopeid);
+        access_service::authorize('template_withdraw', 0, $scopeid);
         $reason = trim(clean_param($reason, PARAM_TEXT));
         if ($reason === '') {
             throw new rule_exception('reasonrequired');
         }
         $family = self::family_of($templateid);
-        return self::change($family, function () use ($grant, $templateid, $reason) {
+        return self::change($family, function () use ($scopeid, $templateid, $reason) {
             global $DB;
 
+            // Authority is checked again under the lock: an enablement may have ended meanwhile (RN-008).
+            $grant = access_service::authorize('template_withdraw', 0, $scopeid);
             $row = $DB->get_record('local_crea_template', ['id' => $templateid], '*', MUST_EXIST);
             if ($row->status !== 'published') {
                 throw new rule_exception('templatestale');
@@ -238,7 +266,11 @@ final class template_service {
             $row->withdrawreason = $reason;
             $row->usermodified = $grant->userid;
             $row->timemodified = $now;
-            $DB->update_record('local_crea_template', $row);
+            // Only the columns of the withdrawal; an altered package can still be withdrawn from new adoptions.
+            $DB->update_record('local_crea_template', (object)['id' => $row->id, 'status' => $row->status,
+                'withdrawnby' => $row->withdrawnby, 'timewithdrawn' => $row->timewithdrawn,
+                'withdrawreason' => $row->withdrawreason, 'usermodified' => $row->usermodified,
+                'timemodified' => $row->timemodified]);
             act_log::record($grant->act_fields() + [
                 'objecttype' => 'template',
                 'objectid' => (int)$row->id,
@@ -370,7 +402,7 @@ final class template_service {
         $factory = \core\lock\lock_config::get_lock_factory('local_crea_template');
         $lock = $factory->get_lock('family_' . sha1($family), 10);
         if (!$lock) {
-            throw new rule_exception('busy');
+            throw new rule_exception('templatebusy');
         }
         try {
             $transaction = $DB->start_delegated_transaction();

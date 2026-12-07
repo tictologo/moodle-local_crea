@@ -74,11 +74,15 @@ final class templates_view implements \renderable, \templatable {
         }
         $scopes = [];
         foreach ($this->scopes as $scope) {
-            $scopes[] = ['id' => (int)$scope->id, 'name' => format_string($scope->name), 'selected' => (int)$scope->id === $scopeid];
+            $scopes[] = [
+                'id' => (int)$scope->id,
+                'name' => format_string($scope->name, true, ['escape' => false]),
+                'selected' => (int)$scope->id === $scopeid,
+            ];
         }
         return [
             'scopeid' => $scopeid,
-            'scopename' => format_string($this->scope->name),
+            'scopename' => format_string($this->scope->name, true, ['escape' => false]),
             'scopes' => $scopes,
             'severalscopes' => count($scopes) > 1,
             'action' => (new \moodle_url('/local/crea/templates.php'))->out(false),
