@@ -66,7 +66,7 @@ final class decisions_block {
         }
         return [
             'title' => get_string($onlymine ? 'dec_block_mine' : 'dec_block', 'local_crea'),
-            'countline' => get_string('dec_block_count', 'local_crea', count($items)),
+            'countline' => get_string(count($items) === 1 ? 'dec_block_count_one' : 'dec_block_count', 'local_crea', count($items)),
             'items' => $items,
             'hasitems' => (bool)$items,
             'resolved' => $resolved,

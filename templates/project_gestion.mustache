@@ -17,7 +17,8 @@
 {{!
     @template local_crea/project_gestion
 
-    Hidden content of «Gestión del proyecto» (P1) with the actions of P2 the viewer may take.
+    Hidden content of «Gestión del proyecto» (P1) with the actions of P2 the viewer may take and, as in the
+    footer of P2, «Abrir proyecto →» (openurl of the row).
 
     Example context (json):
     {
@@ -27,7 +28,7 @@
         "start": "1 octubre 2026", "realstart": "1 octubre 2026", "syllabus": "Pendiente de recibir",
         "priorityreason": "Motivo", "assessment": "Valoración", "hours": "48", "next": "Siguiente", "blocks": [],
         "projectid": 1, "projecttitle": "Proyecto", "canassign": true, "canreschedule": false, "caninstitutional": false,
-        "canrequestinst": false, "hasactions": true
+        "canrequestinst": false, "hasactions": true, "openurl": "https://example.com/local/crea/project.php?id=1"
     }
 }}
 <div id="{{modalid}}" class="d-none">
@@ -58,5 +59,6 @@
         {{#canreschedule}}<button type="button" class="btn btn-secondary" data-action="local_crea-reschedule" data-projectid="{{projectid}}">{{#str}} schedule_reschedulebutton, local_crea {{/str}}</button>{{/canreschedule}}
         {{#caninstitutional}}<button type="button" class="btn btn-secondary" data-action="local_crea-institutional" data-projectid="{{projectid}}">{{#str}} inst_button, local_crea {{/str}}</button>{{/caninstitutional}}
         {{#canrequestinst}}<button type="button" class="btn btn-secondary" data-action="local_crea-requestinst" data-projectid="{{projectid}}">{{#str}} instreq_button, local_crea {{/str}}</button>{{/canrequestinst}}
+        {{#openurl}}<a class="btn btn-primary" href="{{openurl}}">{{#str}} centre_open, local_crea {{/str}}</a>{{/openurl}}
     </div>
 </div>

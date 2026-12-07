@@ -249,4 +249,96 @@ final class decision_forms_test extends \advanced_testcase {
         $this->submit(availability_form::class, ['scopeid' => $scopeid, 'userid' => $userid,
             'availability' => 'X', 'source' => 'Y', 'timedeclared' => $date]);
     }
+
+    /**
+     * Antigravity S7: choosing as supervisor the expert of the project without the express combination
+     * is said on the form, not by a technical error; with it and the competence the form passes.
+     *
+     * Criterios: PA-C01-004A.
+     *
+     * @covers \local_crea\form\assign_form::validation
+     */
+    public function test_assign_form_says_the_combination(): void {
+        $pid = (int)$this->f->project->id;
+        $carlos = (int)$this->f->users['expert']->id;
+        $this->getDataGenerator()->get_plugin_generator('local_crea')->create_enablement(['scopeid' => $this->f->scopea->id,
+            'userid' => $carlos, 'func' => 'supervisor']);
+
+        $this->setUser($this->f->users['leader']);
+        $data = ['projectid' => $pid, 'revision' => 0, 'func' => 'supervisor', 'user_supervisor' => $carlos,
+            'combined' => 0, 'competence' => '', 'reason' => 'Cambio de supervisor (ficticio).'];
+        $form = $this->submit(assign_form::class, $data);
+        $this->assertNull($form->get_data());
+        $errors = $form->validation($data, []);
+        $this->assertSame(get_string('assign_combinedrequired', 'local_crea'), $errors['combined'] ?? null);
+
+        $data['combined'] = 1;
+        $data['competence'] = 'Magíster en pedagogía (ficticio).';
+        $form = $this->submit(assign_form::class, $data);
+        $this->assertNotNull($form->get_data());
+        $this->assertSame([], $form->validation($data, []));
+    }
+
+    /**
+     * Antigravity S7: a request resolved in another tab is said on the form of the stale tab, and
+     * nothing changes.
+     *
+     * Criterios: PA-X-002B.
+     *
+     * @covers \local_crea\form\decide_institutional::validation
+     */
+    public function test_resolved_request_is_said_on_the_form(): void {
+        global $DB;
+        $pid = (int)$this->f->project->id;
+        $this->setUser($this->f->users['di']);
+        $id = \local_crea\local\decision\decision_service::request($pid, 0, 'suspend', 'Esperar un insumo (ficticio).');
+
+        $this->setUser($this->f->users['supervisor']);
+        $data = ['decisionid' => $id, 'projectid' => 0, 'revision' => 1, 'result' => 'reject',
+            'reason' => 'No procede (ficticio).'];
+        $form = $this->submit(decide_institutional::class, $data);
+        $this->assertNotNull($form->get_data());
+        $form->process_dynamic_submission();
+        $status = $DB->get_field('local_crea_decision', 'status', ['id' => $id]);
+
+        $data['result'] = 'authorize';
+        $form = $this->submit(decide_institutional::class, $data);
+        $this->assertNull($form->get_data(), 'The stale tab does not save');
+        $this->assertSame(get_string('rule_notpending', 'local_crea'), $form->validation($data, [])['result'] ?? null);
+        $this->assertSame($status, $DB->get_field('local_crea_decision', 'status', ['id' => $id]));
+        $this->assertSame('active', $this->f->project()->mgmtstate);
+    }
+
+    /**
+     * Antigravity S7: the history names a pending date request once, and links the evidence of a
+     * request to suspend.
+     *
+     * Criterios: PA-C01-007A, PA-C01-009A.
+     *
+     * @covers \local_crea\output\project_history::export_for_template
+     */
+    public function test_history_once_and_with_evidence(): void {
+        global $OUTPUT;
+        $pid = (int)$this->f->project->id;
+        $this->setUser($this->f->users['di']);
+        $target = cal::timestamp_of(cal::add_working_days(cal::today(), 25));
+        \local_crea\local\schedule\schedule_service::request_general($pid, 0, $target, 'Más tiempo (ficticio).');
+        $draftitemid = file_get_unused_draft_itemid();
+        get_file_storage()->create_file_from_string([
+            'contextid' => \context_user::instance($this->f->users['di']->id)->id, 'component' => 'user',
+            'filearea' => 'draft', 'itemid' => $draftitemid, 'filepath' => '/', 'filename' => 'evidencia.pdf',
+        ], '%PDF-1.4 ficticio');
+        \local_crea\local\decision\decision_service::request($pid, 1, 'suspend', 'Esperar un insumo (ficticio).', '',
+            $draftitemid);
+
+        $history = (new project_history($pid, (int)$this->f->users['supervisor']->id))->export_for_template($OUTPUT);
+        $general = array_filter($history['items'], fn($i) => str_contains($i['text'], 'Más tiempo (ficticio).'));
+        $this->assertCount(1, $general, 'The pending request appears once');
+        $this->assertTrue(reset($general)['pending']);
+        $suspend = array_values(array_filter($history['items'], fn($i) => $i['hasfiles']));
+        $this->assertCount(1, $suspend);
+        $this->assertSame('evidencia.pdf', $suspend[0]['files'][0]['name']);
+        $html = $OUTPUT->render_from_template('local_crea/project_history', $history);
+        $this->assertStringContainsString('evidencia.pdf</a>', $html);
+    }
 }

@@ -141,7 +141,7 @@ final class project_rows {
             ];
         }
 
-        $next = $pending > 0 ? get_string('next_decisions', 'local_crea', $pending)
+        $next = $pending > 0 ? get_string($pending === 1 ? 'next_decisions_one' : 'next_decisions', 'local_crea', $pending)
             : get_string('next_' . $situation, 'local_crea');
         $priority = in_array((string)$p->priority, project_service::PRIORITIES, true) ? (string)$p->priority : 'none';
         $open = new \moodle_url('/local/crea/project.php', ['id' => $id, 'return' => $returnurl->out_as_local_url(false)]);

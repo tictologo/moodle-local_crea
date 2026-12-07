@@ -337,6 +337,22 @@ function(Modal, Fragment, ModalForm, Toast, Notification, Str) {
             Toast.add(e.detail.message);
             window.location.reload();
         });
+        // A business rule refused the save (for example, the project changed in another tab): say it
+        // inside the form instead of the technical error dialogue (Antigravity S7, hallazgo 2).
+        form.addEventListener(form.events.ERROR, function(e) {
+            var error = e.detail || {};
+            var body = form.modal ? form.modal.getRoot()[0].querySelector('.modal-body') : null;
+            if (!body || typeof error.errorcode !== 'string' || error.errorcode.indexOf('rule_') !== 0) {
+                return;
+            }
+            e.preventDefault();
+            var alert = body.querySelector('.local-crea-formerror') || document.createElement('div');
+            alert.className = 'alert alert-danger local-crea-formerror';
+            alert.setAttribute('role', 'alert');
+            alert.textContent = error.message || '';
+            body.insertBefore(alert, body.firstChild);
+            form.enableButtons();
+        });
         form.show();
     };
     document.addEventListener('click', function(e) {

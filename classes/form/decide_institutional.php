@@ -72,9 +72,8 @@ final class decide_institutional extends schedule_form {
             throw new \local_crea\local\access\access_denied();
         }
         access_service::authorize((string)$decision->kind, (int)$decision->projectid);
-        if ($decision->status !== 'pending') {
-            throw new \local_crea\local\access\rule_exception('notpending');
-        }
+        // A request already resolved (another tab, another person) is said on the form by validation():
+        // only someone with authority gets that far (Antigravity S7, hallazgo 2).
     }
 
     /**
@@ -118,6 +117,21 @@ final class decide_institutional extends schedule_form {
      */
     protected function checks_date(array $data): bool {
         return false;
+    }
+
+    /**
+     * The request must still be pending when saving; the service checks it again in its transaction.
+     *
+     * @param array $data
+     * @param array $files
+     * @return array
+     */
+    public function validation($data, $files): array {
+        $errors = parent::validation($data, $files);
+        if (!$this->decision()) {
+            $errors['result'] = get_string('rule_notpending', 'local_crea');
+        }
+        return $errors;
     }
 
     /**
