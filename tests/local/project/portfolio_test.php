@@ -19,7 +19,9 @@ namespace local_crea\local\project;
 use local_crea\local\access\access_denied;
 use local_crea\local\access\access_service;
 use local_crea\output\centre;
+use local_crea\output\decisions_block;
 use local_crea\output\mine;
+use local_crea\output\project_rows;
 use local_crea\tests\fixture;
 
 /**
@@ -265,5 +267,76 @@ final class portfolio_test extends \advanced_testcase {
         $this->assertSame([], $sections('nobody'));
         $this->assertFalse(portfolio::enabled((int)$this->f->users['nobody']->id));
         $this->assertSame([], portfolio::led_scopes((int)$this->f->users['di']->id));
+    }
+
+    /**
+     * Figures and detail come from one reading: a decision resolved and a date moved after it change
+     * neither the figure nor the rows of that answer (F4 gate, S9-15, Codex H5).
+     *
+     * Criterios: PA-C01-006A, PA-C01-007A.
+     *
+     * @covers \local_crea\local\project\portfolio::load
+     * @covers \local_crea\output\project_rows::export
+     * @covers \local_crea\output\decisions_block::export
+     */
+    public function test_figures_and_detail_share_one_reading(): void {
+        global $DB;
+
+        $now = time();
+        foreach (['VIR-024', 'CREA-002'] as $code) {
+            $DB->insert_record('local_crea_decision', (object)['projectid' => $this->p[$code]->id, 'kind' => 'general',
+                'proposerid' => $this->f->users['di']->id, 'reason' => 'Solicitud ficticia.', 'targetdate' => 0,
+                'status' => 'pending', 'timecreated' => $now, 'timemodified' => $now]);
+        }
+        $projects = portfolio::scope_projects((int)$this->f->scopea->id);
+        $data = portfolio::load($projects);
+        $indicators = portfolio::indicators($projects, $this->cut, $data);
+
+        // Writes that land between the figures and the detail.
+        $DB->set_field('local_crea_decision', 'status', 'authorised', ['projectid' => $this->p['VIR-024']->id]);
+        $DB->set_field(
+            'local_crea_commitment',
+            'datecurrent',
+            make_timestamp(2027, 1, 29, 0, 0, 0, 'America/Bogota'),
+            ['projectid' => $this->p['CREA-004']->id, 'kind' => 'general']
+        );
+
+        $block = decisions_block::export($projects, (int)$this->f->users['leader']->id, false, $data);
+        $this->assertSame($indicators['dec']->count, count($block['items']), 'Same pending requests');
+        $detail = portfolio::filter($projects, ['kpi' => 'ven'], $indicators, $data->people, $data->blocks);
+        $rows = project_rows::export($detail, $this->cut, 'leader', new \moodle_url('/local/crea/index.php'), $data);
+        $this->assertSame($indicators['ven']->projectids, array_column($rows, 'id'));
+        $this->assertTrue($rows[0]['overdue'], 'The row shows the date the figure counted');
+    }
+
+    /**
+     * The cut and the overdue criterion are those of America/Bogota whatever the time zone of the server:
+     * on 11 January at 21:00 in Bogota (02:00 UTC of the 12th) a commitment of the 11th is not overdue in
+     * the Centro nor in Compromisos (S9-14, Codex H6).
+     *
+     * Criterios: PA-C01-007A, PA-C01-007B.
+     *
+     * @covers \local_crea\local\project\portfolio::cut
+     * @covers \local_crea\local\project\portfolio::indicators
+     */
+    public function test_cut_in_bogota_whatever_the_server(): void {
+        global $DB;
+        $this->setTimezone('UTC', 'UTC');
+        $eleventh = make_timestamp(2027, 1, 11, 0, 0, 0, 'America/Bogota');
+        $projects = portfolio::scope_projects((int)$this->f->scopea->id);
+        $DB->set_field(
+            'local_crea_commitment',
+            'datecurrent',
+            $eleventh,
+            ['projectid' => $this->p['CREA-004']->id, 'kind' => 'general']
+        );
+        $at = make_timestamp(2027, 1, 12, 2, 0, 0, 'UTC');
+        $cut = portfolio::cut($at);
+        $this->assertSame('America/Bogota', $cut->timezone);
+        $this->assertSame($eleventh, $cut->midnight);
+        $this->assertNotContains((int)$this->p['CREA-004']->id, portfolio::indicators($projects, $cut)['ven']->projectids);
+        $this->assertSame(20270111, \local_crea\local\calendar\calendar_service::day_of($at));
+        $next = portfolio::cut(make_timestamp(2027, 1, 12, 6, 0, 0, 'UTC'));
+        $this->assertContains((int)$this->p['CREA-004']->id, portfolio::indicators($projects, $next)['ven']->projectids);
     }
 }

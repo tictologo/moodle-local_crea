@@ -71,7 +71,7 @@ final class project_gestion implements \renderable, \templatable {
         $cut = portfolio::cut();
         $leader = isset(portfolio::led_scopes($this->userid)[(int)$p->scopeid]);
         $home = new \moodle_url('/local/crea/index.php');
-        $rows = project_rows::export([$pid => $p], $cut, $leader ? 'leader' : 'mine', $home, true);
+        $rows = project_rows::export([$pid => $p], $cut, $leader ? 'leader' : 'mine', $home, null, true);
         $row = reset($rows);
         $context = $row['gestion'] ?? [];
         $context['openurl'] = $row['openurl'] ?? null;

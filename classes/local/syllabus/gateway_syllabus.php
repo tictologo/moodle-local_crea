@@ -16,6 +16,7 @@
 
 namespace local_crea\local\syllabus;
 
+use local_syllabus\api\package;
 use local_syllabus\api\request;
 use local_syllabus\api\version;
 
@@ -69,6 +70,52 @@ final class gateway_syllabus implements gateway {
     }
 
     /**
+     * A version of the package of an admitted item.
+     *
+     * @param int $requestitemid
+     * @param int $version
+     * @param int $userid
+     * @return package_copy
+     */
+    public function package(int $requestitemid, int $version, int $userid): package_copy {
+        self::outside_transaction();
+        $dto = package::get($requestitemid, $version, $userid);
+        return new package_copy(
+            $dto->requestitemid,
+            $dto->requestcode,
+            $dto->version,
+            $dto->contenthash,
+            $dto->intact,
+            $dto->blocks,
+            $dto->timecreated,
+            $dto->syllabusrevid,
+            $dto->files
+        );
+    }
+
+    /**
+     * Bytes of a file fixed in a version of the package.
+     *
+     * @param int $requestitemid
+     * @param int $version
+     * @param array $pinned
+     * @param int $userid
+     * @return string
+     */
+    public function package_file(int $requestitemid, int $version, array $pinned, int $userid): string {
+        self::outside_transaction();
+        return package::get_file(
+            $requestitemid,
+            $version,
+            (string)$pinned['area'],
+            (int)$pinned['itemid'],
+            (string)$pinned['filepath'],
+            (string)$pinned['filename'],
+            $userid
+        )->get_content();
+    }
+
+    /**
      * Convert a summary of Syllabus.
      *
      * @param \local_syllabus\api\dto\request_summary $summary
@@ -85,5 +132,18 @@ final class gateway_syllabus implements gateway {
             $summary->packageversion,
             $summary->admissioncursor
         );
+    }
+
+    /**
+     * The package is read before CREA locks anything and never inside another transaction (S9-13).
+     *
+     * @throws \coding_exception inside a transaction.
+     */
+    private static function outside_transaction(): void {
+        global $DB;
+
+        if ($DB->is_transaction_started()) {
+            throw new \coding_exception('The Syllabus package cannot be read inside a transaction');
+        }
     }
 }

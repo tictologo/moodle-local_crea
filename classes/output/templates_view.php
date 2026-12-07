@@ -35,6 +35,8 @@ final class templates_view implements \renderable, \templatable {
     private array $scopes;
     /** @var int Viewer. */
     private int $userid;
+    /** @var array<int, \stdClass[]> Projects that keep each version, read once per answer. */
+    private array $uses = [];
 
     /**
      * Constructor.
@@ -59,6 +61,11 @@ final class templates_view implements \renderable, \templatable {
         $scopeid = (int)$this->scope->id;
         $canpublish = access_service::can('template_publish', 0, $scopeid, $this->userid);
         $canwithdraw = access_service::can('template_withdraw', 0, $scopeid, $this->userid);
+        // Every project that keeps a version, in one query instead of one or two per version (S8 m6, S9-16).
+        $this->uses = [];
+        foreach (template_service::uses() as $project) {
+            $this->uses[(int)$project->templateid][] = $project;
+        }
         $families = [];
         foreach (template_service::families() as $family) {
             $versions = [];
@@ -149,22 +156,17 @@ final class templates_view implements \renderable, \templatable {
      * @return array count, label, list and others.
      */
     private function use(int $templateid): array {
-        global $DB;
-
-        $ids = template_service::in_use($templateid);
+        $projects = $this->uses[$templateid] ?? [];
         $codes = [];
         $others = 0;
-        if ($ids) {
-            [$insql, $params] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'p');
-            foreach ($DB->get_records_select('local_crea_project', "id $insql", $params, 'code ASC', 'id, code, scopeid') as $p) {
-                if (isset($this->scopes[(int)$p->scopeid])) {
-                    $codes[] = (string)$p->code;
-                } else {
-                    $others++;
-                }
+        foreach ($projects as $p) {
+            if (isset($this->scopes[(int)$p->scopeid])) {
+                $codes[] = (string)$p->code;
+            } else {
+                $others++;
             }
         }
-        $count = count($ids);
+        $count = count($projects);
         return [
             'count' => $count,
             'label' => get_string($count === 1 ? 'tpl_project' : 'tpl_projects', 'local_crea'),

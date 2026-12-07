@@ -53,6 +53,8 @@ class provider implements
         'local_crea_decision' => ['proposerid', 'decidedby', 'usermodified'],
         'local_crea_holiday' => ['publishedby', 'usermodified'],
         'local_crea_template' => ['preparedby', 'publishedby', 'withdrawnby', 'usermodified'],
+        'local_crea_curricular' => ['adoptedby', 'usermodified'],
+        'local_crea_operation' => ['userid'],
     ];
 
     /**
@@ -153,6 +155,15 @@ class provider implements
             'usermodified' => 'privacy:metadata:template:usermodified',
             'timemodified' => 'privacy:metadata:timemodified',
         ], 'privacy:metadata:template');
+        $collection->add_database_table('local_crea_curricular', [
+            'adoptedby' => 'privacy:metadata:curricular:adoptedby',
+            'usermodified' => 'privacy:metadata:curricular:usermodified',
+            'timemodified' => 'privacy:metadata:timemodified',
+        ], 'privacy:metadata:curricular');
+        $collection->add_database_table('local_crea_operation', [
+            'userid' => 'privacy:metadata:operation:userid',
+            'timecreated' => 'privacy:metadata:operation:timecreated',
+        ], 'privacy:metadata:operation');
         $collection->add_subsystem_link('core_files', [], 'privacy:metadata:filearea');
         return $collection;
     }
@@ -219,12 +230,61 @@ class provider implements
                 'timerevoked' => $e->timerevoked ? \core_privacy\local\request\transform::datetime($e->timerevoked) : null,
                 'revokedby' => (int)$e->revokedby,
                 'availability' => $e->availability,
+                'declaredby' => (int)$e->declaredby,
+                'recordedby' => (int)$e->recordedby,
+                'timedeclared' => $e->timedeclared ? \core_privacy\local\request\transform::datetime($e->timedeclared) : null,
             ], $enablements));
             if ($data) {
                 writer::with_context($context)->export_data(array_merge($base, [get_string(
                     'privacy:enablements',
                     'local_crea'
                 )]), (object)['enablements' => $data]);
+            }
+
+            // Provenance of the availability declared about the person, also when a leader recorded it (S9-12).
+            $own = array_values(array_map(
+                fn($e) => (int)$e->id,
+                array_filter($enablements, fn($e) => (int)$e->userid === $userid)
+            ));
+            $declarations = [];
+            if ($own) {
+                [$insql, $params] = $DB->get_in_or_equal($own, SQL_PARAMS_NAMED);
+                $declarations = $DB->get_records_select(
+                    'local_crea_act',
+                    "objecttype = 'enablement' AND action = 'availability' AND objectid {$insql}",
+                    $params,
+                    'id ASC'
+                );
+            }
+            $data = array_values(array_map(function ($a) {
+                $payload = json_decode((string)$a->payload, true) ?: [];
+                return (object)[
+                    'availability' => $payload['after']['availability'] ?? null,
+                    'declaredby' => (int)($payload['after']['declaredby'] ?? 0),
+                    'recordedby' => (int)$a->userid,
+                    'source' => $a->informant,
+                    'timedeclared' => $a->timedeclared ? \core_privacy\local\request\transform::datetime($a->timedeclared) : null,
+                    'timecreated' => \core_privacy\local\request\transform::datetime($a->timecreated),
+                ];
+            }, $declarations));
+            if ($data) {
+                writer::with_context($context)->export_data(array_merge($base, [get_string(
+                    'privacy:availability',
+                    'local_crea'
+                )]), (object)['availability' => $data]);
+            }
+
+            $operations = $DB->get_records('local_crea_operation', ['userid' => $userid], 'id ASC');
+            $data = array_values(array_map(fn($o) => (object)[
+                'projectid' => (int)$o->projectid,
+                'scopeid' => (int)$o->scopeid,
+                'timecreated' => \core_privacy\local\request\transform::datetime($o->timecreated),
+            ], $operations));
+            if ($data) {
+                writer::with_context($context)->export_data(array_merge($base, [get_string(
+                    'privacy:operations',
+                    'local_crea'
+                )]), (object)['operations' => $data]);
             }
 
             $assignments = $DB->get_records_select(
@@ -401,6 +461,29 @@ class provider implements
                     'privacy:templates',
                     'local_crea'
                 )]), (object)['templates' => $data]);
+            }
+
+            $sources = $DB->get_records_select(
+                'local_crea_curricular',
+                'adoptedby = :u1 OR usermodified = :u2',
+                ['u1' => $userid, 'u2' => $userid],
+                'projectid ASC, version ASC'
+            );
+            $data = array_values(array_map(fn($c) => (object)[
+                'projectid' => (int)$c->projectid,
+                'version' => (int)$c->version,
+                'origin' => $c->origin,
+                'status' => $c->status,
+                'docversion' => $c->docversion,
+                'adoptedby' => (int)$c->adoptedby,
+                'timeadopted' => $c->timeadopted ? \core_privacy\local\request\transform::datetime($c->timeadopted) : null,
+                'timemodified' => \core_privacy\local\request\transform::datetime($c->timemodified),
+            ], $sources));
+            if ($data) {
+                writer::with_context($context)->export_data(array_merge($base, [get_string(
+                    'privacy:curricular',
+                    'local_crea'
+                )]), (object)['curricular' => $data]);
             }
 
             $files = $DB->get_records('local_crea_file', ['userid' => $userid], 'id ASC');

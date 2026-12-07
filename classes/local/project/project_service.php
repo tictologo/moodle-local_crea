@@ -59,30 +59,74 @@ final class project_service {
     /**
      * Register an initiative in a scope (RF-C01-001). Only title, unit and purpose are required.
      *
+     * The wizard sends an operation key that it keeps across its steps: a retry of the same registration
+     * (lost answer, double submission, two connections) returns the initiative it already created, while
+     * two different operations with equal data are two demands (S9-9).
+     *
      * @param int $scopeid
      * @param array $data See {@see self::clean()}.
+     * @param string $operation Operation key of the wizard; '' registers without retry protection.
      * @return int Project id.
      * @throws \local_crea\local\access\access_denied without leader authority in the scope.
      * @throws missing_exception when title, unit or purpose are missing.
      */
-    public static function register(int $scopeid, array $data): int {
+    public static function register(int $scopeid, array $data, string $operation = ''): int {
         global $DB;
 
         $grant = access_service::authorize('register', 0, $scopeid);
+        if ($operation !== '' && ($done = self::registered($operation, $grant)) !== null) {
+            return $done;
+        }
         $clean = self::clean($data);
         $missing = array_filter(['title', 'unitname', 'purpose'], fn($f) => ($clean['fields'][$f] ?? '') === '');
         if ($missing) {
             throw new missing_exception($missing);
         }
 
-        $transaction = $DB->start_delegated_transaction();
         try {
-            $id = self::insert_initiative($grant, $clean);
-        } catch (\Throwable $e) {
-            $transaction->rollback($e);
+            $transaction = $DB->start_delegated_transaction();
+            try {
+                $id = self::insert_initiative($grant, $clean);
+                if ($operation !== '') {
+                    // The unique key makes a concurrent twin fail here and roll back its initiative.
+                    $DB->insert_record('local_crea_operation', (object)['operation' => $operation, 'projectid' => $id,
+                        'userid' => $grant->userid, 'scopeid' => $grant->scopeid, 'timecreated' => time()]);
+                }
+            } catch (\Throwable $e) {
+                $transaction->rollback($e);
+            }
+            $transaction->allow_commit();
+        } catch (\dml_write_exception $e) {
+            if (
+                $operation !== '' && !$DB->is_transaction_started()
+                    && ($done = self::registered($operation, $grant)) !== null
+            ) {
+                return $done;
+            }
+            throw $e;
         }
-        $transaction->allow_commit();
         return $id;
+    }
+
+    /**
+     * Initiative already created by an operation key, for the same person and scope.
+     *
+     * @param string $operation
+     * @param grant $grant
+     * @return int|null Project id, or null when the operation has not registered anything.
+     * @throws rule_exception duplicate when the key belongs to another person or scope.
+     */
+    private static function registered(string $operation, grant $grant): ?int {
+        global $DB;
+
+        $done = $DB->get_record('local_crea_operation', ['operation' => $operation]);
+        if (!$done) {
+            return null;
+        }
+        if ((int)$done->userid !== $grant->userid || (int)$done->scopeid !== $grant->scopeid) {
+            throw new rule_exception('duplicate');
+        }
+        return (int)$done->projectid;
     }
 
     /**

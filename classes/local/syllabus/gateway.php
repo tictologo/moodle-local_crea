@@ -64,4 +64,29 @@ interface gateway {
      * @throws \moodle_exception When Syllabus denies the service user.
      */
     public function admitted(int $since, int $afterid, int $serviceuserid): array;
+
+    /**
+     * A version of the package of an admitted item, on behalf of a person (package::get).
+     *
+     * Never call it inside a CREA transaction: Syllabus records the reading in its own history.
+     *
+     * @param int $requestitemid Item.
+     * @param int $version Version; 0 for the latest.
+     * @param int $userid Person on whose behalf CREA reads (the DI who adopts).
+     * @return package_copy
+     * @throws \moodle_exception When Syllabus denies the reading, the version is missing or it is altered.
+     */
+    public function package(int $requestitemid, int $version, int $userid): package_copy;
+
+    /**
+     * Bytes of a file fixed in a version of the package (package::get_file), checked by Syllabus against its fingerprint.
+     *
+     * @param int $requestitemid Item.
+     * @param int $version Version that lists the file.
+     * @param array $pinned area, itemid, filepath and filename, as the package fixed them.
+     * @param int $userid Person on whose behalf CREA reads.
+     * @return string
+     * @throws \moodle_exception When Syllabus denies it or the file changed.
+     */
+    public function package_file(int $requestitemid, int $version, array $pinned, int $userid): string;
 }

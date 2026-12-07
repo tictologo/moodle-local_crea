@@ -17,6 +17,7 @@
 namespace local_crea\local\calendar;
 
 use local_crea\local\access\access_service;
+use local_crea\local\access\grant;
 use local_crea\local\access\rule_exception;
 use local_crea\local\evidence\act_log;
 
@@ -190,7 +191,7 @@ final class calendar_service {
      * @throws rule_exception when the day is not valid or already published.
      */
     public static function publish_day(int $scopeid, int $day, string $kind, string $description): int {
-        $grant = access_service::authorize('calendar', 0, $scopeid);
+        access_service::authorize('calendar', 0, $scopeid);
         $description = trim(clean_param($description, PARAM_TEXT));
         if (!in_array($kind, self::KINDS, true) || !self::valid_day($day)) {
             throw new rule_exception('invalidday');
@@ -201,7 +202,7 @@ final class calendar_service {
         if ((int)self::date_of($day)->format('N') >= 6) {
             throw new rule_exception('weekend');
         }
-        return self::change(function () use ($grant, $day, $kind, $description) {
+        return self::change($scopeid, function (grant $grant) use ($day, $kind, $description) {
             global $DB;
 
             $now = time();
@@ -249,12 +250,12 @@ final class calendar_service {
      * @return int New version of the calendar.
      */
     public static function withdraw_day(int $scopeid, int $day, string $reason): int {
-        $grant = access_service::authorize('calendar', 0, $scopeid);
+        access_service::authorize('calendar', 0, $scopeid);
         $reason = trim(clean_param($reason, PARAM_TEXT));
         if ($reason === '') {
             throw new rule_exception('reasonrequired');
         }
-        return self::change(function () use ($grant, $day, $reason) {
+        return self::change($scopeid, function (grant $grant) use ($day, $reason) {
             global $DB;
 
             $current = $DB->get_record('local_crea_holiday', ['day' => $day, 'status' => 'published']);
@@ -281,12 +282,15 @@ final class calendar_service {
     }
 
     /**
-     * Run a calendar change under its own lock so two leaders never take the same version.
+     * Run a calendar change under its own lock so two leaders never take the same version. Authority is
+     * decided before waiting (so a refusal reveals nothing) and again once the lock is held, because it may
+     * have ended meanwhile; the write and its act use the grant that holds now (S9-11).
      *
-     * @param callable $write
+     * @param int $scopeid Scope whose leader acts.
+     * @param callable $write Receives the current grant.
      * @return int
      */
-    private static function change(callable $write): int {
+    private static function change(int $scopeid, callable $write): int {
         global $DB;
 
         if ($DB->is_transaction_started()) {
@@ -298,9 +302,10 @@ final class calendar_service {
             throw new rule_exception('busy');
         }
         try {
+            $grant = access_service::authorize('calendar', 0, $scopeid);
             $transaction = $DB->start_delegated_transaction();
             try {
-                $version = $write();
+                $version = $write($grant);
                 $transaction->allow_commit();
             } catch (\Throwable $e) {
                 $transaction->rollback($e);

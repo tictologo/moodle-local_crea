@@ -42,16 +42,26 @@ final class commitments_view implements \renderable, \templatable {
     /** @var array Filters: q (text), status (stage or mgmt state), priority. */
     private array $filters;
 
+    /** @var \stdClass[]|null Projects already read, keyed by id. */
+    private ?array $projects;
+
+    /** @var \stdClass|null Reading shared with the figures of the Centro. */
+    private ?\stdClass $data;
+
     /**
      * Build the view.
      *
      * @param int[] $projectids Projects the viewer may consult (see {@see self::visible_projects()}).
      * @param array $filters Optional filters of the portfolio: q, status, priority, and only (ids that pass the
      *        filters of the Centro).
+     * @param \stdClass[]|null $projects Projects already read by the Centro, keyed by id.
+     * @param \stdClass|null $data Reading of the Centro ({@see portfolio::load()}) shared with its figures (S9-15).
      */
-    public function __construct(array $projectids, array $filters = []) {
+    public function __construct(array $projectids, array $filters = [], ?array $projects = null, ?\stdClass $data = null) {
         $this->projectids = array_values(array_map('intval', $projectids));
         $this->filters = $filters;
+        $this->projects = $projects;
+        $this->data = $data;
     }
 
     /**
@@ -121,47 +131,13 @@ final class commitments_view implements \renderable, \templatable {
      * @return array[]
      */
     private function rows(): array {
-        global $DB;
-
         if (!$this->projectids) {
             return [];
         }
-        [$insql, $params] = $DB->get_in_or_equal($this->projectids, SQL_PARAMS_NAMED, 'pid');
-        $projects = $DB->get_records_select('local_crea_project', "id $insql", $params);
-        $commitments = $DB->get_records_select(
-            'local_crea_commitment',
-            "projectid $insql AND status <> 'void' AND kind <> 'operational'",
-            $params,
-            'id ASC'
-        );
-        $bykind = [];
-        foreach ($commitments as $c) {
-            $bykind[(int)$c->projectid][$c->kind] = $c;
-        }
-        $pending = [];
-        foreach (
-            $DB->get_records_select(
-                'local_crea_decision',
-                "projectid $insql AND kind = 'general' AND status = 'pending'",
-                $params,
-                'id ASC'
-            ) as $d
-        ) {
-            $pending[(int)$d->projectid] = (int)$d->targetdate;
-        }
-        $now = time();
-        $dis = $DB->get_records_select(
-            'local_crea_assignment',
-            "projectid $insql AND func = :func AND timestart <= :now1 AND (timeend = 0 OR timeend > :now2)",
-            $params + ['func' => inc::DI, 'now1' => $now, 'now2' => $now],
-            'id ASC'
-        );
-        $diname = [];
-        foreach ($dis as $a) {
-            $user = \core_user::get_user((int)$a->userid);
-            if ($user) {
-                $diname[(int)$a->projectid] = fullname($user);
-            }
+        if ($this->projects !== null && $this->data !== null) {
+            [$projects, $bykind, $pending, $diname] = $this->shared();
+        } else {
+            [$projects, $bykind, $pending, $diname] = $this->read();
         }
 
         $today = cal::today();
@@ -204,6 +180,82 @@ final class commitments_view implements \renderable, \templatable {
             ];
         }
         return $rows;
+    }
+
+    /**
+     * Read the visible projects with their commitments, pending general requests and DI.
+     *
+     * @return array projects, commitments by kind by project, pending target date by project, DI name by project.
+     */
+    private function read(): array {
+        global $DB;
+
+        [$insql, $params] = $DB->get_in_or_equal($this->projectids, SQL_PARAMS_NAMED, 'pid');
+        $projects = $DB->get_records_select('local_crea_project', "id $insql", $params);
+        $commitments = $DB->get_records_select(
+            'local_crea_commitment',
+            "projectid $insql AND status <> 'void' AND kind <> 'operational'",
+            $params,
+            'id ASC'
+        );
+        $bykind = [];
+        foreach ($commitments as $c) {
+            $bykind[(int)$c->projectid][$c->kind] = $c;
+        }
+        $pending = [];
+        foreach (
+            $DB->get_records_select(
+                'local_crea_decision',
+                "projectid $insql AND kind = 'general' AND status = 'pending'",
+                $params,
+                'id ASC'
+            ) as $d
+        ) {
+            $pending[(int)$d->projectid] = (int)$d->targetdate;
+        }
+        $now = time();
+        $dis = $DB->get_records_select(
+            'local_crea_assignment',
+            "projectid $insql AND func = :func AND timestart <= :now1 AND (timeend = 0 OR timeend > :now2)",
+            $params + ['func' => inc::DI, 'now1' => $now, 'now2' => $now],
+            'id ASC'
+        );
+        $diname = [];
+        foreach ($dis as $a) {
+            $user = \core_user::get_user((int)$a->userid);
+            if ($user) {
+                $diname[(int)$a->projectid] = fullname($user);
+            }
+        }
+
+        return [$projects, $bykind, $pending, $diname];
+    }
+
+    /**
+     * The same data taken from the reading the Centro used for its figures (S9-15).
+     *
+     * @return array As {@see self::read()}.
+     */
+    private function shared(): array {
+        $projects = array_intersect_key($this->projects, array_flip($this->projectids));
+        $bykind = [];
+        foreach ($this->data->commitments as $projectid => $kinds) {
+            unset($kinds['operational']);
+            $bykind[$projectid] = $kinds;
+        }
+        $pending = [];
+        foreach ($this->data->pendingall as $decision) {
+            if ($decision->kind === 'general') {
+                $pending[(int)$decision->projectid] = (int)$decision->targetdate;
+            }
+        }
+        $diname = [];
+        foreach ($this->data->people as $projectid => $funcs) {
+            if (isset($funcs[inc::DI])) {
+                $diname[(int)$projectid] = $funcs[inc::DI]->fullname;
+            }
+        }
+        return [$projects, $bykind, $pending, $diname];
     }
 
     /**

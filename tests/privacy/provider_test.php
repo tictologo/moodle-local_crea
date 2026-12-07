@@ -232,6 +232,34 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     }
 
     /**
+     * The curricular source adopted by Laura is exported to her and kept (DT-6).
+     *
+     * @covers \local_crea\privacy\provider::export_user_data
+     */
+    public function test_export_curricular(): void {
+        global $DB;
+
+        $system = \context_system::instance();
+        $diid = (int)$this->f->users['di']->id;
+        $now = time();
+        $id = $DB->insert_record('local_crea_curricular', (object)['projectid' => $this->f->project->id, 'version' => 1,
+            'origin' => 'manual', 'docversion' => 'Acuerdo (ficticio)', 'snapshot' => '{}', 'status' => 'adopted',
+            'adoptedby' => $diid, 'timeadopted' => $now, 'usermodified' => $diid, 'timecreated' => $now, 'timemodified' => $now]);
+
+        $userlist = new userlist($system, 'local_crea');
+        provider::get_users_in_context($userlist);
+        $this->assertContains($diid, $userlist->get_userids());
+
+        $base = get_string('pluginname', 'local_crea');
+        provider::export_user_data(new approved_contextlist($this->f->users['di'], 'local_crea', [$system->id]));
+        $data = writer::with_context($system)->get_data([$base, get_string('privacy:curricular', 'local_crea')]);
+        $this->assertSame('Acuerdo (ficticio)', $data->curricular[0]->docversion);
+
+        provider::delete_data_for_user(new approved_contextlist($this->f->users['di'], 'local_crea', [$system->id]));
+        $this->assertSame($diid, (int)$DB->get_field('local_crea_curricular', 'adoptedby', ['id' => $id]));
+    }
+
+    /**
      * Laura presents a version and keeps one cited evidence and two uncited drafts (one withdrawn).
      *
      * @return \stdClass[] Keyed cited, draft, withdrawn, version.
