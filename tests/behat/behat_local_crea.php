@@ -28,7 +28,8 @@ require_once(__DIR__ . '/../../../../lib/behat/behat_base.php');
  */
 class behat_local_crea extends behat_base {
     /**
-     * Pages with an identifier: «project» is «Abrir proyecto» of the project with that code.
+     * Pages with an identifier: «project» is «Abrir proyecto» of the project with that code and
+     * «syllabus» its Syllabus tab (S9).
      *
      * Usage: I am on the "VIR-024" "local_crea > project" page
      *
@@ -43,6 +44,9 @@ class behat_local_crea extends behat_base {
             case 'project':
                 $id = $DB->get_field('local_crea_project', 'id', ['code' => $identifier], MUST_EXIST);
                 return new moodle_url('/local/crea/project.php', ['id' => $id]);
+            case 'syllabus':
+                $id = $DB->get_field('local_crea_project', 'id', ['code' => $identifier], MUST_EXIST);
+                return new moodle_url('/local/crea/syllabus.php', ['id' => $id]);
             default:
                 throw new Exception('Unrecognised local_crea page type "' . $type . '."');
         }

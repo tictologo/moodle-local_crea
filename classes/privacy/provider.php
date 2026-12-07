@@ -53,6 +53,7 @@ class provider implements
         'local_crea_decision' => ['proposerid', 'decidedby', 'usermodified'],
         'local_crea_holiday' => ['publishedby', 'usermodified'],
         'local_crea_template' => ['preparedby', 'publishedby', 'withdrawnby', 'usermodified'],
+        'local_crea_curricular' => ['adoptedby', 'usermodified'],
     ];
 
     /**
@@ -153,6 +154,11 @@ class provider implements
             'usermodified' => 'privacy:metadata:template:usermodified',
             'timemodified' => 'privacy:metadata:timemodified',
         ], 'privacy:metadata:template');
+        $collection->add_database_table('local_crea_curricular', [
+            'adoptedby' => 'privacy:metadata:curricular:adoptedby',
+            'usermodified' => 'privacy:metadata:curricular:usermodified',
+            'timemodified' => 'privacy:metadata:timemodified',
+        ], 'privacy:metadata:curricular');
         $collection->add_subsystem_link('core_files', [], 'privacy:metadata:filearea');
         return $collection;
     }
@@ -401,6 +407,29 @@ class provider implements
                     'privacy:templates',
                     'local_crea'
                 )]), (object)['templates' => $data]);
+            }
+
+            $sources = $DB->get_records_select(
+                'local_crea_curricular',
+                'adoptedby = :u1 OR usermodified = :u2',
+                ['u1' => $userid, 'u2' => $userid],
+                'projectid ASC, version ASC'
+            );
+            $data = array_values(array_map(fn($c) => (object)[
+                'projectid' => (int)$c->projectid,
+                'version' => (int)$c->version,
+                'origin' => $c->origin,
+                'status' => $c->status,
+                'docversion' => $c->docversion,
+                'adoptedby' => (int)$c->adoptedby,
+                'timeadopted' => $c->timeadopted ? \core_privacy\local\request\transform::datetime($c->timeadopted) : null,
+                'timemodified' => \core_privacy\local\request\transform::datetime($c->timemodified),
+            ], $sources));
+            if ($data) {
+                writer::with_context($context)->export_data(array_merge($base, [get_string(
+                    'privacy:curricular',
+                    'local_crea'
+                )]), (object)['curricular' => $data]);
             }
 
             $files = $DB->get_records('local_crea_file', ['userid' => $userid], 'id ASC');

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/crea/db" VERSION="20261207" COMMENT="XMLDB file for local_crea (T1, bloques 1 y 2: núcleo, ámbitos, asignaciones, actos, versiones, archivos, compromisos, dependencias, decisiones y calendario)"
+<XMLDB PATH="local/crea/db" VERSION="20261207" COMMENT="XMLDB file for local_crea (T1, bloques 1 y 2: núcleo, ámbitos, asignaciones, actos, versiones, archivos, compromisos, dependencias, decisiones, calendario, plantillas y fuente curricular)"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -343,6 +343,63 @@
       <INDEXES>
         <INDEX NAME="familyidnumber_version" UNIQUE="true" FIELDS="familyidnumber, version"/>
         <INDEX NAME="status" UNIQUE="false" FIELDS="status"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_crea_curricular" COMMENT="Curricular source of a project, by version: the fixed copy of the Syllabus package or the manual record of the approved document (RF-C02-001, RF-C02-002, DT-1, S9).">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="projectid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="version" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Version of the source in CREA, from 1."/>
+        <FIELD NAME="origin" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="syllabus or manual (D1)."/>
+        <FIELD NAME="requestitemid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Syllabus item of the package; null for manual origin."/>
+        <FIELD NAME="packageversion" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="syllabusrevid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="packagehash" TYPE="char" LENGTH="64" NOTNULL="false" SEQUENCE="false" COMMENT="SHA-256 that Syllabus fixed for the blocks."/>
+        <FIELD NAME="intact" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Whether Syllabus served the package intact."/>
+        <FIELD NAME="docversion" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Version of the approved document (manual origin)."/>
+        <FIELD NAME="docdate" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Approval date of the document (manual origin)."/>
+        <FIELD NAME="link" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Optional link for consultation; never replaces the file."/>
+        <FIELD NAME="fileid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="local_crea_file of the approved document (manual origin)."/>
+        <FIELD NAME="snapshot" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="Canonical JSON: the package or the transcribed fields. Never updated once adopted."/>
+        <FIELD NAME="sha256" TYPE="char" LENGTH="64" NOTNULL="false" SEQUENCE="false" COMMENT="Fingerprint of the snapshot, fixed at adoption."/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="draft" SEQUENCE="false" COMMENT="draft, adopted or superseded."/>
+        <FIELD NAME="correspondence" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The DI declared that the source corresponds to the course."/>
+        <FIELD NAME="templateid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Template version adopted with the source."/>
+        <FIELD NAME="adoptedby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timeadopted" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="usermodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="projectid" TYPE="foreign" FIELDS="projectid" REFTABLE="local_crea_project" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="projectid_version" UNIQUE="true" FIELDS="projectid, version"/>
+        <INDEX NAME="status" UNIQUE="false" FIELDS="status"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_crea_objective" COMMENT="Objectives of an adopted curricular version, with stable identity and provenance (RF-C02-002, RN-015, S9).">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="curricularid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="uuid" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false" COMMENT="logicalkey of Syllabus or own identity."/>
+        <FIELD NAME="essential" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 essential (one module each), 0 transversal."/>
+        <FIELD NAME="statement" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="title" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Module or unit the document gives to the objective."/>
+        <FIELD NAME="themes" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON list of themes, as the source gives them."/>
+        <FIELD NAME="cognitive" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="hours" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Null when the source does not give them: never split evenly (PA-C02-002A)."/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="provenance" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="package, transcribed or complement."/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="curricularid" TYPE="foreign" FIELDS="curricularid" REFTABLE="local_crea_curricular" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="curricularid_uuid" UNIQUE="true" FIELDS="curricularid, uuid"/>
       </INDEXES>
     </TABLE>
   </TABLES>

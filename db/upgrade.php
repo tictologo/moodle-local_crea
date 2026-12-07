@@ -108,5 +108,15 @@ function xmldb_local_crea_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120704, 'local', 'crea');
     }
 
+    if ($oldversion < 2026120705) {
+        // S9: curricular source by version and its objectives (RF-C02-001, RF-C02-002; S9-1).
+        foreach (['local_crea_curricular', 'local_crea_objective'] as $tablename) {
+            if (!$dbman->table_exists($tablename)) {
+                $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', $tablename);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026120705, 'local', 'crea');
+    }
+
     return true;
 }

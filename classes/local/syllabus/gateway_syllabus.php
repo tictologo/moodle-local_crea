@@ -16,6 +16,7 @@
 
 namespace local_crea\local\syllabus;
 
+use local_syllabus\api\package;
 use local_syllabus\api\request;
 use local_syllabus\api\version;
 
@@ -66,6 +67,50 @@ final class gateway_syllabus implements gateway {
      */
     public function admitted(int $since, int $afterid, int $serviceuserid): array {
         return array_map([self::class, 'convert'], request::get_admitted($since, $serviceuserid, $afterid));
+    }
+
+    /**
+     * A version of the package of an admitted item.
+     *
+     * @param int $requestitemid
+     * @param int $version
+     * @param int $userid
+     * @return package_copy
+     */
+    public function package(int $requestitemid, int $version, int $userid): package_copy {
+        $dto = package::get($requestitemid, $version, $userid);
+        return new package_copy(
+            $dto->requestitemid,
+            $dto->requestcode,
+            $dto->version,
+            $dto->contenthash,
+            $dto->intact,
+            $dto->blocks,
+            $dto->timecreated,
+            $dto->syllabusrevid,
+            $dto->files
+        );
+    }
+
+    /**
+     * Bytes of a file fixed in a version of the package.
+     *
+     * @param int $requestitemid
+     * @param int $version
+     * @param array $pinned
+     * @param int $userid
+     * @return string
+     */
+    public function package_file(int $requestitemid, int $version, array $pinned, int $userid): string {
+        return package::get_file(
+            $requestitemid,
+            $version,
+            (string)$pinned['area'],
+            (int)$pinned['itemid'],
+            (string)$pinned['filepath'],
+            (string)$pinned['filename'],
+            $userid
+        )->get_content();
     }
 
     /**

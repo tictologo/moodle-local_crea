@@ -506,3 +506,198 @@
         padding: 0;
     }
 }
+
+/* S9 · Fuente curricular (P3, UI-C02-001): aviso, documento con índice y registro manual. */
+.local-crea-tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.local-crea-tag-sy {
+    background: #e8f4f6;
+    color: #0b5a6c;
+}
+
+.local-crea-tag-tr {
+    background: #eef2f4;
+    color: #425861;
+}
+
+.local-crea-tag-ab {
+    background: #fff3df;
+    color: #86500b;
+}
+
+.local-crea-tag-ok {
+    background: #eaf6ef;
+    color: #226849;
+}
+
+.local-crea-tag-bad {
+    background: #fff0ee;
+    color: #a63232;
+}
+
+.local-crea-abs {
+    color: #86500b;
+    font-style: italic;
+}
+
+.local-crea-notice {
+    background: #f0f8fa;
+    border: 1px solid #d9eaee;
+    color: #38616c;
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin: 16px 0;
+}
+
+.local-crea-notice h3 {
+    font-size: 17px;
+    color: #38616c;
+    margin: 0 0 10px;
+}
+
+.local-crea-notice p {
+    margin: 0;
+    font-size: 14px;
+}
+
+.local-crea-route {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    margin-top: 16px;
+}
+
+.local-crea-rside {
+    border-right: 1px solid #dce4e8;
+    padding: 22px 14px 0 4px;
+}
+
+.local-crea-rside nav {
+    position: sticky;
+    top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.local-crea-rside a {
+    font-weight: 700;
+    font-size: 14px;
+    color: #223540;
+    padding: 8px;
+    border-radius: 4px;
+}
+
+.local-crea-rbody {
+    padding: 22px 0 0 24px;
+    min-width: 0;
+}
+
+.local-crea-dhead {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    align-items: flex-start;
+    padding: 4px 0 16px;
+    border-bottom: 1px solid #dce5e8;
+    margin-bottom: 20px;
+}
+
+.local-crea-dhead h3 {
+    font-size: 27px;
+    color: #00465c;
+    margin: 2px 0 6px;
+}
+
+.local-crea-ssec {
+    margin: 0 0 30px;
+    scroll-margin-top: 12px;
+}
+
+.local-crea-ssec > header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: #edf5f7;
+    border-left: 4px solid #007d98;
+    border-radius: 0 6px 6px 0;
+    padding: 10px 16px;
+    margin-bottom: 14px;
+}
+
+.local-crea-ssec > header h4 {
+    margin: 0;
+    font-size: 19px;
+    color: #00465c;
+    flex: 1 1 auto;
+}
+
+.local-crea-hours {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.local-crea-hours > div {
+    background: #f4f7f8;
+    border-radius: 4px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.local-crea-hours strong {
+    font-size: 23px;
+    color: #00465c;
+    line-height: 1.2;
+}
+
+.local-crea-obj {
+    padding: 12px 0;
+    border-bottom: 1px solid #dce4e8;
+}
+
+.local-crea-okick {
+    font-size: 13px;
+    color: #566a74;
+    text-transform: uppercase;
+}
+
+.local-crea-fs {
+    border: 1px solid #dce4e8;
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin: 0 0 14px;
+}
+
+@media (max-width: 760px) {
+    .local-crea-route {
+        grid-template-columns: 1fr;
+    }
+
+    .local-crea-rside {
+        border-right: 0;
+        border-bottom: 1px solid #dce4e8;
+        padding: 6px 0;
+    }
+
+    .local-crea-rside nav {
+        flex-direction: row;
+        overflow-x: auto;
+        position: static;
+    }
+
+    .local-crea-rbody {
+        padding: 16px 0 0;
+    }
+}

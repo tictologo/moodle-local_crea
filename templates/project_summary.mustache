@@ -18,13 +18,15 @@
     @template local_crea/project_summary
 
     «Abrir proyecto» (P1): identity of the project, people and general commitment. The ficha with its
-    scope selector and six tabs (UI-C03-001) arrives in S11.
+    scope selector and six tabs (UI-C03-001) arrives in S11; until then Resumen and Syllabus (S9) are the tabs.
 
     Example context (json):
     {
         "code": "EJ-001", "unit": "Unidad", "title": "Curso de ejemplo", "situation": "En desarrollo", "pill": "",
         "priority": "Alta", "di": "Persona A", "expert": "Persona B", "supervisor": "Persona C",
-        "general": "18 diciembre 2026", "backurl": "https://example.com", "backlabel": "Centro de dirección"
+        "general": "18 diciembre 2026", "backurl": "https://example.com", "backlabel": "Centro de dirección",
+        "hastabs": true, "tabs": [{"label": "Resumen", "url": "https://example.com", "current": true},
+        {"label": "Syllabus", "url": "https://example.com/s", "current": false}], "shownote": true
     }
 }}
 <div class="local-crea">
@@ -43,5 +45,10 @@
         <div><p class="local-crea-lbl">{{#str}} gestion_supervisor, local_crea {{/str}}</p>{{supervisor}}</div>
         <div><p class="local-crea-lbl">{{#str}} project_reception, local_crea {{/str}}</p>{{general}}</div>
     </div>
-    <div class="local-crea-note">{{#str}} project_fichalater, local_crea {{/str}}</div>
+    {{#hastabs}}
+    <nav class="local-crea-tabs" aria-label="{{#str}} project_tabs, local_crea {{/str}}">
+        {{#tabs}}<a class="local-crea-tab" href="{{url}}"{{#current}} aria-current="page"{{/current}}>{{label}}</a>{{/tabs}}
+    </nav>
+    {{/hastabs}}
+    {{#shownote}}<div class="local-crea-note">{{#str}} project_fichalater, local_crea {{/str}}</div>{{/shownote}}
 </div>
