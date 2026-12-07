@@ -1,0 +1,63 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/decision_card
+
+    One decision (P2 tpl-decision): status, who asks and decides, reason and impact, current
+    situation → if authorised, evidence and, once resolved, the recorded decision.
+
+    Example context (json):
+    {
+        "id": 1, "code": "DEC-010", "title": "Autorizar suspensión", "project": "Proyecto", "projectcode": "COD-001",
+        "status": "Pendiente", "pill": "local-crea-pill-amber", "by": "Persona · Diseñador instruccional",
+        "created": "4 de diciembre de 2026", "who": "Persona · Supervisor designado", "reason": "Motivo",
+        "proposal": "Propuesta", "detail": "", "files": [], "hasfiles": false, "now": "En desarrollo", "then": "Suspendido",
+        "hascmp": true, "resolved": false, "decidedby": "", "decidedat": "", "conditions": "", "effect": "", "paused": false
+    }
+}}
+<div class="local-crea-decision mb-3">
+    <p class="mb-1"><span class="local-crea-pill {{pill}}">{{status}}</span> <span class="small text-muted">{{code}} · {{projectcode}}</span></p>
+    <h3 class="h6 mb-2">{{project}}</h3>
+    <dl class="local-crea-grid2">
+        <div><dt>{{#str}} dec_by, local_crea {{/str}}</dt><dd>{{by}}</dd></div>
+        <div><dt>{{#str}} dec_who, local_crea {{/str}}</dt><dd>{{who}}</dd></div>
+        <div><dt>{{#str}} dec_created, local_crea {{/str}}</dt><dd>{{created}}</dd></div>
+    </dl>
+    <h4 class="h6">{{#str}} schedule_reasonimpacttitle, local_crea {{/str}}</h4>
+    <p class="mb-1">{{reason}}</p>
+    {{#proposal}}<p class="mb-1">{{proposal}}</p>{{/proposal}}
+    {{#detail}}<p class="mb-1">{{detail}}</p>{{/detail}}
+    {{#hasfiles}}
+    <ul class="list-unstyled small mb-1">{{#files}}<li><a href="{{url}}">{{name}}</a></li>{{/files}}</ul>
+    {{/hasfiles}}
+    {{#hascmp}}
+    <div class="d-flex align-items-center border rounded p-2 my-2" style="gap: 12px;">
+        <div><small class="d-block text-muted">{{#str}} dec_now, local_crea {{/str}}</small><strong>{{now}}</strong></div>
+        <span aria-hidden="true">→</span>
+        <div><small class="d-block text-muted">{{#str}} schedule_then, local_crea {{/str}}</small><strong>{{then}}</strong></div>
+    </div>
+    {{/hascmp}}
+    {{#paused}}<p class="small text-muted">{{#str}} dec_paused, local_crea {{/str}}</p>{{/paused}}
+    {{#resolved}}
+    <div class="card mt-2"><div class="card-body">
+        <p class="local-crea-eyebrow mb-1">{{#str}} dec_recorded, local_crea {{/str}}</p>
+        <p class="mb-1"><span class="local-crea-pill {{pill}}">{{status}}</span> {{decidedby}} · {{decidedat}}</p>
+        <p class="mb-1"><strong>{{#str}} dec_conditions, local_crea {{/str}}</strong> {{conditions}}</p>
+        <p class="mb-0"><strong>{{#str}} dec_effect, local_crea {{/str}}</strong> {{effect}}</p>
+    </div></div>
+    {{/resolved}}
+</div>

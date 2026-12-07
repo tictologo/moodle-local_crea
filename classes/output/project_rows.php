@@ -16,6 +16,7 @@
 
 namespace local_crea\output;
 
+use local_crea\local\access\access_service;
 use local_crea\local\access\incompatibility as inc;
 use local_crea\local\project\portfolio;
 use local_crea\local\project\project_service;
@@ -172,10 +173,10 @@ final class project_rows {
             'hasblocks' => (bool)$blockrows,
             'leader' => $mode === 'leader',
             'canprogram' => $mode === 'leader' && $initiative,
-            'canmanage' => $mode === 'leader' && !$initiative,
+            'canmanage' => $mode !== 'ev' && !$initiative,
             'scopeid' => (int)$p->scopeid,
             'openurl' => $initiative ? null : $open->out(false),
-            'gestion' => $mode === 'leader' && !$initiative ? self::gestion(
+            'gestion' => $mode !== 'ev' && !$initiative ? self::gestion(
                 $p,
                 $cut,
                 $people,
@@ -242,7 +243,29 @@ final class project_rows {
             'next' => $next,
             'blocks' => array_map(fn($b) => ['kindlabel' => get_string('block_' . $b->kind, 'local_crea'),
                 'object' => $b->object, 'who' => $b->who], $blocks),
+        ] + self::actions($p);
+    }
+
+    /**
+     * Actions of the footer of «Gestión del proyecto» (P2) the current user may take: each one is
+     * checked again by the access policy when its form opens and when it saves (RN-008).
+     *
+     * @param \stdClass $p
+     * @return array
+     */
+    private static function actions(\stdClass $p): array {
+        $id = (int)$p->id;
+        $actions = [
+            'projectid' => $id,
+            'projecttitle' => (string)$p->title,
+            'canassign' => access_service::can('assign', $id),
+            'canreschedule' => access_service::can('authorize_general_date', $id),
+            'caninstitutional' => (bool)\local_crea\form\institutional_form::available($id),
+            'canrequestinst' => access_service::can('request_institutional', $id),
         ];
+        $actions['hasactions'] = $actions['canassign'] || $actions['canreschedule'] || $actions['caninstitutional']
+            || $actions['canrequestinst'];
+        return $actions;
     }
 
     /**

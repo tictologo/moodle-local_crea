@@ -34,7 +34,7 @@ use local_crea\local\schedule\schedule_service;
 final class project_history implements \renderable, \templatable {
     /** @var string[] Acts that belong to the history of commitments and decisions. */
     private const ACTIONS = ['program', 'reschedule', 'request', 'decide', 'operational_set', 'confirm_date',
-        'start_development'];
+        'start_development', 'suspend', 'resume', 'cancel', 'reopen', 'assign', 'reassign', 'unassign'];
 
     /** @var \stdClass */
     private \stdClass $project;
@@ -115,7 +115,34 @@ final class project_history implements \renderable, \templatable {
             'canreschedule' => access_service::can('authorize_general_date', $pid, 0, $this->userid),
             'canrequest' => access_service::can('request_general_date', $pid, 0, $this->userid) && !$pending,
             'candecide' => $pending && access_service::can('authorize_general_date', $pid, 0, $this->userid),
+            'institutional' => $this->institutional(),
+            'caninstitutional' => (bool)array_filter(
+                \local_crea\local\decision\decision_service::INSTITUTIONAL,
+                fn($a) => access_service::can($a, $pid, 0, $this->userid)
+            ),
+            'canrequestinst' => access_service::can('request_institutional', $pid, 0, $this->userid),
         ];
+    }
+
+    /**
+     * Pending requests to suspend or cancel, with who may decide them.
+     *
+     * @return array
+     */
+    private function institutional(): array {
+        $items = [];
+        foreach (\local_crea\local\decision\decision_service::pending([(int)$this->project->id]) as $decision) {
+            if ($decision->kind === 'general') {
+                continue;
+            }
+            $items[] = [
+                'id' => (int)$decision->id,
+                'projectid' => (int)$this->project->id,
+                'text' => decision_view::code($decision) . ' · ' . decision_view::title($decision),
+                'candecide' => decision_view::can_decide($decision, $this->userid),
+            ];
+        }
+        return $items;
     }
 
     /**
@@ -199,11 +226,38 @@ final class project_history implements \renderable, \templatable {
             case 'start_development':
                 return get_string('history_started', 'local_crea');
             case 'request':
+                if ($act->result !== 'general') {
+                    return get_string('history_request_' . $act->result, 'local_crea', $reason);
+                }
                 return get_string('history_request', 'local_crea', (object)[
                     'date' => commitments_view::date((int)($payload['target'] ?? 0)), 'reason' => $reason]);
             case 'decide':
+                $kind = (string)($payload['kind'] ?? 'general');
+                if ($kind !== 'general') {
+                    return get_string('history_decide_' . $kind . '_' . $act->result, 'local_crea', $reason);
+                }
                 return get_string('history_decide_' . $act->result, 'local_crea', (object)[
                     'date' => commitments_view::date((int)($payload['target'] ?? 0)), 'reason' => $reason]);
+            case 'suspend':
+            case 'cancel':
+                return get_string('history_' . $act->action, 'local_crea', $reason);
+            case 'resume':
+                return get_string('history_resume_' . ($payload['review'] ?? 'keep'), 'local_crea', $reason);
+            case 'reopen':
+                return get_string('history_reopen', 'local_crea', (object)[
+                    'scope' => get_string('inst_scope_' . ($payload['scope'] ?? 'module'), 'local_crea'),
+                    'detail' => self::plain((string)($payload['detail'] ?? '')), 'reason' => $reason]);
+            case 'assign':
+            case 'reassign':
+            case 'unassign':
+                $who = $payload['after']['userid'] ?? ($payload['before']['userid'] ?? 0);
+                $func = $payload['after']['func'] ?? ($payload['before']['func'] ?? '');
+                $user = \core_user::get_user((int)$who);
+                if (!$user || $func === '') {
+                    return null;
+                }
+                return get_string('history_' . $act->action, 'local_crea', (object)['name' => fullname($user),
+                    'func' => get_string('func_' . $func, 'local_crea'), 'reason' => $reason]);
             case 'operational_set':
                 return get_string('history_operational', 'local_crea', (object)[
                     'title' => self::plain((string)($payload['after']['title'] ?? '')),

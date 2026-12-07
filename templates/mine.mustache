@@ -22,10 +22,11 @@
     Example context (json):
     {
         "sections": [{"key": "mine", "title": "Mis proyectos", "intro": "Proyectos donde tienes asignación vigente.", "rows": []}],
-        "hassections": true, "leader": false
+        "hassections": true, "leader": false, "decisions": null
     }
 }}
 <div class="local-crea" data-region="local_crea-centre">
+    {{#decisions}}{{> local_crea/decisions_block }}{{/decisions}}
     {{#sections}}
     <div class="local-crea-head">
         <div>

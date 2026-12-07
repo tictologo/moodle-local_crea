@@ -17,7 +17,7 @@
 {{!
     @template local_crea/project_gestion
 
-    Hidden content of «Gestión del proyecto» (P1), read only. Its actions arrive with P2.
+    Hidden content of «Gestión del proyecto» (P1) with the actions of P2 the viewer may take.
 
     Example context (json):
     {
@@ -25,7 +25,9 @@
         "scopenote": "Alcance", "di": "Persona A", "expert": "Persona B", "supervisor": "Persona C",
         "combined": false, "requested": "Sin fecha", "general": "18 diciembre 2026", "original": "18 diciembre 2026",
         "start": "1 octubre 2026", "realstart": "1 octubre 2026", "syllabus": "Pendiente de recibir",
-        "priorityreason": "Motivo", "assessment": "Valoración", "hours": "48", "next": "Siguiente", "blocks": []
+        "priorityreason": "Motivo", "assessment": "Valoración", "hours": "48", "next": "Siguiente", "blocks": [],
+        "projectid": 1, "projecttitle": "Proyecto", "canassign": true, "canreschedule": false, "caninstitutional": false,
+        "canrequestinst": false, "hasactions": true
     }
 }}
 <div id="{{modalid}}" class="d-none">
@@ -50,5 +52,11 @@
     <h3 class="h6">{{#str}} col_next, local_crea {{/str}}</h3>
     <p>{{next}}</p>
     {{#blocks}}<p><span class="local-crea-pill local-crea-pill-amber">{{kindlabel}}</span> {{object}} · {{#str}} gestion_resolves, local_crea, {{who}} {{/str}}</p>{{/blocks}}
-    <p class="local-crea-note">{{#str}} gestion_actionslater, local_crea {{/str}}</p>
+    <div class="d-flex flex-wrap mt-3" style="gap: 8px;">
+        <button type="button" class="btn btn-outline-secondary" data-action="local_crea-consult" data-projectid="{{projectid}}" data-title="{{projecttitle}}">{{#str}} gestion_history, local_crea {{/str}}</button>
+        {{#canassign}}<button type="button" class="btn btn-secondary" data-action="local_crea-assign" data-projectid="{{projectid}}">{{#str}} assign_button, local_crea {{/str}}</button>{{/canassign}}
+        {{#canreschedule}}<button type="button" class="btn btn-secondary" data-action="local_crea-reschedule" data-projectid="{{projectid}}">{{#str}} schedule_reschedulebutton, local_crea {{/str}}</button>{{/canreschedule}}
+        {{#caninstitutional}}<button type="button" class="btn btn-secondary" data-action="local_crea-institutional" data-projectid="{{projectid}}">{{#str}} inst_button, local_crea {{/str}}</button>{{/caninstitutional}}
+        {{#canrequestinst}}<button type="button" class="btn btn-secondary" data-action="local_crea-requestinst" data-projectid="{{projectid}}">{{#str}} instreq_button, local_crea {{/str}}</button>{{/canrequestinst}}
+    </div>
 </div>

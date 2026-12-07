@@ -143,6 +143,14 @@ final class centre implements \renderable, \templatable {
             'actionurl' => (new \moodle_url('/local/crea/index.php'))->out(false),
             'tab' => $this->tab,
         ];
+        if ($this->tab === 'projects') {
+            // Same projects and cut as the indicator «Decisiones pendientes» (S7-4).
+            global $USER;
+            $context['decisions'] = decisions_block::export($projects, (int)$USER->id);
+        }
+        if ($this->tab === 'assignments') {
+            $context['assignments'] = assignments_view::export((int)$this->scope->id, $this->cut);
+        }
         if ($this->tab === 'commitments') {
             // Same projects and filters as Proyectos, read through the access policy (S6-6).
             $visible = array_values(array_filter($ids, fn($id) => access_service::can('consult', $id)));

@@ -66,6 +66,12 @@ class behat_local_crea_generator extends behat_generator_base {
                 'required' => ['project', 'statement'],
                 'switchids' => ['project' => 'projectid'],
             ],
+            'decisions' => [
+                'singular' => 'decision',
+                'datagenerator' => 'decision',
+                'required' => ['project', 'kind', 'proposer', 'reason'],
+                'switchids' => ['project' => 'projectid', 'proposer' => 'proposerid'],
+            ],
         ];
     }
 
@@ -89,5 +95,15 @@ class behat_local_crea_generator extends behat_generator_base {
     protected function get_project_id(string $code): int {
         global $DB;
         return (int)$DB->get_field('local_crea_project', 'id', ['code' => $code], MUST_EXIST);
+    }
+
+    /**
+     * Proposer id by username.
+     *
+     * @param string $username
+     * @return int
+     */
+    protected function get_proposer_id(string $username): int {
+        return $this->get_user_id($username);
     }
 }

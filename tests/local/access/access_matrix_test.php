@@ -49,6 +49,7 @@ final class access_matrix_test extends \advanced_testcase {
             'template_publish' => ['template_publish', 'scope', ['leader']],
             'template_withdraw' => ['template_withdraw', 'scope', ['leader']],
             'calendar' => ['calendar', 'scope', ['leader']],
+            'declare_availability' => ['declare_availability', 'scope', ['leader']],
             'program (stage initiative or programmed only)' => ['program', 'project', []],
             'prioritize' => ['prioritize', 'project', ['leader']],
             'assign' => ['assign', 'project', ['leader']],
@@ -69,6 +70,7 @@ final class access_matrix_test extends \advanced_testcase {
             'apply_structure' => ['apply_structure', 'project', ['di']],
             'request_general_date' => ['request_general_date', 'project', ['di']],
             'operational_date' => ['operational_date', 'project', ['di']],
+            'request_institutional' => ['request_institutional', 'project', ['di']],
         ];
     }
 
@@ -158,6 +160,10 @@ final class access_matrix_test extends \advanced_testcase {
         $DB->set_field('local_crea_project', 'status', 'received', ['id' => $pid]);
         $this->assertTrue(access_service::can('reopen', $pid, 0, (int)$f->users['supervisor']->id));
         $this->assertFalse(access_service::can('start_development', $pid, 0, (int)$f->users['di']->id));
+        // Institutional actions apply from programming to the reception (S7-2).
+        $this->assertFalse(access_service::can('suspend', $pid, 0, (int)$f->users['supervisor']->id));
+        $this->assertFalse(access_service::can('cancel', $pid, 0, (int)$f->users['supervisor']->id));
+        $this->assertFalse(access_service::can('request_institutional', $pid, 0, (int)$f->users['di']->id));
     }
 
     /**

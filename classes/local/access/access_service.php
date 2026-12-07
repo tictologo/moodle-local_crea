@@ -60,6 +60,8 @@ final class access_service {
         'template_publish' => ['by' => [inc::LEADER], 'level' => 'scope'],
         'template_withdraw' => ['by' => [inc::LEADER], 'level' => 'scope'],
         'calendar' => ['by' => [inc::LEADER], 'level' => 'scope'],
+        // Declared availability of the people of the scope (RF-C01-008, RN-030): a declaration, never a calculation.
+        'declare_availability' => ['by' => [inc::LEADER], 'level' => 'scope'],
         'program' => ['by' => [inc::LEADER], 'level' => 'project', 'states' => self::ACTIVE,
             'stages' => ['initiative', 'programmed'], 'validator' => false],
         'prioritize' => ['by' => [inc::LEADER], 'level' => 'project', 'states' => self::ACTIVE,
@@ -67,12 +69,13 @@ final class access_service {
         'assign' => ['by' => [inc::LEADER], 'level' => 'project', 'states' => ['active', 'suspended'],
             'stages' => null, 'validator' => false],
         // Project acts of the designated supervisor (D5).
+        // Institutional actions apply to programmed projects up to the reception (P2, S7-2).
         'suspend' => ['by' => [inc::SUPERVISOR], 'level' => 'project', 'states' => self::ACTIVE,
-            'stages' => null, 'validator' => false],
+            'stages' => self::COMMITTED, 'validator' => false],
         'resume' => ['by' => [inc::SUPERVISOR], 'level' => 'project', 'states' => ['suspended'],
             'stages' => null, 'validator' => false],
         'cancel' => ['by' => [inc::SUPERVISOR], 'level' => 'project', 'states' => ['active', 'suspended'],
-            'stages' => null, 'validator' => false],
+            'stages' => self::COMMITTED, 'validator' => false],
         'reopen' => ['by' => [inc::SUPERVISOR], 'level' => 'project', 'states' => self::ACTIVE,
             'stages' => ['received'], 'validator' => true],
         'authorize_structure' => ['by' => [inc::SUPERVISOR], 'level' => 'project', 'states' => self::ACTIVE,
@@ -101,6 +104,9 @@ final class access_service {
             'stages' => ['development'], 'validator' => false],
         // The DI coordinates operational dates within the general commitment and asks to move it (RF-C01-007, S6-3).
         'request_general_date' => ['by' => [inc::DI], 'level' => 'project', 'states' => self::ACTIVE,
+            'stages' => self::COMMITTED, 'validator' => false],
+        // The DI asks the designated supervisor to suspend or cancel (RF-C01-009, S7-1).
+        'request_institutional' => ['by' => [inc::DI], 'level' => 'project', 'states' => self::ACTIVE,
             'stages' => self::COMMITTED, 'validator' => false],
         'operational_date' => ['by' => [inc::DI], 'level' => 'project', 'states' => self::ACTIVE,
             'stages' => self::COMMITTED, 'validator' => false],
