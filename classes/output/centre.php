@@ -17,7 +17,6 @@
 namespace local_crea\output;
 
 use local_crea\local\access\access_service;
-
 use local_crea\local\project\portfolio;
 use local_crea\local\project\project_service;
 
@@ -148,8 +147,10 @@ final class centre implements \renderable, \templatable {
             // Same projects and filters as Proyectos, read through the access policy (S6-6).
             $visible = array_values(array_filter($ids, fn($id) => access_service::can('consult', $id)));
             $view = new commitments_view($visible, ['only' => array_map('intval', array_keys($list))]);
-            $context['commitmentsview'] = $output->render_from_template('local_crea/commitments_view',
-                $view->export_for_template($output));
+            $context['commitmentsview'] = $output->render_from_template(
+                'local_crea/commitments_view',
+                $view->export_for_template($output)
+            );
         }
         return $context;
     }
