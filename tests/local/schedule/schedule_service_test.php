@@ -404,4 +404,94 @@ final class schedule_service_test extends \advanced_testcase {
         // The general commitment stays untouched by operational dates.
         $this->assertEquals($this->target, $this->general()->datecurrent);
     }
+
+    /**
+     * Only the DI of the project sets operational dates: supervisor, leader, expert and a DI of
+     * another project are refused and nothing is recorded.
+     *
+     * Criterios: PA-C01-007B.
+     *
+     * @covers \local_crea\local\schedule\schedule_service::set_operational
+     */
+    public function test_operational_dates_refused(): void {
+        global $DB;
+        $pid = (int)$this->f->project->id;
+        $date = cal::timestamp_of(cal::add_working_days(cal::today(), 2));
+        $crea = $this->getDataGenerator()->get_plugin_generator('local_crea');
+        $otherdi = $this->getDataGenerator()->create_user(['firstname' => 'Paula', 'lastname' => 'Ríos (ficticia)']);
+        $crea->create_enablement(['scopeid' => $this->f->scopea->id, 'userid' => $otherdi->id, 'func' => 'di']);
+        $other = $crea->create_project(['scopeid' => $this->f->scopea->id, 'code' => 'VIR-035']);
+        $crea->create_assignment(['projectid' => $other->id, 'userid' => $otherdi->id, 'func' => 'di']);
+        foreach (['supervisor', 'leader', 'expert', 'ev', 'nobody'] as $person) {
+            $this->setUser($this->f->users[$person]);
+            try {
+                schedule_service::set_operational($pid, $this->revision(), 0, 'Fecha ficticia', $date);
+                $this->fail("$person set an operational date");
+            } catch (access_denied $e) {
+                $this->assertSame(0, $DB->count_records('local_crea_commitment', ['kind' => 'operational']));
+            }
+        }
+        $this->setUser($otherdi);
+        $this->expectException(access_denied::class);
+        schedule_service::set_operational($pid, $this->revision(), 0, 'Fecha ficticia', $date);
+    }
+
+    /**
+     * A request made obsolete by a direct change cannot be decided afterwards (two supervisors' tabs).
+     *
+     * Criterios: PA-C01-007B.
+     *
+     * @covers \local_crea\local\schedule\schedule_service::decide_general
+     */
+    public function test_decide_after_direct_change(): void {
+        $pid = (int)$this->f->project->id;
+        $this->setUser($this->f->users['di']);
+        $decisionid = schedule_service::request_general($pid, $this->revision(), $this->target, 'Motivo ficticio.');
+        $this->setUser($this->f->users['supervisor']);
+        $open = $this->revision();
+        schedule_service::reschedule_general(
+            $pid,
+            $open,
+            cal::timestamp_of(cal::add_working_days(cal::today(), 12)),
+            'Cambio directo (ficticio).'
+        );
+        foreach ([$open, $this->revision()] as $revision) {
+            try {
+                schedule_service::decide_general($decisionid, $revision, true, 'Autorizo.');
+                $this->fail('Decided an obsolete request');
+            } catch (rule_exception $e) {
+                $this->assertContains($e->errorcode, ['rule_stale', 'rule_notpending']);
+            }
+        }
+    }
+
+    /**
+     * Bringing the general commitment forward keeps the operational dates and lists those left after it
+     * in the act, so whoever coordinates them can move them (S6-5).
+     *
+     * Criterios: PA-C01-007A.
+     *
+     * @covers \local_crea\local\schedule\schedule_service::reschedule_general
+     */
+    public function test_general_before_operational(): void {
+        global $DB;
+        $pid = (int)$this->f->project->id;
+        $this->setUser($this->f->users['supervisor']);
+        schedule_service::reschedule_general($pid, $this->revision(), $this->target, 'Ampliación (ficticia).');
+        $this->setUser($this->f->users['di']);
+        $late = cal::timestamp_of(cal::add_working_days(cal::day_of($this->target), -1));
+        $id = schedule_service::set_operational($pid, $this->revision(), 0, 'Entrega de guiones', $late);
+
+        $this->setUser($this->f->users['supervisor']);
+        schedule_service::reschedule_general(
+            $pid,
+            $this->revision(),
+            cal::timestamp_of(cal::add_working_days(cal::today(), 2)),
+            'Adelanto acordado (ficticio).'
+        );
+        $this->assertEquals($late, $DB->get_field('local_crea_commitment', 'datecurrent', ['id' => $id]));
+        $act = $DB->get_records('local_crea_act', ['action' => 'reschedule', 'result' => 'general'], 'id DESC', '*', 0, 1);
+        $payload = json_decode(reset($act)->payload, true);
+        $this->assertSame([$id], $payload['operationalafter']);
+    }
 }

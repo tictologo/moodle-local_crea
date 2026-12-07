@@ -118,6 +118,7 @@ class provider implements
             'responsibleid' => 'privacy:metadata:commitment:responsibleid',
             'usermodified' => 'privacy:metadata:commitment:usermodified',
             'datecurrent' => 'privacy:metadata:commitment:datecurrent',
+            'title' => 'privacy:metadata:commitment:title',
             'timemodified' => 'privacy:metadata:timemodified',
         ], 'privacy:metadata:commitment');
         $collection->add_database_table('local_crea_dependency', [
@@ -287,6 +288,7 @@ class provider implements
             $data = array_values(array_map(fn($c) => (object)[
                 'projectid' => (int)$c->projectid,
                 'kind' => $c->kind,
+                'title' => $c->title,
                 'dateoriginal' => $c->dateoriginal ? \core_privacy\local\request\transform::date($c->dateoriginal) : null,
                 'datecurrent' => $c->datecurrent ? \core_privacy\local\request\transform::date($c->datecurrent) : null,
                 'responsibleid' => (int)$c->responsibleid,

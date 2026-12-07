@@ -78,7 +78,7 @@ final class project_history implements \renderable, \templatable {
             ) as $c
         ) {
             if ($c->kind === 'operational') {
-                $commitments['operational'][] = ['title' => format_string((string)$c->title),
+                $commitments['operational'][] = ['title' => self::plain((string)$c->title),
                     'date' => commitments_view::date((int)$c->datecurrent)];
             } else {
                 $commitments[$c->kind] = $c;
@@ -93,7 +93,7 @@ final class project_history implements \renderable, \templatable {
             'projectid' => $pid,
             'revision' => (int)$p->revision,
             'code' => s($p->code),
-            'title' => format_string($p->title),
+            'title' => self::plain($p->title),
             'situation' => commitments_view::situation($p),
             'requested' => isset($commitments['requested']) ? commitments_view::date((int)$commitments['requested']->datecurrent)
                 : get_string('commitments_nodate', 'local_crea'),
@@ -173,7 +173,7 @@ final class project_history implements \renderable, \templatable {
             $items[] = [
                 'text' => get_string('history_pending', 'local_crea', (object)[
                     'date' => commitments_view::date((int)$pending->targetdate),
-                    'reason' => format_string($pending->reason),
+                    'reason' => self::plain($pending->reason),
                 ]),
                 'who' => $this->who((int)$pending->proposerid, inc::DI),
                 'date' => commitments_view::date((int)$pending->timecreated),
@@ -191,13 +191,13 @@ final class project_history implements \renderable, \templatable {
      */
     private function text(\stdClass $act): ?string {
         $payload = $act->payload ? json_decode($act->payload, true) : [];
-        $reason = format_string((string)$act->reason);
+        $reason = self::plain((string)$act->reason);
         switch ($act->action) {
             case 'program':
                 $date = (int)($payload['after']['commitments']['general']['datecurrent'] ?? 0);
                 return $date ? get_string('history_program', 'local_crea', commitments_view::date($date)) : null;
             case 'start_development':
-                return get_string('history_start', 'local_crea');
+                return get_string('history_started', 'local_crea');
             case 'request':
                 return get_string('history_request', 'local_crea', (object)[
                     'date' => commitments_view::date((int)($payload['target'] ?? 0)), 'reason' => $reason]);
@@ -206,15 +206,15 @@ final class project_history implements \renderable, \templatable {
                     'date' => commitments_view::date((int)($payload['target'] ?? 0)), 'reason' => $reason]);
             case 'operational_set':
                 return get_string('history_operational', 'local_crea', (object)[
-                    'title' => format_string((string)($payload['after']['title'] ?? '')),
+                    'title' => self::plain((string)($payload['after']['title'] ?? '')),
                     'date' => commitments_view::date((int)($payload['after']['datecurrent'] ?? 0))]);
             case 'confirm_date':
                 return get_string('history_confirm', 'local_crea', (object)[
-                    'title' => format_string((string)($payload['after']['title'] ?? '')),
+                    'title' => self::plain((string)($payload['after']['title'] ?? '')),
                     'date' => commitments_view::date((int)($payload['after']['datecurrent'] ?? 0)), 'reason' => $reason]);
             case 'reschedule':
                 $a = (object)[
-                    'title' => format_string((string)($payload['after']['title'] ?? '')),
+                    'title' => self::plain((string)($payload['after']['title'] ?? '')),
                     'before' => commitments_view::date((int)($payload['before']['datecurrent'] ?? 0)),
                     'after' => commitments_view::date((int)($payload['after']['datecurrent'] ?? 0)),
                     'reason' => $reason,
@@ -224,9 +224,25 @@ final class project_history implements \renderable, \templatable {
                 if (!empty($payload['keptnonworking'])) {
                     $text .= ' ' . get_string('history_keptnonworking', 'local_crea');
                 }
+                if (!empty($payload['obsolete'])) {
+                    $text .= ' ' . get_string('history_obsolete', 'local_crea');
+                }
+                if (!empty($payload['operationalafter'])) {
+                    $text .= ' ' . get_string('history_operationalafter', 'local_crea', count($payload['operationalafter']));
+                }
                 return $text;
         }
         return null;
+    }
+
+    /**
+     * Plain text of a value written by a person; the template escapes it once.
+     *
+     * @param mixed $text
+     * @return string
+     */
+    private static function plain($text): string {
+        return format_string((string)$text, true, ['context' => \context_system::instance(), 'escape' => false]);
     }
 
     /**

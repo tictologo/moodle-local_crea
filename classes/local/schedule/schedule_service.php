@@ -450,6 +450,13 @@ final class schedule_service {
             'timemodified' => time(),
         ]);
         $after = self::commitment_state($DB->get_record('local_crea_commitment', ['id' => $general->id], '*', MUST_EXIST));
+        // Operational dates keep their date; those left after the new general date are listed (S6-5).
+        $operationalafter = array_map('intval', array_values($DB->get_fieldset_sql(
+            "SELECT id FROM {local_crea_commitment}
+              WHERE projectid = :projectid AND kind = 'operational' AND status = 'agreed' AND datecurrent > :general
+           ORDER BY id ASC",
+            ['projectid' => $project->id, 'general' => $date]
+        )));
         act_log::record($grant->act_fields() + [
             'objecttype' => 'commitment',
             'objectid' => (int)$general->id,
@@ -462,6 +469,7 @@ final class schedule_service {
                 'after' => $after,
                 'decisionid' => $decisionid,
                 'obsolete' => $obsolete,
+                'operationalafter' => $operationalafter,
                 'keptnonworking' => $keepnonworking && !cal::is_working_day(cal::day_of($date)),
             ],
         ]);

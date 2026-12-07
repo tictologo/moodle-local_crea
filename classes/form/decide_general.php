@@ -68,8 +68,8 @@ final class decide_general extends schedule_form {
             $sheet = [
                 'by' => $proposer ? fullname($proposer) . ' · ' . get_string('func_di', 'local_crea') : '',
                 'created' => commitments_view::date((int)$decision->timecreated),
-                'reason' => format_string($decision->reason),
-                'proposal' => format_string((string)($payload['proposal'] ?? '')),
+                'reason' => format_string($decision->reason, true, ['escape' => false]),
+                'proposal' => format_string((string)($payload['proposal'] ?? ''), true, ['escape' => false]),
                 'now' => $general ? commitments_view::date((int)$general->datecurrent) : '',
                 'then' => commitments_view::date((int)$decision->targetdate),
                 'nonworking' => !cal::is_working_day(cal::day_of((int)$decision->targetdate)),

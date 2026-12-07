@@ -177,7 +177,7 @@ final class commitments_view implements \renderable, \templatable {
             $rows[] = [
                 'id' => (int)$p->id,
                 'code' => (string)$p->code,
-                'title' => format_string($p->title),
+                'title' => format_string($p->title, true, ['escape' => false]),
                 'di' => $di !== '' ? $di : get_string('commitments_nodi', 'local_crea'),
                 'original' => $agreed ? self::date((int)$general->dateoriginal) : self::nodate(),
                 'current' => $agreed ? self::date($current) : self::nodate(),
