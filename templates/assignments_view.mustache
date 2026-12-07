@@ -65,6 +65,7 @@
                 <p class="local-crea-eyebrow">{{#str}} assignments_projects, local_crea {{/str}}</p>
                 {{#samedate}}<p class="local-crea-note local-crea-note-warn">{{#str}} assignments_samedate, local_crea {{/str}}</p>{{/samedate}}
                 {{#hasrows}}
+                <div class="table-responsive">
                 <table class="table local-crea-table">
                     <thead><tr>
                         <th scope="col">{{#str}} assignments_project, local_crea {{/str}}</th>
@@ -83,6 +84,7 @@
                     {{/rows}}
                     </tbody>
                 </table>
+                </div>
                 {{/hasrows}}
                 {{^hasrows}}
                 <div class="local-crea-empty"><strong>{{#str}} assignments_noprojects, local_crea {{/str}}</strong></div>

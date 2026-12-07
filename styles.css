@@ -449,6 +449,11 @@
     padding: 16px 18px;
 }
 
+.local-crea-person-b > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .local-crea-person-b > div:first-child {
     padding-right: 18px;
     border-right: 1px solid #d9e6ea;
@@ -470,7 +475,7 @@
 
 .local-crea-meta {
     display: grid;
-    grid-template-columns: 96px 1fr;
+    grid-template-columns: 96px minmax(0, 1fr);
     gap: 10px;
     margin: 0;
     font-size: 14px;
@@ -505,6 +510,49 @@
     .local-crea-person-b > div:last-child {
         padding: 0;
     }
+}
+
+/* «Gestión del proyecto» complete as in P2 (decision S7-14). */
+.local-crea-gsec {
+    border-top: 1px solid #d9e6ea;
+    padding-top: 16px;
+    margin-top: 18px;
+}
+
+.local-crea-asgrow {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid #d9e6ea;
+}
+
+.local-crea-asgrow:first-of-type {
+    border-top: 0;
+}
+
+.local-crea-asgrow > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.local-crea-decdetails {
+    flex: 1 1 100%;
+}
+
+.local-crea-decdetails > summary {
+    display: inline-block;
+    list-style: none;
+}
+
+.local-crea-decdetails > summary::-webkit-details-marker {
+    display: none;
+}
+
+.local-crea-decdetails[open] > summary {
+    margin-bottom: 10px;
 }
 
 /* S9 · Fuente curricular (P3, UI-C02-001): aviso, documento con índice y registro manual. */

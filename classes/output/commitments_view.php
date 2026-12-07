@@ -374,7 +374,7 @@ function(Modal, Fragment, ModalForm, Toast, Notification, Str) {
     var openForm = function(button) {
         var spec = forms[button.dataset.action];
         var args = {};
-        ['projectid', 'decisionid', 'scopeid', 'userid'].forEach(function(key) {
+        ['projectid', 'decisionid', 'scopeid', 'userid', 'func'].forEach(function(key) {
             if (button.dataset[key]) {
                 args[key] = button.dataset[key];
             }
@@ -389,6 +389,22 @@ function(Modal, Fragment, ModalForm, Toast, Notification, Str) {
             Toast.add(e.detail.message);
             window.location.reload();
         });
+        // A business rule refused the save (for example, the project changed in another tab): say it
+        // inside the form instead of the technical error dialogue (Antigravity S7, hallazgo 2).
+        form.addEventListener(form.events.ERROR, function(e) {
+            var error = e.detail || {};
+            var body = form.modal ? form.modal.getRoot()[0].querySelector('.modal-body') : null;
+            if (!body || typeof error.errorcode !== 'string' || error.errorcode.indexOf('rule_') !== 0) {
+                return;
+            }
+            e.preventDefault();
+            var alert = body.querySelector('.local-crea-formerror') || document.createElement('div');
+            alert.className = 'alert alert-danger local-crea-formerror';
+            alert.setAttribute('role', 'alert');
+            alert.textContent = error.message || '';
+            body.insertBefore(alert, body.firstChild);
+            form.enableButtons();
+        });
         form.show();
     };
     document.addEventListener('click', function(e) {
@@ -401,13 +417,14 @@ function(Modal, Fragment, ModalForm, Toast, Notification, Str) {
             openForm(button);
             return;
         }
-        if (button.dataset.action === 'local_crea-consult') {
+        var fragments = {'local_crea-consult': 'project_history', 'local_crea-gestion': 'project_gestion'};
+        if (fragments[button.dataset.action]) {
             e.preventDefault();
             var title = document.createElement('span');
             title.textContent = button.dataset.title || '';
             Modal.create({
                 title: title.outerHTML,
-                body: Fragment.loadFragment('local_crea', 'project_history', {$contextid},
+                body: Fragment.loadFragment('local_crea', fragments[button.dataset.action], {$contextid},
                     {projectid: button.dataset.projectid}),
                 large: true,
                 show: true,

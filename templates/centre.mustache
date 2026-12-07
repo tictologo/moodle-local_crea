@@ -75,6 +75,9 @@
     <div class="local-crea-panel">
     {{#tabprojects}}
         {{#decisions}}{{> local_crea/decisions_block }}{{/decisions}}
+    {{/tabprojects}}
+    {{! P1 keeps the filters of the portfolio above Proyectos and Compromisos (Antigravity S7, 6.4). }}
+    {{^tabassignments}}
         <form method="get" action="{{actionurl}}" class="local-crea-filters" role="search">
             <input type="hidden" name="scope" value="{{scopeid}}">
             <input type="hidden" name="tab" value="{{tab}}">
@@ -94,6 +97,8 @@
             <button type="submit" class="btn btn-secondary">{{#str}} filter_apply, local_crea {{/str}}</button>
             <a class="btn btn-link" href="{{clearurl}}">{{#str}} filter_clear, local_crea {{/str}}</a>
         </form>
+    {{/tabassignments}}
+    {{#tabprojects}}
         <p class="local-crea-count" aria-live="polite">{{count}} · {{#kpilabel}}{{#str}} centre_byindicator, local_crea, {{kpilabel}} {{/str}} <a href="{{kpiclearurl}}">{{#str}} centre_remove, local_crea {{/str}}</a>{{/kpilabel}}{{^kpilabel}}{{#str}} centre_byfilters, local_crea {{/str}}{{/kpilabel}}</p>
         {{#hasrows}}
             {{> local_crea/projects_table }}

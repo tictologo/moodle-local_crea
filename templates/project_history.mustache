@@ -24,7 +24,7 @@
     * requested, current, original, start, realstart - Dates in America/Bogota.
     * di, expert, supervisor - Current people.
     * operational, hasoperational - Operational dates.
-    * items - History lines with text, who, date and pending.
+    * items - History lines with text, who, date, pending and the evidence files (name, url).
     * pendingid, canreschedule, canrequest, candecide - Actions the viewer may take.
 
     Example context (json):
@@ -63,7 +63,7 @@
     {{#items.0}}
     <ul class="crea-tl list-unstyled" aria-labelledby="local_crea-history-title">
         {{#items}}
-        <li class="mb-2{{#pending}} crea-pend text-warning{{/pending}}">{{text}}<small class="d-block text-muted">{{who}} · {{date}}</small></li>
+        <li class="mb-2{{#pending}} crea-pend text-warning{{/pending}}">{{text}}{{#hasfiles}}<span class="d-block small">{{#str}} history_evidence, local_crea {{/str}}: {{#files}}<a href="{{url}}">{{name}}</a> {{/files}}</span>{{/hasfiles}}<small class="d-block text-muted">{{who}} · {{date}}</small></li>
         {{/items}}
     </ul>
     {{/items.0}}

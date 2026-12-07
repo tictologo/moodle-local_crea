@@ -42,10 +42,21 @@ $PAGE->set_pagelayout('standard');
 $PAGE->set_title(get_string('commitments_title', 'local_crea'));
 $PAGE->set_heading(get_string('pluginname', 'local_crea'));
 
-$view = new \local_crea\output\commitments_view(\local_crea\output\commitments_view::visible_projects((int)$USER->id), $filters);
-\local_crea\output\commitments_view::require_js($PAGE);
+// Same answer as the other entries for whoever is not enabled in any scope (Antigravity S7, hallazgo 4).
+$leader = (bool)\local_crea\local\project\portfolio::led_scopes();
+$enabled = $leader || \local_crea\local\project\portfolio::enabled((int)$USER->id);
+if ($enabled) {
+    \local_crea\output\commitments_view::require_js($PAGE);
+}
 
 echo $OUTPUT->header();
+if (!$enabled) {
+    echo $OUTPUT->render_from_template('local_crea/denied', ['message' => get_string('denied_notenabled', 'local_crea')]);
+    echo $OUTPUT->footer();
+    die();
+}
+echo \local_crea\output\page::nav($leader, 'commitments');
 echo $OUTPUT->heading(get_string('commitments_title', 'local_crea'), 2);
+$view = new \local_crea\output\commitments_view(\local_crea\output\commitments_view::visible_projects((int)$USER->id), $filters);
 echo $OUTPUT->render_from_template('local_crea/commitments_view', $view->export_for_template($OUTPUT));
 echo $OUTPUT->footer();

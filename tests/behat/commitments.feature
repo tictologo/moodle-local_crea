@@ -54,10 +54,10 @@ Feature: Commitments and rescheduling of the general commitment
     And "Reschedule" "button" should not exist in the ".modal-dialog" "css_element"
     When I click on "Request a date change" "button" in the ".modal-dialog" "css_element"
     And I set the following fields to these values:
-      | date[day]      | ##+30 days##%d## |
-      | date[month]    | ##+30 days##%B## |
-      | date[year]     | ##+30 days##%Y## |
-      | keepnonworking | 1                |
+      | date[day]      | ##wednesday +4 weeks##%d## |
+      | date[month]    | ##wednesday +4 weeks##%B## |
+      | date[year]     | ##wednesday +4 weeks##%Y## |
+      | keepnonworking | 1                          |
       | Reason         | La revisión de actividades tomó más tiempo del previsto (ficticio). |
     And I click on "Save changes" "button" in the "Request to change the general commitment" "dialogue"
     Then I should see "Pending request:" in the "Comunicación escrita (ficticio)" "table_row"
@@ -66,9 +66,10 @@ Feature: Commitments and rescheduling of the general commitment
     And I visit "/local/crea/commitments.php"
     And I click on "Consult" "button" in the "Comunicación escrita (ficticio)" "table_row"
     And I click on "Decide the request" "button" in the ".modal-dialog" "css_element"
+    # The request falls on a Wednesday: no authorisation to keep a non-working day is offered (Antigravity S7, 7.4).
+    And "input[type=checkbox][name=keepnonworking]" "css_element" should not exist in the ".modal-dialog" "css_element"
     And I set the following fields to these values:
       | Decision       | Authorise and register |
-      | keepnonworking | 1                      |
       | Reason for the decision | Se autoriza con la disponibilidad confirmada (ficticio). |
     And I click on "Save changes" "button" in the "Decision of the designated supervisor · Reschedule reception by EV" "dialogue"
     And I should not see "Pending request:" in the "Comunicación escrita (ficticio)" "table_row"

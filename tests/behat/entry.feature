@@ -15,3 +15,7 @@ Feature: Enter CREA
     Then I should see "CREA - Virtualisation management"
     And I should see "You do not have access to this content"
     And I should see "Your account is not enabled in any CREA scope"
+    # Every entry answers the same (Antigravity S7, hallazgo 4).
+    And I visit "/local/crea/commitments.php"
+    And I should see "You do not have access to this content"
+    And I should not see "Commitments" in the "region-main" "region"
