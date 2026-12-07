@@ -145,18 +145,19 @@ final class share_demonstrate_test extends \advanced_testcase {
         $show = $ficha->module_view($m, 'show')['moment'];
         $this->assertSame('Assignment', $show['units'][0]['kind']);
         $this->assertSame('Summative', $show['units'][0]['evaluative']);
-        $this->assertSame('26,67', str_replace('.', ',', $show['units'][0]['weight']));
+        $this->assertSame('EO 1: 26.67', $show['units'][0]['weight']);
         $this->assertSame('Coherencia conceptual; aplicación (ficticios).', $show['units'][0]['criteria']);
         $share = $ficha->module_view($m, 'share')['moment'];
         $this->assertSame('', $share['units'][0]['weight']);
         $this->assertSame('', $share['units'][0]['criteria']);
 
+        // The matrix of P5 has a row for each activity of Comparte and Demuestra (S14), in route order.
         $matrix = $ficha->design('eval');
-        $this->assertCount(1, $matrix['rows']);
+        $this->assertCount(2, $matrix['rows']);
         $this->assertSame('Evidencia del objetivo esencial (ficticia)', $assign->title);
-        $this->assertStringContainsString($assign->title, $matrix['rows'][0]['activity']);
-        $this->assertStringContainsString('from=matrix', $matrix['rows'][0]['url']);
-        $this->assertStringContainsString('open=' . $assign->uuid, $matrix['rows'][0]['url']);
+        $this->assertSame($assign->title, $matrix['rows'][1]['title']);
+        $this->assertStringContainsString('from=matrix', $matrix['rows'][1]['url']);
+        $this->assertStringContainsString('open=' . $assign->uuid, $matrix['rows'][1]['url']);
         $this->assertSame('warn', $matrix['esscls']);
         $guide = $ficha->design('guide')['modules'][0]['moments'];
         $this->assertSame('Orientar el contraste (ficticio).', $guide[1]['items'][0]['orientation']);
@@ -176,8 +177,8 @@ final class share_demonstrate_test extends \advanced_testcase {
             'weight' => 3000])
         );
         $ficha = new ficha($this->f->project(), (int)$this->f->users['di']->id, new \moodle_url('/local/crea/index.php'), '');
-        $this->assertStringContainsString('Evidencia revisada (ficticia)', $ficha->design('eval')['rows'][0]['activity']);
-        $this->assertSame('30', $ficha->design('eval')['rows'][0]['weight']);
+        $this->assertSame('Evidencia revisada (ficticia)', $ficha->design('eval')['rows'][1]['title']);
+        $this->assertSame('30.00', $ficha->design('eval')['rows'][1]['cells'][0]['v']);
         $guide = $ficha->design('guide')['modules'][0]['moments'];
         $this->assertSame('Rúbrica revisada (ficticio).', $guide[2]['items'][0]['orientation']);
         $this->assertSame(1, $DB->count_records('local_crea_contribution'));
@@ -270,7 +271,7 @@ final class share_demonstrate_test extends \advanced_testcase {
         $form = new activity_form(null, null, 'post', '', [], true, activity_form::mock_ajax_submit(['projectid' => $id,
             'revision' => $this->rev(), 'module' => $uuid, 'activity' => $forum->uuid, 'moment' => 'share',
             'title' => $forum->title, 'intention' => 'I', 'hours' => '8', 'modkind' => 'forum', 'modality' => 'individual',
-            'evaluative' => 'formative', 'weight' => '10', 'orientation' => '']), true);
+            'evaluative' => 'formative', 'w0' => '10', 'orientation' => '']), true);
         $this->assertFalse($form->is_validated());
         $this->assertSame($acts, $DB->count_records('local_crea_act'));
 
@@ -278,7 +279,7 @@ final class share_demonstrate_test extends \advanced_testcase {
         $form = new activity_form(null, null, 'post', '', [], true, activity_form::mock_ajax_submit(['projectid' => $id,
             'revision' => $this->rev(), 'module' => $uuid, 'activity' => $assign->uuid, 'moment' => 'show',
             'title' => $assign->title, 'intention' => $assign->intention, 'hours' => '16', 'modkind' => 'assign',
-            'modality' => 'individual', 'evaluative' => 'summative', 'weight' => '40', 'orientation' => $assign->orientation,
+            'modality' => 'individual', 'evaluative' => 'summative', 'w0' => '40', 'orientation' => $assign->orientation,
             'criteria' => $assign->criteria]), true);
         $this->assertTrue($form->is_validated());
         $result = $form->process_dynamic_submission();

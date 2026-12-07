@@ -21,8 +21,9 @@ use local_crea\output\ficha;
 
 /**
  * «Nueva actividad» and «Editar especificación» of an activity of Comparte or Demuestra (P4 unit_form,
- * RF-C03-003): native activity, modality, evaluation, contribution to the integral matrix, orientation
- * for the tutor and, in Demuestra, the proposed criteria. Only a summative activity contributes (RN-016).
+ * RF-C03-003; P5 unit_form, RF-C03-004): native activity, modality, evaluation, contribution to each objective
+ * of the integral matrix (P5 contrib_fields), orientation for the tutor and, in Demuestra, the proposed
+ * criteria. Only a summative activity contributes (RN-016).
  *
  * @package    local_crea
  * @copyright  2026 Universidad Católica Luis Amigó
@@ -125,7 +126,7 @@ final class activity_form extends design_modal_form {
             get_string('design_evaluative', 'local_crea'),
             self::options('design_evaluative_', activity_service::EVALUATIVE)
         );
-        $mform->addElement('float', 'weight', get_string('design_weight', 'local_crea'));
+        $this->add_weight_fields();
         if ($this->activity() && activity_service::contributions((int)$this->activity()->id)) {
             // Leaving the summative character takes every contribution of the activity with it (S13-3).
             $mform->addElement('static', 'weightdrop', '', \html_writer::span(
@@ -133,10 +134,6 @@ final class activity_form extends design_modal_form {
                 'small text-warning'
             ));
         }
-        $mform->addElement('static', 'weightnote', '', \html_writer::span(
-            get_string('design_weight_note', 'local_crea'),
-            'small text-muted'
-        ));
         $mform->addElement('textarea', 'orientation', get_string('design_orientation', 'local_crea'), ['rows' => 3]);
         $mform->setType('orientation', PARAM_TEXT);
         $mform->addElement('static', 'orientnote', '', \html_writer::span(get_string(
@@ -155,15 +152,13 @@ final class activity_form extends design_modal_form {
     public function set_data_for_dynamic_submission(): void {
         $activity = $this->activity();
         $data = $this->hidden_data() + ['moment' => $this->moment(), 'modkind' => 'forum', 'modality' => 'individual',
-            'evaluative' => 'formative', 'weight' => 0];
+            'evaluative' => 'formative'] + $this->weight_data([]);
         if ($activity) {
-            $module = $this->module();
-            $weights = activity_service::contributions((int)$activity->id);
             $data = ['title' => $activity->title, 'intention' => $activity->intention, 'hours' => (int)$activity->hours / 100,
                 'modkind' => $activity->modkind, 'modality' => (string)$activity->modality,
                 'evaluative' => $activity->evaluative, 'orientation' => (string)$activity->orientation,
-                'criteria' => (string)$activity->criteria,
-                'weight' => ($weights[$module['objective']] ?? 0) / 100] + $data;
+                'criteria' => (string)$activity->criteria]
+                + $this->weight_data(activity_service::contributions((int)$activity->id)) + $data;
         }
         $this->set_data($data);
     }
@@ -188,20 +183,7 @@ final class activity_form extends design_modal_form {
         if ($error = self::hours_error($data['hours'] ?? null)) {
             $errors['hours'] = $error;
         }
-        $raw = $data['weight'] ?? 0;
-        $weight = self::hundredths($raw === '' ? 0 : $raw);
-        $evaluative = (string)($data['evaluative'] ?? '');
-        if (
-            $weight === null || $weight < 0 || $weight > activity_service::MAX_WEIGHT
-            || abs((float)$raw * 100 - $weight) > 0.0001
-        ) {
-            $errors['weight'] = get_string('rule_weightinvalid', 'local_crea');
-        } else if ($weight > 0 && $evaluative !== 'summative') {
-            $errors['weight'] = get_string('design_weight_notsummative', 'local_crea', \core_text::strtolower(
-                get_string('design_evaluative_' . (in_array($evaluative, activity_service::EVALUATIVE, true) ? $evaluative
-                    : 'none'), 'local_crea')
-            ));
-        }
+        $errors += $this->weight_errors($data, (string)($data['evaluative'] ?? ''));
         return $errors;
     }
 
@@ -221,7 +203,7 @@ final class activity_form extends design_modal_form {
             ['title' => $data->title, 'intention' => $data->intention, 'hours' => self::hundredths($data->hours),
                 'modkind' => $data->modkind, 'modality' => $data->modality, 'evaluative' => $data->evaluative,
                 'orientation' => $data->orientation ?? '', 'criteria' => $data->criteria ?? '',
-                'weight' => (int)self::hundredths($data->weight ?? 0)]
+                'weights' => array_map('intval', $this->weights_from($data))]
         );
         return $this->back(
             $this->activityuuid() === '' ? 'design_activity_added' : 'design_lesson_saved',

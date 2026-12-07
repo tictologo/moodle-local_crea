@@ -21,6 +21,7 @@ use local_crea\local\access\incompatibility as inc;
 use local_crea\local\access\rule_exception;
 use local_crea\local\curricular\curricular_service as cur;
 use local_crea\local\design\activity_service as act;
+use local_crea\local\design\evaluation_service as evaluation;
 use local_crea\local\design\module_service;
 use local_crea\local\project\portfolio;
 
@@ -90,6 +91,9 @@ final class ficha {
 
     /** @var string Tab of the integral view the person comes from; a module keeps it for the way back. */
     private string $tab = 'sum';
+
+    /** @var string[]|null Short names of the columns of the matrix, by objective UUID, read once. */
+    private ?array $columns = null;
 
     /**
      * Read the project once for the whole page.
@@ -340,51 +344,129 @@ final class ficha {
     }
 
     /**
-     * The integral matrix as P4 shows it: a reading of each summative activity of origin, with no field
-     * of its own; «Ir al origen» opens the activity where the contribution is edited (RF-C03-003,
-     * PA-C03-003A/B). Faltantes and the reconciliation 80/20 are of P5 (RF-C03-004, S14).
+     * «Sistema evaluativo» as P5 shows it (trans_eval, RF-C03-004, HU-C03-004): one row per activity of
+     * Comparte and Demuestra, one column per essential objective of each module and per transversal objective,
+     * read from the activities of origin and recomputed on every reading. «Contribuciones» opens the activity's
+     * contributions (only the DI), «Actividad» leads to the origin. The differences are listed and never
+     * corrected; while there is one, the conformities of the component stay blocked (PA-C03-004B).
      *
-     * @return array rows, hasrows, ess, tr, esscls, trcls, srclass.
+     * @return array
      */
     private function matrix(): array {
-        $numbers = [];
-        foreach ($this->modules as $m) {
-            $numbers[$m['key']] = $m;
+        $state = evaluation::state((int)$this->project->id);
+        $cols = [];
+        foreach ($state['objectives'] as $objective) {
+            $cols[] = ['key' => self::column_key($objective), 'title' => $objective['statement']];
         }
         $rows = [];
-        $ess = 0;
-        $tr = 0;
-        foreach (act::matrix((int)$this->project->id) as $row) {
-            $m = $numbers[$row->moduleuuid] ?? null;
-            if (!$m) {
-                continue;
-            }
-            $moment = $row->moment === 'demonstrate' ? 'show' : $row->moment;
-            if ($row->isessential) {
-                $ess += $row->weight;
-            } else {
-                $tr += $row->weight;
+        foreach ($state['rows'] as $row) {
+            $activity = $row['activity'];
+            $moment = $row['moment'] === 'demonstrate' ? 'show' : $row['moment'];
+            $cells = [];
+            foreach ($state['objectives'] as $objective) {
+                $value = $row['weights'][$objective['uuid']] ?? 0;
+                $cells[] = ['v' => evaluation::points($value), 'zero' => !$value];
             }
             $rows[] = [
-                'objective' => $row->isessential ? get_string('ficha_eval_obj_ess', 'local_crea', $m['n'])
-                    : get_string('ficha_eval_obj_tr', 'local_crea'),
-                'activity' => get_string('ficha_eval_act', 'local_crea', (object)['n' => $m['n'],
-                    'moment' => get_string('stage_m_' . $moment, 'local_crea'), 'title' => $row->title]),
-                'evaluative' => get_string('design_evaluative_summative', 'local_crea'),
-                'weight' => self::percent($row->weight),
-                'url' => $this->origin_url($m['key'], $moment, $row->activityuuid, 'matrix'),
-                'label' => get_string('ficha_eval_origin', 'local_crea', $row->title),
+                'title' => $activity->title,
+                'line' => get_string('eval_row_line', 'local_crea', (object)['n' => $row['n'],
+                    'moment' => get_string('stage_m_' . $moment, 'local_crea'),
+                    'evaluative' => $this->label('design_evaluative_', (string)$activity->evaluative)]),
+                'cells' => $cells,
+                'total' => evaluation::points($row['total']),
+                'can' => $this->canedit,
+                'module' => $row['module'],
+                'activity' => $activity->uuid,
+                'url' => $this->origin_url($row['module'], $moment, $activity->uuid, 'matrix'),
+                'contriblabel' => get_string('eval_contrib_for', 'local_crea', $activity->title),
+                'originlabel' => get_string('ficha_eval_origin', 'local_crea', $activity->title),
             ];
         }
+        $diffs = array_map([evaluation::class, 'explain'], $state['diffs']);
+        $essok = $state['ess'] === evaluation::ESSENTIAL;
+        $trok = $state['tr'] === evaluation::TRANSVERSAL;
         return [
+            'cols' => $cols,
             'rows' => $rows,
             'hasrows' => (bool)$rows,
-            'ess' => self::percent($ess),
-            'tr' => self::percent($tr),
-            'esscls' => $ess === 8000 ? 'ok' : 'warn',
-            'trcls' => $tr === 2000 ? 'ok' : 'warn',
+            'sums' => array_map(fn($v) => ['v' => evaluation::points($v)], array_values($state['sums'])),
+            'total' => evaluation::points($state['total']),
+            'ess' => evaluation::points($state['ess']),
+            'tr' => evaluation::points($state['tr']),
+            'esscls' => $essok ? 'ok' : 'warn',
+            'trcls' => $trok ? 'ok' : 'warn',
+            'okcls' => $state['ok'] ? 'ok' : 'warn',
+            'oklabel' => get_string($state['ok'] ? 'eval_consistent' : 'eval_pending', 'local_crea'),
+            'diffs' => $diffs,
+            'hasdiffs' => (bool)$diffs,
+            'validation' => $this->eval_validation((bool)$diffs),
             'srclass' => self::bs5() ? 'visually-hidden' : 'sr-only',
         ];
+    }
+
+    /**
+     * «Validación progresiva del componente» of the assessment system (P5 trans_validation): the disciplinary
+     * and pedagogical conformities stay inactive while the matrix is not consistent, with the reason and who
+     * gives each one (PA-C03-004B). The acts of conformity arrive with the validations (S16); the record of
+     * the component lists the evaluative changes with author and date (PA-C03-004A).
+     *
+     * @param bool $missing Whether the matrix has differences.
+     * @return array vals, log, haslog.
+     */
+    private function eval_validation(bool $missing): array {
+        global $DB;
+        $who = [
+            'disc' => get_string('eval_who_expert', 'local_crea', $this->row['expert'] ?: get_string('tobeassigned', 'local_crea')),
+            'ped' => get_string('eval_who_supervisor', 'local_crea', $this->row['supervisor']
+                ?: get_string('tobedesignated', 'local_crea')),
+        ];
+        $vals = [];
+        foreach ($who as $kind => $person) {
+            $vals[] = [
+                'label' => get_string('eval_validate_' . $kind, 'local_crea'),
+                'hint' => $missing ? get_string('eval_hint_missing', 'local_crea', $person)
+                    : get_string('eval_hint_later', 'local_crea', $person),
+                'review' => $missing,
+            ];
+        }
+        $columns = [];
+        foreach (evaluation::objectives((int)$this->project->id) as $objective) {
+            $columns[$objective['uuid']] = self::column_key($objective);
+        }
+        $numbers = [];
+        foreach ($this->modules as $m) {
+            $numbers[$m['key']] = $m['n'];
+        }
+        $log = [];
+        foreach (evaluation::changes((int)$this->project->id) as $act) {
+            $data = $act->data;
+            $before = (array)($data['contributionsbefore'] ?? []);
+            $after = (array)$data['contributionsafter'];
+            $changes = [];
+            foreach (array_unique(array_merge(array_keys($before), array_keys($after))) as $uuid) {
+                $old = (int)($before[$uuid] ?? 0);
+                $new = (int)($after[$uuid] ?? 0);
+                if ($old !== $new) {
+                    $changes[] = ($columns[$uuid] ?? get_string('eval_col_gone', 'local_crea')) . ' '
+                        . evaluation::points($old) . ' → ' . evaluation::points($new);
+                }
+            }
+            $title = $DB->get_field('local_crea_activity', 'title', ['uuid' => (string)($data['uuid'] ?? '')]);
+            $moment = ($data['moment'] ?? '') === 'demonstrate' ? 'show' : (string)($data['moment'] ?? 'share');
+            $user = \core_user::get_user((int)$act->userid);
+            $log[] = [
+                'what' => get_string('eval_log_change', 'local_crea', (object)[
+                    'n' => $numbers[$data['module'] ?? ''] ?? '?',
+                    'moment' => get_string('stage_m_' . $moment, 'local_crea'),
+                    'title' => $title !== false ? $title : '',
+                    'changes' => implode(', ', $changes),
+                    'version' => (int)$act->objectversion,
+                ]),
+                'by' => $user ? fullname($user) : '',
+                'at' => userdate((int)$act->timecreated, get_string('strftimedatetimeshort', 'langconfig')),
+            ];
+        }
+        return ['vals' => $vals, 'log' => $log, 'haslog' => (bool)$log, 'nlog' => count($log)];
     }
 
     /**
@@ -621,9 +703,8 @@ final class ficha {
             $open = ($focus['open'] ?? '') === $activity->uuid;
             $sub = $open ? (string)($focus['sub'] ?? '') : '';
             $kind = $lesson ? '' : $this->label('design_modkind_', (string)$activity->modkind);
-            // The contribution shown is the one of the activity of origin to the essential objective (RN-016).
-            $weight = $lesson || $activity->evaluative !== 'summative' ? 0
-                : (act::contributions((int)$activity->id)[$m['objective']] ?? 0);
+            // The contributions shown are those of the activity of origin, by objective (P5 wLabel, RN-016).
+            $weight = $lesson ? '' : $this->contrib_label(act::contributions((int)$activity->id));
             $units[] = [
                 'uuid' => $activity->uuid,
                 'nn' => sprintf('%02d', $j + 1),
@@ -635,7 +716,7 @@ final class ficha {
                 'modality' => $activity->modality !== null ? $this->label('design_modality_', (string)$activity->modality)
                     : get_string('design_undefined', 'local_crea'),
                 'evaluative' => $this->label('design_evaluative_', (string)$activity->evaluative),
-                'weight' => $weight > 0 ? self::percent($weight) : '',
+                'weight' => $weight,
                 'criteria' => $moment === 'show' ? ($activity->criteria !== null && $activity->criteria !== ''
                     ? $activity->criteria : get_string('design_criteria_pending', 'local_crea')) : '',
                 'subcri' => $sub === 'cri',
@@ -673,6 +754,44 @@ final class ficha {
             'hasunits' => (bool)$units,
             'emptytext' => $text,
         ];
+    }
+
+    /**
+     * Short name of a column of the matrix: «OE 1» or «OT 1» (P5).
+     *
+     * @param array $objective See {@see evaluation::objectives()}.
+     * @return string
+     */
+    private static function column_key(array $objective): string {
+        return get_string($objective['essential'] ? 'eval_col_ess' : 'eval_col_tr', 'local_crea', $objective['n']);
+    }
+
+    /**
+     * Contributions of an activity as P5 writes them in the activity: «OE 1: 25 · OT 1: 5», empty without any.
+     *
+     * @param int[] $weights Objective UUID => hundredths.
+     * @return string
+     */
+    private function contrib_label(array $weights): string {
+        if (!$weights) {
+            return '';
+        }
+        if ($this->columns === null) {
+            $this->columns = [];
+            foreach (evaluation::objectives((int)$this->project->id) as $objective) {
+                $this->columns[$objective['uuid']] = self::column_key($objective);
+            }
+        }
+        $parts = [];
+        foreach ($this->columns as $uuid => $key) {
+            if (!empty($weights[$uuid])) {
+                $parts[] = $key . ': ' . self::percent($weights[$uuid]);
+            }
+        }
+        if (array_diff_key($weights, $this->columns)) {
+            $parts[] = get_string('eval_col_gone', 'local_crea');
+        }
+        return implode(' · ', $parts);
     }
 
     /**
@@ -895,7 +1014,8 @@ final class ficha {
                 'design_collapse' => 'local_crea', 'design_expandall' => 'local_crea', 'design_collapseall' => 'local_crea',
                 'design_module_button' => 'local_crea', 'design_lesson_new' => 'local_crea', 'design_lesson_edit' => 'local_crea',
                 'design_orientation_modal' => 'local_crea', 'design_page_new' => 'local_crea', 'design_page_edit' => 'local_crea',
-                'design_activity_new' => 'local_crea', 'design_save' => 'local_crea'] as $key => $component
+                'design_activity_new' => 'local_crea', 'design_save' => 'local_crea',
+                'eval_contrib' => 'local_crea'] as $key => $component
         ) {
             $str[$key] = get_string($key, $component);
         }
@@ -946,17 +1066,23 @@ require(['core/notification', 'core_form/modalform', 'core/toast'], function(Not
         'local_crea-lesson': ['lesson_form', 'design_lesson_new', 'design_lesson_edit'],
         'local_crea-orient': ['orientation_form', 'design_orientation_modal', 'design_orientation_modal'],
         'local_crea-page': ['page_form', 'design_page_new', 'design_page_edit'],
-        'local_crea-activity': ['activity_form', 'design_activity_new', 'design_lesson_edit']
+        'local_crea-activity': ['activity_form', 'design_activity_new', 'design_lesson_edit'],
+        'local_crea-contrib': ['contributions_form', 'eval_contrib', 'eval_contrib']
     };
     var openForm = function(button) {
         var spec = forms[button.dataset.action];
         var isunit = button.dataset.action === 'local_crea-lesson' || button.dataset.action === 'local_crea-activity';
         var editing = !!(button.dataset.activity && isunit) || !!button.dataset.page;
+        var title = S[editing ? spec[2] : spec[1]];
+        if (button.dataset.action === 'local_crea-contrib') {
+            title += ' · ' + button.closest('tr').querySelector('b').textContent;
+        }
         var form = new ModalForm({
             formClass: 'local_crea\\\\form\\\\' + spec[0],
-            args: {projectid: root.dataset.projectid, revision: root.dataset.revision, module: root.dataset.module,
+            args: {projectid: root.dataset.projectid, revision: root.dataset.revision,
+                module: button.dataset.module || root.dataset.module,
                 activity: button.dataset.activity || '', page: button.dataset.page || '', moment: button.dataset.moment || ''},
-            modalConfig: {title: S[editing ? spec[2] : spec[1]], large: true},
+            modalConfig: {title: title, large: true},
             saveButtonText: S.design_save,
             returnFocus: button
         });

@@ -25,10 +25,10 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_crea';
-$plugin->version   = 2026120710;
+$plugin->version   = 2026120711;
 $plugin->requires  = 2024100700; // Moodle 4.5.
 $plugin->supported = [405, 503];
 $plugin->maturity  = MATURITY_ALPHA;
-$plugin->release   = '0.4.9';
+$plugin->release   = '0.4.10';
 // Contract Syllabus 1.3.0 (request::get_admissions, admissioncursor): local_syllabus 1.0.5 or later (S1-1, S4-1).
 $plugin->dependencies = ['local_syllabus' => 2026120502];
