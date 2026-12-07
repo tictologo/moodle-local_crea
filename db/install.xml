@@ -365,6 +365,8 @@
         <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="draft" SEQUENCE="false" COMMENT="draft, adopted or superseded."/>
         <FIELD NAME="correspondence" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The DI declared that the source corresponds to the course."/>
         <FIELD NAME="templateid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Template version adopted with the source."/>
+        <FIELD NAME="reason" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Reason of a version after the first: correction, new document or new package (RF-C02-003, S10)."/>
+        <FIELD NAME="scopenote" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON: kind of change, declared scope and objectives affected against the version it replaces (S10)."/>
         <FIELD NAME="adoptedby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timeadopted" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="usermodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>

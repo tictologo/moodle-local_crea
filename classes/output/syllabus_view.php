@@ -40,7 +40,13 @@ final class syllabus_view {
     /** @var \stdClass|null Current source (draft or adopted). */
     private ?\stdClass $row;
 
-    /** @var package_copy|null Latest package from Syllabus while nothing is adopted. */
+    /** @var \stdClass|null Adopted version, the one that rules. */
+    private ?\stdClass $adopted;
+
+    /** @var \stdClass|null Version in preparation (first record or a new document, RF-C02-003). */
+    private ?\stdClass $draft;
+
+    /** @var package_copy|null Latest package from Syllabus. */
     private ?package_copy $package = null;
 
     /** @var bool Whether the current user may adopt (assigned DI, active project, stage). */
@@ -55,19 +61,24 @@ final class syllabus_view {
     public function __construct(\stdClass $project, int $userid) {
         $this->project = $project;
         $this->row = cur::current((int)$project->id);
+        $this->adopted = cur::adopted((int)$project->id);
+        $this->draft = cur::draft((int)$project->id);
         $this->editable = access_service::can('adopt_source', (int)$project->id, 0, $userid);
-        if ($project->origin === 'syllabus' && (!$this->row || $this->row->status !== 'adopted')) {
+        if ($project->origin === 'syllabus' && $this->editable) {
+            // Only the DI who can adopt reads Syllabus from here (S10-8). Also after adopting: a later
+            // version fixed in Syllabus is offered, never applied (RF-C02-003).
             $this->package = cur::latest_package($project, $userid);
         }
     }
 
     /**
-     * Whether the page shows the manual form: manual origin, nothing adopted and the assigned DI.
+     * Whether the page shows the manual form: manual origin, a version in preparation (or nothing adopted)
+     * and the assigned DI.
      *
      * @return bool
      */
     public function manual_form(): bool {
-        return $this->editable && $this->project->origin === 'manual' && !cur::adopted((int)$this->project->id);
+        return $this->editable && $this->project->origin === 'manual' && (!$this->adopted || $this->draft);
     }
 
     /**
@@ -78,7 +89,7 @@ final class syllabus_view {
      */
     public function export(bool $autoadopt = false): array {
         $project = $this->project;
-        $adopted = $this->row && $this->row->status === 'adopted' ? $this->row : null;
+        $adopted = $this->adopted;
         $di = $this->person_of('di');
         $notices = [];
         if ($project->mgmtstate === 'suspended') {
@@ -101,21 +112,48 @@ final class syllabus_view {
             $notices[] = $this->notice('danger', 'cur_damaged', 'cur_damaged_text', (object)[
                 'version' => (int)$adopted->version, 'sha256' => (string)$adopted->sha256]);
         } else if ($project->origin === 'syllabus') {
+            $pending = cur::mismatch_pending((int)$project->id);
             if (!$adopted && $this->package) {
+                $buttons = [];
+                if ($this->editable) {
+                    $buttons[] = ['button' => get_string('cur_review_adopt', 'local_crea'), 'action' => 'local_crea-adopt',
+                        'cls' => 'btn-primary'];
+                    if (!$pending) {
+                        $buttons[] = ['button' => get_string('cur_nomatch', 'local_crea'), 'action' => 'local_crea-nomatch',
+                            'cls' => 'btn-secondary'];
+                    }
+                }
                 $notices[] = $this->notice(
                     'warning',
                     'cur_notstarted',
                     'cur_pkg_review',
                     $this->package_label($this->package),
                     $who,
-                    $this->editable ? ['button' => get_string('cur_review_adopt', 'local_crea'),
-                    'action' => 'local_crea-adopt'] : []
+                    $buttons
                 );
                 $document = $this->document(null, $this->package, 'pend');
             } else if (!$adopted) {
                 $notices[] = $this->notice('warning', 'cur_notstarted', 'cur_pkg_unavailable', null, $who);
             } else {
+                if (
+                    $this->package && $this->package->version > (int)$adopted->packageversion
+                        && $project->mgmtstate === 'active' && in_array($project->status, ['programmed', 'development'], true)
+                ) {
+                    $notices[] = $this->notice(
+                        'info',
+                        'cur_newver',
+                        'cur_newver_text',
+                        (object)['version' => $this->package->version, 'date' => $this->date($this->package->timecreated),
+                        'adopted' => (int)$adopted->packageversion],
+                        $who,
+                        $this->editable ? [['button' => get_string('cur_newver_button', 'local_crea'),
+                        'action' => 'local_crea-adopt', 'cls' => 'btn-primary']] : []
+                    );
+                }
                 $document = $this->document($adopted, null, 'ok');
+            }
+            if ($pending && !$adopted) {
+                $notices[] = $this->notice('info', 'cur_nomatch_pending', 'cur_nomatch_pending_text');
             }
         } else if (!$adopted) {
             if (!$this->manual_form()) {
@@ -129,6 +167,10 @@ final class syllabus_view {
                 $document = $this->row ? $this->document($this->row, null, 'prep') : null;
             }
         } else {
+            if ($this->draft) {
+                $notices[] = $this->notice('info', 'cur_newdoc_open', 'cur_newdoc_open_text', (object)[
+                    'version' => (int)$adopted->version, 'docversion' => (string)$this->draft->docversion]);
+            }
             $document = $this->document($adopted, null, 'ok');
         }
 
@@ -170,7 +212,7 @@ final class syllabus_view {
             ]);
         } else {
             $title = $adopted ? 'cur_cn_title' : 'cur_cn_preparing';
-            $row = $this->row;
+            $row = $adopted ?? $this->row;
             $file = $row && (int)$row->fileid > 0 ? $DB->get_record('local_crea_file', ['id' => $row->fileid]) : null;
             $parts = [$file ? $file->filename : get_string('cur_cn_nofile', 'local_crea')];
             $parts[] = $row && trim((string)$row->docversion) !== '' ? $row->docversion
@@ -201,13 +243,38 @@ final class syllabus_view {
         } else if ($this->row && $this->row->origin === 'manual') {
             $lines[] = get_string('cur_cn_lastdraft', 'local_crea', $this->date((int)$this->row->timemodified));
         }
+        if ($adopted && (int)$adopted->version > 1) {
+            $lines[] = get_string('cur_cn_version', 'local_crea', (int)$adopted->version);
+        }
+        $hint = '';
+        $acts = [];
+        $active = $project->mgmtstate === 'active' && in_array($project->status, ['programmed', 'development'], true);
+        $newer = $active ? cur::newer_templates($project) : [];
+        if ($newer) {
+            $hint = get_string(count($newer) > 1 ? 'cur_tpl_newer_many' : 'cur_tpl_newer_one', 'local_crea', implode(
+                ', ',
+                array_map(fn($t) => 'v' . (int)$t->version, $newer)
+            ));
+            if ($adopted && access_service::can('adopt_template', (int)$project->id)) {
+                $acts[] = ['label' => get_string('cur_tpl_adopt', 'local_crea'), 'action' => 'local_crea-template'];
+            }
+        }
+        if ($adopted && $this->editable && $project->origin === 'manual' && !$this->draft) {
+            $acts[] = ['label' => get_string('cur_update', 'local_crea'), 'action' => 'local_crea-update'];
+        }
         $history = [];
         foreach (array_reverse(cur::acts((int)$project->id)) as $act) {
-            $history[] = ['text' => get_string('cur_act_' . $act->action, 'local_crea'),
-                'who' => $this->name((int)$act->userid), 'date' => $this->date((int)$act->timecreated)];
+            $key = $act->action === 'request' ? 'cur_act_nomatch' : 'cur_act_' . $act->action;
+            $payload = json_decode((string)$act->payload, true);
+            $sha256 = is_array($payload) && is_string($payload['sha256'] ?? null) ? $payload['sha256'] : '';
+            $history[] = ['text' => get_string($key, 'local_crea') . ($act->reason !== null && $act->reason !== ''
+                ? ' ' . get_string('cur_act_reason', 'local_crea', $act->reason) : ''),
+                'who' => $this->name((int)$act->userid), 'date' => $this->date((int)$act->timecreated),
+                // The fingerprint of each fixed version, to check integrity from the tab (RN-010).
+                'hash' => $sha256 !== '' ? substr($sha256, 0, 12) : '', 'hashfull' => $sha256];
         }
         return ['title' => get_string($title, 'local_crea'), 'lines' => $lines, 'history' => $history,
-            'hashistory' => (bool)$history];
+            'hashistory' => (bool)$history, 'hint' => $hint, 'acts' => $acts, 'hasacts' => (bool)$acts];
     }
 
     /**
@@ -241,6 +308,7 @@ final class syllabus_view {
             $abs = $value === '';
             return ['k' => get_string($label, 'local_crea'), 'v' => $abs ? ($absent($key) ?: '—') : $value, 'abs' => $abs];
         };
+        // The ten sections of P3, in its order (Antigravity S10, hallazgo 5.1).
         $sections = [];
         $sections[] = ['id' => 'ident', 'title' => get_string('cur_sec_ident', 'local_crea'), 'tag' => $tag('code'),
             'hastiles' => true, 'tiles' => [
@@ -249,39 +317,46 @@ final class syllabus_view {
                 $tile('cur_field_credits', $model['credits'], 'credits'),
             ], 'paras' => $model['program'] !== '' ? [$model['program'] . ($model['unit'] !== '' ? ' · ' . $model['unit'] : '')]
             : []];
-        $sections[] = ['id' => 'just', 'title' => get_string('cur_field_justification', 'local_crea'),
+        $sections[] = ['id' => 'just', 'title' => get_string('cur_sec_justification', 'local_crea'),
             'tag' => $tag('justification')] + $text($model['justification'], 'justification');
         if (!$syllabus) {
-            $sections[] = ['id' => 'gen', 'title' => get_string('cur_field_general', 'local_crea'),
+            $sections[] = ['id' => 'gen', 'title' => get_string('cur_sec_general', 'local_crea'),
                 'tag' => $tag('general')] + $text($model['general'], 'general');
         }
         $objs = [];
+        $themes = [];
         foreach ($model['modules'] as $i => $module) {
-            $meta = [];
-            if (!empty($module['cognitive'])) {
-                $meta[] = get_string('cur_cognitive', 'local_crea', $module['cognitive']);
-            }
-            $meta[] = $module['hours'] !== null ? get_string('cur_modhours', 'local_crea', (int)$module['hours'])
-                : get_string('cur_modhours_design', 'local_crea');
-            if (!empty($module['themes'])) {
-                $meta[] = get_string('cur_themes', 'local_crea', implode(' · ', $module['themes']));
-            }
-            $objs[] = ['kick' => get_string('cur_module', 'local_crea', $i + 1), 'sub' => (string)($module['title'] ?? ''),
-                'text' => $module['statement'], 'meta' => implode(' · ', $meta)];
+            $kick = get_string('cur_module', 'local_crea', $i + 1);
+            $title = trim((string)($module['title'] ?? ''));
+            // A title «Módulo 1» typed for module 1 is not repeated (Antigravity S10, 5.2).
+            $sub = preg_match('/^(m[óo]dulo|module)\s*' . ($i + 1) . '$/iu', $title) ? '' : $title;
+            $notes = !empty($module['themes']) ? implode(' · ', $module['themes']) : get_string('cur_notrecorded', 'local_crea');
+            $objs[] = ['kick' => $kick, 'sub' => $sub, 'text' => $module['statement'],
+                'meta' => !empty($module['cognitive']) ? get_string('cur_cognitive', 'local_crea', $module['cognitive']) : ''];
+            $themes[] = ['kick' => $kick, 'sub' => $sub,
+                'text' => $notes,
+                'meta' => $module['hours'] !== null ? get_string('cur_modhours', 'local_crea', (int)$module['hours'])
+                    : get_string('cur_modhours_design', 'local_crea')];
         }
-        $sections[] = ['id' => 'mods', 'title' => get_string('cur_sec_modules', 'local_crea'), 'tag' => $tag('essentials'),
+        $sections[] = ['id' => 'esen', 'title' => get_string('cur_sec_essentials', 'local_crea'), 'tag' => $tag('essentials'),
             'objs' => $objs, 'absent' => $objs ? '' : get_string('cur_notrecorded', 'local_crea')];
         $list = function (string $id, string $title, array $items, string $key) use ($tag, $absent): array {
             return ['id' => $id, 'title' => get_string($title, 'local_crea'), 'tag' => $tag($key), 'items' => $items,
                 'hasitems' => (bool)$items,
                 'absent' => $items ? '' : ($absent($key) ?: get_string('cur_notrecorded', 'local_crea'))];
         };
-        $sections[] = $list('trans', 'cur_field_transversals', $model['transversals'], 'transversals');
-        $sections[] = ['id' => 'met', 'title' => get_string('cur_field_methodology', 'local_crea'),
+        $sections[] = $list('trans', 'cur_sec_transversals', $model['transversals'], 'transversals');
+        $sections[] = ['id' => 'mods', 'title' => get_string('cur_sec_themes', 'local_crea'), 'tag' => $tag('modules'),
+            'objs' => $themes, 'absent' => $themes ? '' : get_string('cur_notrecorded', 'local_crea')];
+        $sections[] = $list('bib', 'cur_sec_bibliography', $model['bibliography'], 'bibliography');
+        // Neither the package nor the manual record carries competences: shown absent, never invented (P3).
+        $sections[] = ['id' => 'comp', 'title' => get_string('cur_sec_competences', 'local_crea'),
+            'tag' => ['cls' => 'ab', 'text' => get_string('cur_tag_absent', 'local_crea')],
+            'absent' => get_string($syllabus ? 'cur_comp_absent_package' : 'cur_comp_absent_document', 'local_crea')];
+        $sections[] = ['id' => 'met', 'title' => get_string('cur_sec_methodology', 'local_crea'),
             'tag' => $tag('methodology')] + $text($model['methodology'], 'methodology');
-        $sections[] = ['id' => 'eva', 'title' => get_string('cur_field_evaluation', 'local_crea'),
+        $sections[] = ['id' => 'eva', 'title' => get_string('cur_sec_evaluation', 'local_crea'),
             'tag' => $tag('evaluation')] + $text($model['evaluation'], 'evaluation');
-        $sections[] = $list('bib', 'cur_field_bibliography', $model['bibliography'], 'bibliography');
 
         $badges = ['ok' => ['ok', 'cur_badge_adopted'], 'pend' => ['ab', 'cur_badge_pending'], 'prep' => ['ab', 'cur_badge_draft']];
         [$cls, $badge] = $badges[$state];
@@ -304,13 +379,13 @@ final class syllabus_view {
      * @param string $text
      * @param mixed $a
      * @param string $who
-     * @param array $button button and action.
+     * @param array[] $buttons Each with button (label), action and cls.
      * @return array
      */
-    private function notice(string $tone, string $title, string $text, $a = null, string $who = '', array $button = []): array {
+    private function notice(string $tone, string $title, string $text, $a = null, string $who = '', array $buttons = []): array {
         return ['tone' => $tone, 'danger' => $tone === 'danger', 'title' => get_string($title, 'local_crea'),
-            'text' => get_string($text, 'local_crea', $a), 'who' => $who, 'hasbutton' => (bool)$button,
-            'button' => $button['button'] ?? '', 'action' => $button['action'] ?? ''];
+            'text' => get_string($text, 'local_crea', $a), 'who' => $who, 'hasbutton' => (bool)$buttons,
+            'buttons' => $buttons];
     }
 
     /**
@@ -386,29 +461,46 @@ require(['core_form/modalform', 'core/toast', 'core/str'], function(ModalForm, T
     if (!root) {
         return;
     }
-    var open = function(button) {
+    var forms = {
+        'local_crea-adopt': ['curricular_adopt_form', 'cur_adopt_title', 'cur_adopt_button'],
+        'local_crea-nomatch': ['curricular_nomatch_form', 'cur_nomatch_title', 'cur_nomatch_button'],
+        'local_crea-update': ['curricular_update_form', 'cur_update', 'cur_upd_continue'],
+        'local_crea-fix': ['curricular_fix_form', 'cur_fix_title', 'cur_fix_button'],
+        'local_crea-newdoc': ['curricular_newdoc_form', 'cur_newdoc_title', 'cur_newdoc_button'],
+        'local_crea-template': ['curricular_template_form', 'cur_tpl_title', 'cur_tpl_button']
+    };
+    var open = function(action, button, extra) {
+        var spec = forms[action];
+        var args = {projectid: root.dataset.projectid, packageversion: root.dataset.packageversion};
+        Object.keys(extra || {}).forEach(function(key) {
+            args[key] = extra[key];
+        });
         var form = new ModalForm({
-            formClass: 'local_crea\\\\form\\\\curricular_adopt_form',
-            args: {projectid: root.dataset.projectid, packageversion: root.dataset.packageversion},
-            modalConfig: {title: Str.get_string('cur_adopt_title', 'local_crea'), large: true},
-            saveButtonText: Str.get_string('cur_adopt_button', 'local_crea'),
+            formClass: 'local_crea\\\\form\\\\' + spec[0],
+            args: args,
+            modalConfig: {title: Str.get_string(spec[1], 'local_crea'), large: true},
+            saveButtonText: Str.get_string(spec[2], 'local_crea'),
             returnFocus: button
         });
         form.addEventListener(form.events.FORM_SUBMITTED, function(ev) {
+            if (ev.detail.next) {
+                open(ev.detail.next === 'newdoc' ? 'local_crea-newdoc' : 'local_crea-fix', button, {field: ev.detail.field});
+                return;
+            }
             Toast.add(ev.detail.message);
             window.location.href = ev.detail.url;
         });
         form.show();
     };
     root.addEventListener('click', function(e) {
-        var button = e.target.closest('[data-action=\"local_crea-adopt\"]');
-        if (button) {
+        var button = e.target.closest('[data-action]');
+        if (button && forms[button.dataset.action]) {
             e.preventDefault();
-            open(button);
+            open(button.dataset.action, button);
         }
     });
     if (root.dataset.autoadopt) {
-        open(null);
+        open('local_crea-adopt', null);
     }
 });");
     }

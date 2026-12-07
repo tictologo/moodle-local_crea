@@ -43,6 +43,9 @@ final class decision_service {
     /** @var string[] Kinds the DI may request. */
     public const REQUESTABLE = ['suspend', 'cancel'];
 
+    /** @var string[] Requests the leader of the scope decides: «El paquete no corresponde» (P3, S10-6). */
+    public const LEADER_KINDS = ['nomatch'];
+
     /** @var string[] Kinds of institutional decisions handled here. */
     public const INSTITUTIONAL = ['suspend', 'resume', 'cancel', 'reopen'];
 
@@ -145,11 +148,11 @@ final class decision_service {
 
         $reason = self::reason($reason);
         $decision = $DB->get_record('local_crea_decision', ['id' => $decisionid]);
-        if (!$decision || !in_array($decision->kind, self::REQUESTABLE, true)) {
+        if (!$decision || !in_array($decision->kind, array_merge(self::REQUESTABLE, self::LEADER_KINDS), true)) {
             throw new access_denied();
         }
         project_guard::write(
-            (string)$decision->kind,
+            self::deciding_action($decision),
             (int)$decision->projectid,
             $expectedrevision,
             function (\stdClass $project, grant $grant) use ($decisionid, $authorize, $reason) {
@@ -162,6 +165,10 @@ final class decision_service {
                 if ($project->mgmtstate !== 'active') {
                     throw new rule_exception('paused');
                 }
+                // Whoever reports a mismatch never decides it, even when also leader of the scope (D6, S10-8).
+                if (in_array($decision->kind, self::LEADER_KINDS, true) && (int)$decision->proposerid === $grant->userid) {
+                    throw new rule_exception('selfdecide');
+                }
                 $status = $authorize ? 'authorized' : 'rejected';
                 self::close($decision, $status, $grant, $reason);
                 act_log::record($grant->act_fields() + [
@@ -173,7 +180,7 @@ final class decision_service {
                     'reason' => $reason,
                     'payload' => ['kind' => (string)$decision->kind, 'proposerid' => (int)$decision->proposerid],
                 ]);
-                if ($authorize) {
+                if ($authorize && in_array($decision->kind, self::REQUESTABLE, true)) {
                     self::apply($project, $grant, (string)$decision->kind, $reason, (int)$decision->id, []);
                 }
             }
@@ -296,7 +303,11 @@ final class decision_service {
      * @return string
      */
     public static function deciding_action(\stdClass $decision): string {
-        return $decision->kind === 'general' ? 'authorize_general_date' : (string)$decision->kind;
+        if ($decision->kind === 'general') {
+            return 'authorize_general_date';
+        }
+        // The leader of the scope reviews the link between the initiative and the admitted item (D5).
+        return $decision->kind === 'nomatch' ? 'program' : (string)$decision->kind;
     }
 
     /**

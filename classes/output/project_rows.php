@@ -182,6 +182,9 @@ final class project_rows {
             'leader' => $mode === 'leader',
             'canprogram' => $mode === 'leader' && $initiative,
             'canmanage' => $mode !== 'ev' && !$initiative,
+            // P2 «Revisar condiciones e iniciar»: only the assigned DI of a programmed, active project (RF-C01-003).
+            'canstart' => $mode === 'mine' && $p->status === 'programmed' && $p->mgmtstate === 'active'
+                && access_service::can('start_development', $id),
             'scopeid' => (int)$p->scopeid,
             'openurl' => $initiative ? null : $open->out(false),
             'gestion' => $withgestion && $mode !== 'ev' && !$initiative ? self::gestion(

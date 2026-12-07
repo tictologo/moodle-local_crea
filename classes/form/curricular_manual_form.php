@@ -152,6 +152,16 @@ final class curricular_manual_form extends \moodleform {
     }
 
     /**
+     * Force the revision the next submission carries: after a save in the same request the posted value
+     * would otherwise win over set_data() and the retry would be stale (Antigravity S10, hallazgo 3).
+     *
+     * @param int $revision
+     */
+    public function force_revision(int $revision): void {
+        $this->_form->setConstant('revision', $revision);
+    }
+
+    /**
      * Data of a stored draft for the form.
      *
      * @param \stdClass $project

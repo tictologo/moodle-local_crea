@@ -158,6 +158,7 @@ class provider implements
         $collection->add_database_table('local_crea_curricular', [
             'adoptedby' => 'privacy:metadata:curricular:adoptedby',
             'usermodified' => 'privacy:metadata:curricular:usermodified',
+            'reason' => 'privacy:metadata:curricular:reason',
             'timemodified' => 'privacy:metadata:timemodified',
         ], 'privacy:metadata:curricular');
         $collection->add_database_table('local_crea_operation', [

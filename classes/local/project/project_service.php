@@ -529,7 +529,7 @@ final class project_service {
      * @param string $func
      * @return \stdClass|null The assignment.
      */
-    private static function holder(int $projectid, int $scopeid, string $func): ?\stdClass {
+    public static function holder(int $projectid, int $scopeid, string $func): ?\stdClass {
         global $DB;
 
         $now = time();

@@ -39,7 +39,8 @@ final class decide_institutional extends schedule_form {
 
         $id = (int)$this->optional_param('decisionid', 0, PARAM_INT);
         $decision = $id > 0 ? $DB->get_record('local_crea_decision', ['id' => $id]) : false;
-        return $decision && in_array($decision->kind, decision_service::REQUESTABLE, true) ? $decision : null;
+        $kinds = array_merge(decision_service::REQUESTABLE, decision_service::LEADER_KINDS);
+        return $decision && in_array($decision->kind, $kinds, true) ? $decision : null;
     }
 
     /**
@@ -71,7 +72,7 @@ final class decide_institutional extends schedule_form {
         if (!$decision) {
             throw new \local_crea\local\access\access_denied();
         }
-        access_service::authorize((string)$decision->kind, (int)$decision->projectid);
+        access_service::authorize(decision_service::deciding_action($decision), (int)$decision->projectid);
         // A request already resolved (another tab, another person) is said on the form by validation():
         // only someone with authority gets that far (Antigravity S7, hallazgo 2).
     }
@@ -93,9 +94,10 @@ final class decide_institutional extends schedule_form {
                 decision_view::export($decision)
             ));
         }
+        $nomatch = $decision && $decision->kind === 'nomatch';
         $mform->addElement('select', 'result', get_string('schedule_decision', 'local_crea'), [
-            'authorize' => get_string('schedule_authorize', 'local_crea'),
-            'reject' => get_string('schedule_reject', 'local_crea'),
+            'authorize' => get_string($nomatch ? 'nomatch_confirm' : 'schedule_authorize', 'local_crea'),
+            'reject' => get_string($nomatch ? 'nomatch_reject' : 'schedule_reject', 'local_crea'),
         ]);
         $this->add_reason('schedule_decisionreason', 'schedule_decisionhelp');
     }
