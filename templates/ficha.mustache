@@ -46,7 +46,7 @@
                 {{#others.0}}
                 <form method="get" action="{{switchurl}}" class="local-crea-pswitch" data-region="local_crea-pswitch">
                     <label class="sr-only visually-hidden" for="local-crea-pswitch-{{projectid}}">{{#str}} ficha_switch, local_crea {{/str}}</label>
-                    <select class="form-control custom-select form-select" id="local-crea-pswitch-{{projectid}}" name="id">
+                    <select class="form-control custom-select form-select" id="local-crea-pswitch-{{projectid}}" name="id" required>
                         <option value="">{{#str}} ficha_switch, local_crea {{/str}}</option>
                         {{#others}}<option value="{{id}}">{{label}}</option>{{/others}}
                     </select>

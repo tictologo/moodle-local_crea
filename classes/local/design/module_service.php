@@ -78,17 +78,21 @@ final class module_service {
      * the start of the development (start_service), so a failure leaves nothing.
      *
      * @param int $projectid
+     * @param int $curricularid Version of the source to read; 0 = the adopted one.
      * @return array[] uuid and objectiveuuid of each module, for the act of the start.
      */
-    public static function materialize(int $projectid): array {
+    public static function materialize(int $projectid, int $curricularid = 0): array {
         global $DB;
 
         $existing = self::modules($projectid);
         if (!$existing) {
-            $adopted = cur::adopted($projectid);
+            $adopted = $curricularid ? $DB->get_record('local_crea_curricular', ['id' => $curricularid,
+                'projectid' => $projectid]) : cur::adopted($projectid);
             if (!$adopted) {
                 return [];
             }
+            // All the modules of a project or none: a retry never finds half of them (S11-2).
+            $transaction = $DB->start_delegated_transaction();
             $now = time();
             $position = 0;
             foreach (cur::objectives((int)$adopted->id) as $objective) {
@@ -110,14 +114,15 @@ final class module_service {
                     'timemodified' => $now,
                 ]);
             }
+            $transaction->allow_commit();
             $existing = self::modules($projectid);
         }
         return array_map(fn($m) => ['uuid' => (string)$m->uuid, 'objectiveuuid' => (string)$m->objectiveuuid], $existing);
     }
 
     /**
-     * Upgrade to S11: projects that started before the modules existed keep the modules of the
-     * source they adopted (S11-2). Nothing else changes.
+     * Upgrade to S11: projects that started before the modules existed get the modules of the source
+     * named by their act of start, or of the adopted one when there is no act (S11-2). Nothing else changes.
      */
     public static function materialize_started(): void {
         global $DB;
@@ -126,7 +131,14 @@ final class module_service {
             "SELECT id FROM {local_crea_project} WHERE status <> 'initiative' AND status <> 'programmed' ORDER BY id"
         );
         foreach ($ids as $id) {
-            self::materialize((int)$id);
+            // The source the DI had adopted when starting, as the act of the start fixed it.
+            $payload = $DB->get_field_sql(
+                "SELECT payload FROM {local_crea_act} WHERE projectid = ? AND action = 'start_development' ORDER BY id DESC",
+                [(int)$id],
+                IGNORE_MULTIPLE
+            );
+            $curricularid = (int)(json_decode((string)$payload, true)['curricularid'] ?? 0);
+            self::materialize((int)$id, $curricularid);
         }
     }
 

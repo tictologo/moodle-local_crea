@@ -554,7 +554,6 @@ $string['ficha_pres_pages'] = 'Five pages: What is it about?, How will I achieve
 $string['ficha_pres_route'] = 'What is the route of activities? · read from the activities of origin';
 $string['ficha_pres_title'] = 'Know your learning route';
 $string['ficha_pub_pending'] = 'To be generated';
-$string['ficha_qa_conform'] = 'Conforming';
 $string['ficha_qa_pending'] = 'Pending';
 $string['ficha_reception'] = 'Planned VE reception';
 $string['ficha_scope'] = 'Scope of work';

@@ -243,7 +243,8 @@ final class ficha {
                 'designcls' => ['ok' => 'ok', 'rev' => 'warn', 'dev' => 'warn', 'none' => ''][$state],
                 'resources' => '0 / 0',
                 'publication' => get_string('ficha_pub_pending', 'local_crea'),
-                'quality' => get_string($p->status === 'received' ? 'ficha_qa_conform' : 'ficha_qa_pending', 'local_crea'),
+                // The quality of each module is recorded with C06; until then only the project situation is known.
+                'quality' => $p->status === 'received' ? $this->row['situation'] : get_string('ficha_qa_pending', 'local_crea'),
             ];
         }
         $spaces = [];

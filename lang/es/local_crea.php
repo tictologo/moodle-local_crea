@@ -554,7 +554,6 @@ $string['ficha_pres_pages'] = 'Cinco páginas: ¿De qué se trata?, ¿Cómo logr
 $string['ficha_pres_route'] = '¿Cuál es la ruta de actividades? · lectura desde las actividades de origen';
 $string['ficha_pres_title'] = 'Conoce tu ruta de aprendizaje';
 $string['ficha_pub_pending'] = 'Por generar';
-$string['ficha_qa_conform'] = 'Conforme';
 $string['ficha_qa_pending'] = 'Pendiente';
 $string['ficha_reception'] = 'Recepción EV prevista';
 $string['ficha_scope'] = 'Alcance del trabajo';

@@ -79,7 +79,7 @@ $ficha->set_tab($tab);
 if ($module !== null) {
     // Coming back to a module opens the tool used last in this session (PA-C03-001A).
     $remembered = $SESSION->local_crea_stage[$id][$module['key']] ?? 'explore';
-    $stage = in_array($stage, $stages, true) && optional_param('stage', '', PARAM_ALPHA) !== '' ? $stage : $remembered;
+    $stage = in_array($stage, $stages, true) ? $stage : $remembered;
     $SESSION->local_crea_stage[$id][$module['key']] = $stage;
     $body = $output->render_from_template('local_crea/ficha_module', $ficha->module_view($module, $stage));
 } else if ($tab === 'design') {
