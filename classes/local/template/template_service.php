@@ -312,8 +312,11 @@ final class template_service {
     public static function adoptable(): array {
         global $DB;
 
-        return array_values($DB->get_records('local_crea_template', ['status' => 'published'],
-            'familyidnumber ASC, version DESC'));
+        return array_values($DB->get_records(
+            'local_crea_template',
+            ['status' => 'published'],
+            'familyidnumber ASC, version DESC'
+        ));
     }
 
     /**

@@ -81,15 +81,31 @@ final class template_publish_form extends \core_form\dynamic_form {
         if ($row) {
             $manifest = template_service::manifest($row);
             $mform->addElement('static', 'family', get_string('tpl_meta_family', 'local_crea'), s($row->familyname));
-            $mform->addElement('static', 'package', get_string('tpl_meta_package', 'local_crea'),
-                s($row->packageref . ' · v' . $row->version));
-            $mform->addElement('static', 'hash', get_string('tpl_meta_hash', 'local_crea'),
-                \html_writer::tag('code', s($row->sha256)));
-            $mform->addElement('static', 'components', get_string('tpl_components', 'local_crea'),
-                \html_writer::alist(array_map(fn($c) => s($c['name']), (array)($manifest['components'] ?? []))));
+            $mform->addElement(
+                'static',
+                'package',
+                get_string('tpl_meta_package', 'local_crea'),
+                s($row->packageref . ' · v' . $row->version)
+            );
+            $mform->addElement(
+                'static',
+                'hash',
+                get_string('tpl_meta_hash', 'local_crea'),
+                \html_writer::tag('code', s($row->sha256))
+            );
+            $mform->addElement(
+                'static',
+                'components',
+                get_string('tpl_components', 'local_crea'),
+                \html_writer::alist(array_map(fn($c) => s($c['name']), (array)($manifest['components'] ?? [])))
+            );
             if (!empty($manifest['changes'])) {
-                $mform->addElement('static', 'changes', get_string('tpl_changes', 'local_crea'),
-                    \html_writer::alist(array_map('s', (array)$manifest['changes'])));
+                $mform->addElement(
+                    'static',
+                    'changes',
+                    get_string('tpl_changes', 'local_crea'),
+                    \html_writer::alist(array_map('s', (array)$manifest['changes']))
+                );
             }
         }
         $mform->addElement('text', 'reference', get_string('tpl_reference', 'local_crea'), ['size' => 60]);
@@ -143,8 +159,12 @@ final class template_publish_form extends \core_form\dynamic_form {
      */
     public function process_dynamic_submission() {
         $data = $this->get_data();
-        $row = template_service::publish((int)$data->scopeid, (int)$data->templateid, (string)$data->reference,
-            !empty($data->reviewed));
+        $row = template_service::publish(
+            (int)$data->scopeid,
+            (int)$data->templateid,
+            (string)$data->reference,
+            !empty($data->reviewed)
+        );
         return ['message' => get_string('tpl_published', 'local_crea', (int)$row->version)];
     }
 }

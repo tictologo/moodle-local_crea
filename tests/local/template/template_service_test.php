@@ -91,8 +91,11 @@ final class template_service_test extends \advanced_testcase {
      */
     private function acts(int $templateid): array {
         global $DB;
-        return array_values($DB->get_records('local_crea_act', ['objecttype' => 'template', 'objectid' => $templateid],
-            'id ASC'));
+        return array_values($DB->get_records(
+            'local_crea_act',
+            ['objecttype' => 'template', 'objectid' => $templateid],
+            'id ASC'
+        ));
     }
 
     /**
@@ -138,12 +141,14 @@ final class template_service_test extends \advanced_testcase {
         $this->assertSame((int)$v1->id, (int)$again->id);
         $this->assertCount(1, $this->acts((int)$v1->id), 'Preparing the same package again records nothing');
 
-        foreach ([[$this->manifest(1, ['Estructura cambiada.']), 'templateimmutable'],
+        foreach (
+            [[$this->manifest(1, ['Estructura cambiada.']), 'templateimmutable'],
                 [$this->manifest(0), 'templateorder'],
                 ['{"family": {}}', 'manifest'],
                 [str_replace('"Versi', '["anidado"],"Versi', $this->manifest(5)), 'manifest'],
                 [str_replace('"version":5', '"version":99999999', $this->manifest(5)), 'manifest'],
-                ['no es json', 'manifest']] as [$json, $rule]) {
+                ['no es json', 'manifest']] as [$json, $rule]
+        ) {
             try {
                 template_service::prepare($json, $admin);
                 $this->fail('Expected rule ' . $rule);
@@ -330,10 +335,12 @@ final class template_service_test extends \advanced_testcase {
         $this->setUser($this->f->users['leader']);
 
         $form = new template_publish_form(null, null, 'post', '', [], true, template_publish_form::mock_ajax_submit(
-            ['scopeid' => $scopeid, 'templateid' => $v1->id, 'reference' => '', 'reviewed' => 0]), true);
+            ['scopeid' => $scopeid, 'templateid' => $v1->id, 'reference' => '', 'reviewed' => 0]
+        ), true);
         $this->assertNull($form->get_data(), 'Reference and review are required');
         $form = new template_publish_form(null, null, 'post', '', [], true, template_publish_form::mock_ajax_submit(
-            ['scopeid' => $scopeid, 'templateid' => $v1->id, 'reference' => 'Acta 17 (ficticia)', 'reviewed' => 1]), true);
+            ['scopeid' => $scopeid, 'templateid' => $v1->id, 'reference' => 'Acta 17 (ficticia)', 'reviewed' => 1]
+        ), true);
         $this->assertNotNull($form->get_data());
         $form->process_dynamic_submission();
         $this->assertSame('published', $DB->get_field('local_crea_template', 'status', ['id' => $v1->id]));
@@ -353,7 +360,8 @@ final class template_service_test extends \advanced_testcase {
         $this->assertStringContainsString('data-action="local_crea-tplwithdraw"', $html);
 
         $form = new template_withdraw_form(null, null, 'post', '', [], true, template_withdraw_form::mock_ajax_submit(
-            ['scopeid' => $scopeid, 'templateid' => $v1->id, 'reason' => 'Retiro (ficticio).']), true);
+            ['scopeid' => $scopeid, 'templateid' => $v1->id, 'reason' => 'Retiro (ficticio).']
+        ), true);
         $this->assertNotNull($form->get_data());
         $form->process_dynamic_submission();
         $this->assertSame('withdrawn', $DB->get_field('local_crea_template', 'status', ['id' => $v1->id]));
@@ -369,7 +377,8 @@ final class template_service_test extends \advanced_testcase {
         $this->assertFalse($data['families'][0]['versions'][0]['canpublish']);
         $this->expectException(access_denied::class);
         $form = new template_withdraw_form(null, null, 'post', '', [], true, template_withdraw_form::mock_ajax_submit(
-            ['scopeid' => $scopeid, 'templateid' => $v1->id, 'reason' => 'x']), true);
+            ['scopeid' => $scopeid, 'templateid' => $v1->id, 'reason' => 'x']
+        ), true);
         $form->process_dynamic_submission();
     }
 }
