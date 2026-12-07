@@ -77,3 +77,10 @@ Feature: Commitments and rescheduling of the general commitment
     And I should see "Request authorised" in the ".modal-dialog" "css_element"
     And I should see "General commitment rescheduled" in the ".modal-dialog" "css_element"
     And I should see "does not mean reception by Virtual Experience" in the ".modal-dialog" "css_element"
+
+  @pa_c01_007
+  Scenario: The Centro opens Compromisos from its tab (PA-C01-007A)
+    Given I log in as "marta"
+    When I visit "/local/crea/index.php?tab=commitments"
+    Then I should see "Active with commitment (1)"
+    And I should see "Original commitment"

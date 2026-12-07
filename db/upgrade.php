@@ -84,7 +84,7 @@ function xmldb_local_crea_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120700, 'local', 'crea');
     }
 
-    if ($oldversion < 2026120701) {
+    if ($oldversion < 2026120702) {
         // S6: operational dates, decisions on a project and the institutional calendar (RF-C01-007, RN-021; S6-1).
         $table = new xmldb_table('local_crea_commitment');
         $field = new xmldb_field('title', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'objectid');
@@ -97,7 +97,7 @@ function xmldb_local_crea_upgrade($oldversion) {
                 $dbman->install_one_table_from_xmldb_file($file, $tablename);
             }
         }
-        upgrade_plugin_savepoint(true, 2026120701, 'local', 'crea');
+        upgrade_plugin_savepoint(true, 2026120702, 'local', 'crea');
     }
 
     return true;

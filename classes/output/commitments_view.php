@@ -46,7 +46,8 @@ final class commitments_view implements \renderable, \templatable {
      * Build the view.
      *
      * @param int[] $projectids Projects the viewer may consult (see {@see self::visible_projects()}).
-     * @param array $filters Optional filters of the portfolio: q, status, priority.
+     * @param array $filters Optional filters of the portfolio: q, status, priority, and only (ids that pass the
+     *        filters of the Centro).
      */
     public function __construct(array $projectids, array $filters = []) {
         $this->projectids = array_values(array_map('intval', $projectids));
@@ -232,6 +233,9 @@ final class commitments_view implements \renderable, \templatable {
      * @return bool
      */
     private function matches(array $row): bool {
+        if (isset($this->filters['only']) && !in_array($row['id'], $this->filters['only'], true)) {
+            return false;
+        }
         $q = \core_text::strtolower(trim((string)($this->filters['q'] ?? '')));
         if ($q !== '' && strpos($row['search'], $q) === false) {
             return false;
