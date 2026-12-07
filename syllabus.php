@@ -100,7 +100,12 @@ if ($view->manual_form()) {
                 redirect($url, get_string('cur_draftsaved', 'local_crea'), null, \core\output\notification::NOTIFY_SUCCESS);
             }
         } catch (rule_exception $e) {
+            // The draft stays as the DI sent it, with the current revision, so a retry is not stale again.
             $problem = $e->getMessage();
+            $project = $DB->get_record('local_crea_project', ['id' => $id], '*', MUST_EXIST);
+            $view = new syllabus_view($project, (int)$USER->id);
+            $form = new curricular_manual_form($url);
+            $form->set_data(['revision' => (int)$project->revision] + (array)$data);
         } catch (access_denied $e) {
             redirect($url);
         }

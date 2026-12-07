@@ -158,7 +158,7 @@ final class gateway_fake implements gateway {
         $pinned = [];
         foreach ($files as $name => $bytes) {
             $pinned[] = ['area' => 'resource', 'itemid' => count($pinned) + 1, 'filepath' => '/', 'filename' => $name,
-                'contenthash' => sha1($bytes), 'filesize' => strlen($bytes), 'mimetype' => 'application/pdf'];
+                'contenthash' => sha1($bytes), 'filesize' => strlen($bytes), 'mimetype' => mimeinfo('type', $name)];
             $this->filebytes[$requestitemid][$version][$name] = $bytes;
         }
         $blocks = [
@@ -207,6 +207,11 @@ final class gateway_fake implements gateway {
      * @return package_copy
      */
     public function package(int $requestitemid, int $version, int $userid): package_copy {
+        global $DB;
+        // CREA never reads Syllabus inside its own transaction (contract 1.3.0, S9-4).
+        if ($DB->is_transaction_started()) {
+            throw new \coding_exception('Syllabus read inside a transaction');
+        }
         $this->calls[] = ['package', $requestitemid, $version, $userid];
         $this->check();
         $list = $this->packages[$requestitemid] ?? [];
@@ -227,6 +232,10 @@ final class gateway_fake implements gateway {
      * @return string
      */
     public function package_file(int $requestitemid, int $version, array $pinned, int $userid): string {
+        global $DB;
+        if ($DB->is_transaction_started()) {
+            throw new \coding_exception('Syllabus read inside a transaction');
+        }
         $this->calls[] = ['package_file', $requestitemid, $version, $userid];
         $this->check();
         $bytes = $this->filebytes[$requestitemid][$version][$pinned['filename']] ?? null;

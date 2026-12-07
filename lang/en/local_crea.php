@@ -628,6 +628,7 @@ $string['rule_notpending'] = 'The request is no longer pending.';
 $string['rule_notsyllabus'] = 'This project does not come from Syllabus.';
 $string['rule_otherobject'] = 'The file belongs to another object or version than the act cites.';
 $string['rule_packagealtered'] = 'The package or one of its files does not match the fingerprint fixed by Syllabus. It is not adopted.';
+$string['rule_packagefilerefused'] = 'Syllabus fixed the file «{$a}», which CREA cannot keep because of its type or size. Nothing was adopted; tell the leader of the scope.';
 $string['rule_packagereviewed'] = 'Confirm that you reviewed the package and its identification.';
 $string['rule_packagestale'] = 'Syllabus fixed another version of the package since you opened it. Reload the page and review it before adopting.';
 $string['rule_packageunavailable'] = 'Syllabus did not serve the package or one of its files. Nothing was adopted; try again later.';

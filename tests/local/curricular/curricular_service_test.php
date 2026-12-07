@@ -146,6 +146,8 @@ final class curricular_service_test extends \advanced_testcase {
      * the DI and the date, the template is fixed in the same act, and nobody approves the curriculum again.
      *
      * Criterios: PA-C02-001A.
+     *
+     * @covers \local_crea\local\curricular\curricular_service
      */
     public function test_manual_adoption(): void {
         global $DB;
@@ -214,6 +216,8 @@ final class curricular_service_test extends \advanced_testcase {
      * Only a link and no file: the draft is kept, what is missing is reported and the start stays blocked.
      *
      * Criterios: PA-C02-001B.
+     *
+     * @covers \local_crea\local\curricular\curricular_service
      */
     public function test_manual_missing_keeps_draft(): void {
         global $DB;
@@ -253,6 +257,8 @@ final class curricular_service_test extends \advanced_testcase {
      * split evenly; an essential datum cannot be declared absent.
      *
      * Criterios: PA-C02-002A.
+     *
+     * @covers \local_crea\local\curricular\curricular_service
      */
     public function test_absences_are_not_filled(): void {
         $projectid = (int)$this->f->project->id;
@@ -292,6 +298,8 @@ final class curricular_service_test extends \advanced_testcase {
      * adopted as the curriculum of the course.
      *
      * Criterios: PA-C02-002B.
+     *
+     * @covers \local_crea\local\curricular\curricular_service
      */
     public function test_no_example_data(): void {
         global $DB;
@@ -324,6 +332,8 @@ final class curricular_service_test extends \advanced_testcase {
      * and its files, and the logical keys of Syllabus as the identity of the objectives.
      *
      * Criterios: PA-C02-001A.
+     *
+     * @covers \local_crea\local\curricular\curricular_service
      */
     public function test_package_adoption(): void {
         global $DB;
@@ -370,6 +380,8 @@ final class curricular_service_test extends \advanced_testcase {
      * an unavailable Syllabus, a withdrawn template or without the declaration of correspondence.
      *
      * Criterios: PA-C02-001A.
+     *
+     * @covers \local_crea\local\curricular\curricular_service
      */
     public function test_package_refusals(): void {
         global $DB;
@@ -421,6 +433,8 @@ final class curricular_service_test extends \advanced_testcase {
      * stale revision or a stranger are refused and nothing is written.
      *
      * Criterios: PA-C02-001A, PA-C02-001B.
+     *
+     * @covers \local_crea\local\curricular\curricular_service
      */
     public function test_authority(): void {
         global $DB;
@@ -458,10 +472,122 @@ final class curricular_service_test extends \advanced_testcase {
     }
 
     /**
+     * Adopting a package is the DI's act only; a refused file, a stale revision or an altered column leave
+     * nothing written and are detected.
+     *
+     * Criterios: PA-C02-001A, PA-C02-001B.
+     *
+     * @covers \local_crea\local\curricular\curricular_service
+     */
+    public function test_adoption_authority_and_atomicity(): void {
+        global $DB;
+        $projectid = (int)$this->f->project->id;
+        $DB->update_record('local_crea_project', (object)['id' => $projectid, 'origin' => 'syllabus',
+            'requestitemid' => 4404, 'status' => 'programmed']);
+        $this->gateway->fix_package(4404, [], ['Lectura.pdf' => '%PDF-1.4 a', 'instalador.exe' => 'MZ ejecutable']);
+        $templateid = (int)$this->template->id;
+
+        foreach (['expert', 'supervisor', 'leader', 'ev', 'nobody', 'otherleader'] as $who) {
+            $this->setUser($this->f->users[$who]);
+            try {
+                curricular_service::adopt_package($projectid, $this->revision(), 1, $templateid, true);
+                $this->fail($who . ' must not adopt the package');
+            } catch (access_denied $e) {
+                $this->assertInstanceOf(access_denied::class, $e);
+            }
+            try {
+                new curricular_adopt_form(null, null, 'post', '', [], true, curricular_adopt_form::mock_ajax_submit(
+                    ['projectid' => $projectid, 'packageversion' => 1, 'revision' => $this->revision(),
+                    'correspondence' => 1, 'templateid' => $templateid]
+                ), true);
+                $form = new curricular_adopt_form(null, null, 'post', '', [], true, curricular_adopt_form::mock_ajax_submit(
+                    ['projectid' => $projectid]
+                ), true);
+                $form->process_dynamic_submission();
+                $this->fail($who . ' must not use the adoption form');
+            } catch (access_denied $e) {
+                $this->assertInstanceOf(access_denied::class, $e);
+            }
+        }
+        $this->assertNotContains('package', array_column($this->gateway->calls, 0), 'Nobody without authority reads Syllabus');
+
+        $this->setUser($this->f->users['di']);
+        $revision = $this->revision();
+        try {
+            curricular_service::adopt_package($projectid, $revision, 1, $templateid, true);
+            $this->fail('A file CREA cannot keep refuses the adoption');
+        } catch (rule_exception $e) {
+            $this->assertSame('packagefilerefused', $e->rule);
+        }
+        foreach (['local_crea_curricular', 'local_crea_objective', 'local_crea_file'] as $table) {
+            $this->assertSame(0, $DB->count_records($table), 'Nothing written in ' . $table);
+        }
+        $this->assertSame([], $this->acts('adopt_source'));
+        $this->assertSame($revision, $this->revision());
+        $this->assertEmpty($this->f->project()->templateid);
+
+        $this->gateway->packages[4404] = [];
+        $this->gateway->fix_package(4404);
+        try {
+            curricular_service::adopt_package($projectid, $revision - 1, 1, $templateid, true);
+            $this->fail('A stale revision is refused');
+        } catch (rule_exception $e) {
+            $this->assertSame('stale', $e->rule);
+        }
+        $DB->set_field('local_crea_project', 'mgmtstate', 'suspended', ['id' => $projectid]);
+        try {
+            curricular_service::adopt_package($projectid, $revision, 1, $templateid, true);
+            $this->fail('A suspended project is read only');
+        } catch (access_denied $e) {
+            $this->assertInstanceOf(access_denied::class, $e);
+        }
+        $DB->set_field('local_crea_project', 'mgmtstate', 'active', ['id' => $projectid]);
+        $row = curricular_service::adopt_package($projectid, $revision, 1, $templateid, true);
+        $this->assertTrue(curricular_service::intact($row));
+        $DB->set_field('local_crea_curricular', 'packageversion', 2, ['id' => $row->id]);
+        $this->assertFalse(curricular_service::intact($DB->get_record('local_crea_curricular', ['id' => $row->id])));
+    }
+
+    /**
+     * The fingerprint of a manual version covers the identification of the approved document; a stale
+     * revision is refused at adoption.
+     *
+     * Criterios: PA-C02-001A.
+     *
+     * @covers \local_crea\local\curricular\curricular_service
+     */
+    public function test_manual_fingerprint_and_stale(): void {
+        global $DB;
+        $projectid = (int)$this->f->project->id;
+        $this->setUser($this->f->users['di']);
+        curricular_service::save_draft($projectid, $this->revision(), ['docversion' => 'Acuerdo (ficticio)',
+            'docdate' => make_timestamp(2026, 3, 10), 'fields' => $this->fields(), 'draftitemid' => $this->draft_pdf()]);
+        try {
+            curricular_service::adopt_manual($projectid, $this->revision() - 1, (int)$this->template->id, true);
+            $this->fail('A stale revision is refused');
+        } catch (rule_exception $e) {
+            $this->assertSame('stale', $e->rule);
+        }
+        $row = curricular_service::adopt_manual($projectid, $this->revision(), (int)$this->template->id, true);
+        $this->assertTrue(curricular_service::intact($DB->get_record('local_crea_curricular', ['id' => $row->id])));
+        foreach (['docversion' => 'Otro acuerdo', 'docdate' => 1, 'link' => 'https://example.com/otro'] as $column => $value) {
+            $DB->set_field('local_crea_curricular', $column, $value, ['id' => $row->id]);
+            $this->assertFalse(
+                curricular_service::intact($DB->get_record('local_crea_curricular', ['id' => $row->id])),
+                'Altered ' . $column
+            );
+            $DB->set_field('local_crea_curricular', $column, $row->{$column}, ['id' => $row->id]);
+        }
+        $this->assertTrue(curricular_service::intact($DB->get_record('local_crea_curricular', ['id' => $row->id])));
+    }
+
+    /**
      * The tab and the forms: the DI sees the manual form and the adoption; the expert only reads; the
      * adoption form requires the correspondence and a published template.
      *
      * Criterios: PA-C02-001A, PA-C02-001B.
+     *
+     * @covers \local_crea\local\curricular\curricular_service
      */
     public function test_view_and_forms(): void {
         global $DB, $OUTPUT;

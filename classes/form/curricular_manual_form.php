@@ -199,7 +199,7 @@ final class curricular_manual_form extends \moodleform {
             'docversion' => (string)($data->docversion ?? ''),
             'docdate' => (int)($data->docdate ?? 0),
             'link' => (string)($data->link ?? ''),
-            'draftitemid' => (int)($data->document ?? 0),
+            'draftitemid' => isset($data->document) ? (int)$data->document : null,
             'fields' => $fields,
         ];
     }

@@ -76,7 +76,7 @@ Feature: Curricular source of a project
   Scenario: The DI attaches the approved file, transcribes and adopts with a template (PA-C02-001A)
     Given I log in as "laura"
     And I am on the "VIR-038" "local_crea > syllabus" page
-    And I upload "local/crea/tests/fixtures/curricular/syllabus_ficticio.pdf" file to "Approved institutional file" filemanager
+    And I upload "local/crea/tests/fixtures/curricular/syllabus_ficticio.pdf" file to "Approved institutional file *" filemanager
     And I set the following fields to these values:
       | id_docversion      | Acuerdo 09 de 2026 · versión 1 (ficticio) |
       | id_docdate_enabled | 1                                         |

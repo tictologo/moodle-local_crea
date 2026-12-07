@@ -628,6 +628,7 @@ $string['rule_notpending'] = 'La solicitud ya no está pendiente.';
 $string['rule_notsyllabus'] = 'Este proyecto no viene de Syllabus.';
 $string['rule_otherobject'] = 'El archivo pertenece a otro objeto o versión distinto del que cita el acto.';
 $string['rule_packagealtered'] = 'El paquete o uno de sus archivos no coincide con la huella que fijó Syllabus. No se adopta.';
+$string['rule_packagefilerefused'] = 'Syllabus fijó el archivo «{$a}», que CREA no puede guardar por su tipo o tamaño. No se adoptó nada; avisa al líder del ámbito.';
 $string['rule_packagereviewed'] = 'Confirme que revisó el paquete y su identificación.';
 $string['rule_packagestale'] = 'Syllabus fijó otra versión del paquete desde que la abriste. Recarga la página y revísala antes de adoptar.';
 $string['rule_packageunavailable'] = 'Syllabus no sirvió el paquete o uno de sus archivos. No se adoptó nada; inténtalo más tarde.';

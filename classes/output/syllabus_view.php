@@ -154,7 +154,7 @@ final class syllabus_view {
             $title = $adopted ? 'cur_cn_title' : 'cur_cn_pending';
             if ($adopted) {
                 $lines[] = get_string('cur_cn_package', 'local_crea', (object)['version' => (int)$adopted->packageversion,
-                    'code' => s((string)$adopted->docversion), 'date' => $this->date((int)$adopted->docdate)]);
+                    'code' => (string)$adopted->docversion, 'date' => $this->date((int)$adopted->docdate)]);
             } else if ($this->package) {
                 $lines[] = get_string('cur_cn_package', 'local_crea', (object)['version' => $this->package->version,
                     'code' => $this->package->requestcode, 'date' => $this->date($this->package->timecreated)]);

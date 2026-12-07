@@ -115,7 +115,36 @@ final class curricular_service {
      * @return bool
      */
     public static function intact(\stdClass $row): bool {
-        return $row->sha256 !== null && hash_equals((string)$row->sha256, hash('sha256', (string)$row->snapshot));
+        if ($row->sha256 === null || !hash_equals((string)$row->sha256, hash('sha256', (string)$row->snapshot))) {
+            return false;
+        }
+        $snapshot = (array)json_decode((string)$row->snapshot, true);
+        if ($row->origin === 'syllabus') {
+            // The columns that index the copy must say what the fixed copy says.
+            return (int)($snapshot['version'] ?? 0) === (int)$row->packageversion
+                && (string)($snapshot['contenthash'] ?? '') === (string)$row->packagehash
+                && (int)($snapshot['requestitemid'] ?? 0) === (int)$row->requestitemid;
+        }
+        return ($snapshot['document'] ?? null) === self::document_of($row);
+    }
+
+    /**
+     * Identification of the approved document of a manual version, as the snapshot fixes it (RN-010).
+     *
+     * @param \stdClass $row
+     * @return array docversion, docdate, link, fileid and the SHA-256 of the file.
+     */
+    private static function document_of(\stdClass $row): array {
+        global $DB;
+
+        $sha = (int)$row->fileid > 0 ? $DB->get_field('local_crea_file', 'sha256', ['id' => $row->fileid]) : false;
+        return [
+            'docdate' => (int)$row->docdate,
+            'docversion' => (string)$row->docversion,
+            'fileid' => (int)$row->fileid,
+            'filesha256' => $sha === false ? '' : (string)$sha,
+            'link' => (string)($row->link ?? ''),
+        ];
     }
 
     /**
@@ -281,7 +310,8 @@ final class curricular_service {
                 $template = self::adoptable_template($templateid);
                 $fields = self::fields($row);
                 $now = time();
-                $row->snapshot = canonical_json::encode(['fields' => $fields]);
+                // The fingerprint covers the transcription and the identification of the approved document.
+                $row->snapshot = canonical_json::encode(['document' => self::document_of($row), 'fields' => $fields]);
                 $row->sha256 = hash('sha256', $row->snapshot);
                 $row->status = 'adopted';
                 $row->correspondence = 1;
@@ -321,7 +351,8 @@ final class curricular_service {
      *
      * @param int $projectid
      * @param int $expectedrevision
-     * @param int $packageversion Version the DI reviewed; it must still be the latest.
+     * @param int $packageversion Version the DI reviewed; it must be the latest when Syllabus is read. A version
+     *        fixed later, while this adoption runs, is reviewed and adopted expressly afterwards (S10).
      * @param int $templateid Published template version.
      * @param bool $correspondence The DI checked that the package corresponds to the course.
      * @return \stdClass The adopted version.
@@ -353,8 +384,16 @@ final class curricular_service {
         foreach ($copy->files as $pinned) {
             try {
                 $content = self::gateway()->package_file($requestitemid, $copy->version, $pinned, (int)$USER->id);
+            } catch (\coding_exception $e) {
+                throw $e;
             } catch (\moodle_exception $e) {
                 throw new rule_exception('packageunavailable');
+            }
+            // A file CREA cannot keep is refused before anything is written (S9-4).
+            $limit = file_store::limit('curricular_package');
+            $accepted = file_store::accepts('curricular_package', (string)$pinned['filename']);
+            if (($limit > 0 && strlen($content) > $limit) || !$accepted) {
+                throw new rule_exception('packagefilerefused', s((string)$pinned['filename']));
             }
             if (!hash_equals((string)$pinned['contenthash'], sha1($content))) {
                 throw new rule_exception('packagealtered');
@@ -450,6 +489,8 @@ final class curricular_service {
         }
         try {
             return self::gateway()->package((int)$project->requestitemid, 0, $userid);
+        } catch (\coding_exception $e) {
+            throw $e;
         } catch (\moodle_exception $e) {
             return null;
         }
@@ -559,6 +600,8 @@ final class curricular_service {
     private static function read_package(int $requestitemid, int $version, int $userid): package_copy {
         try {
             $copy = self::gateway()->package($requestitemid, $version, $userid);
+        } catch (\coding_exception $e) {
+            throw $e;
         } catch (\moodle_exception $e) {
             throw new rule_exception('packageunavailable');
         }
