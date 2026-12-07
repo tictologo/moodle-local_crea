@@ -31,7 +31,8 @@
         "line": "Entregables transversales", "current": true}, {"url": "https://example.com/m", "kicker": "Módulo 1",
         "title": "Módulo", "bar": true, "pct": 0, "line": "48 horas académicas · Sin iniciar", "current": false}],
         "integral": true, "tabs": [{"url": "https://example.com", "label": "Resumen", "icon": "", "current": true}],
-        "regionlabel": "Resumen", "consult": "", "notices": [], "body": "<p>Panel</p>"
+        "regionlabel": "Resumen", "consult": "", "notices": [], "body": "<p>Panel</p>",
+        "decisionsurl": "https://example.com/d", "decisions": null
     }
 }}
 <div class="local-crea local-crea-fichapage" data-region="local_crea-ficha" data-projectid="{{projectid}}" data-revision="{{revision}}" data-module="{{modulekey}}">
@@ -56,7 +57,7 @@
                 {{/others.0}}
                 <button type="button" class="btn btn-primary" disabled title="{{#str}} ficha_act_env_why, local_crea {{/str}}">{{#str}} ficha_act_env, local_crea {{/str}}</button>
                 <button type="button" class="btn btn-secondary" disabled title="{{#str}} ficha_act_structure_why, local_crea {{/str}}">{{#str}} ficha_act_structure, local_crea {{/str}}</button>
-                <button type="button" class="btn btn-secondary" disabled title="{{#str}} ficha_act_validation_why, local_crea {{/str}}">{{#str}} ficha_act_validation, local_crea {{/str}}</button>
+                <a class="btn btn-secondary" href="{{decisionsurl}}" data-action="local_crea-region" data-target="local_crea-decisions">{{#str}} ficha_act_validation, local_crea {{/str}}</a>
             </div>
         </div>
         <div class="local-crea-pmeta"><span class="local-crea-pill {{#pill}}local-crea-pill-{{pill}}{{/pill}}">{{situation}}</span><span>{{#str}} ficha_seed, local_crea, {{seed}} {{/str}}</span></div>
@@ -91,4 +92,5 @@
         {{/notices}}
         {{{body}}}
     </div>
+    {{#decisions}}<section class="local-crea-region" data-region="local_crea-decisions" data-title="{{title}}" hidden>{{> local_crea/validation_decisions}}</section>{{/decisions}}
 </div>

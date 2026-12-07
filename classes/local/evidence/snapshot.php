@@ -35,14 +35,21 @@ use local_crea\local\project\project_guard;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class snapshot {
-    /** @var string[] Objects with their own version (T1: module and each cross-cutting component). */
-    public const OBJECTTYPES = ['module', 'component'];
+    /** @var string[] Objects with their own version (T1: module, each cross-cutting component and, S16-3, each
+     * general resource, which P6 validates one by one). */
+    public const OBJECTTYPES = ['module', 'component', 'need'];
+
+    /** @var string[] Guarded writes that may fix a version: the DI presents a module; an expert or a supervisor
+     * fixes the copy of a component or general resource that they validate, which has no presentation (S16-2). */
+    private const FIXERS = ['present' => 'present', 'validate_discipline' => 'fix', 'validate_pedagogy' => 'fix'];
 
     /** @var string[] Change classes (P5): initial, editorial carries conformities, the rest do not. */
     public const CHANGECLASSES = ['initial', 'editorial', 'didactic', 'evaluative', 'tutoring', 'resource'];
 
     /**
-     * Present a new version of an object. Runs inside project_guard::write() with action «present».
+     * Present a new version of an object. Runs inside project_guard::write() with action «present», or with a
+     * validation when the version is fixed by the first conformity on that content (S16-2): the act is then
+     * «fix» instead of «present». The version it replaces becomes «superseded».
      *
      * The caller (the module and component services of S12 to S16) must have checked that the object
      * belongs to the granted project before calling: modules and components do not exist yet in S3.
@@ -66,7 +73,7 @@ final class snapshot {
     ): \stdClass {
         global $DB;
 
-        if ($grant->action !== 'present' || !project_guard::is_active($grant)) {
+        if (!isset(self::FIXERS[$grant->action]) || !project_guard::is_active($grant)) {
             throw new \coding_exception('A version is presented only inside project_guard::write(\'present\')');
         }
         if (!in_array($objecttype, self::OBJECTTYPES, true) || $objectid <= 0) {
@@ -93,7 +100,7 @@ final class snapshot {
             'objecttype' => $objecttype,
             'objectid' => $objectid,
             'objectversion' => $number,
-            'action' => 'present',
+            'action' => self::FIXERS[$grant->action],
             'result' => $changeclass,
             'payload' => ['sha256' => $sha, 'previous' => $current ? (int)$current->version : 0],
         ]);
@@ -115,6 +122,10 @@ final class snapshot {
             $version->id = (int)$DB->insert_record('local_crea_version', $version);
         } catch (\dml_write_exception $e) {
             throw new rule_exception('stale');
+        }
+        if ($current && $current->status !== 'superseded') {
+            // The only column a later act changes (S3-3): the antecedent keeps its content and its decisions.
+            $DB->set_field('local_crea_version', 'status', 'superseded', ['id' => $current->id]);
         }
         file_store::store_cited(
             $grant,

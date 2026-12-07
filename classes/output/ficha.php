@@ -58,6 +58,9 @@ final class ficha {
     /** @var string[] Stages in which the DI edits the design (the rest is consultation). */
     private const EDITABLE = ['development', 'adjustments'];
 
+    /** @var string[] Space of «Diseño» => component validated by version (S16). */
+    private const SPACE_COMPONENTS = ['pres' => 'presentation', 'eval' => 'evaluation', 'guide' => 'guide'];
+
     /** @var string[] SVG paths of the icons of P4. */
     private const ICONS = [
         'doc' => '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>',
@@ -96,6 +99,12 @@ final class ficha {
     /** @var string[]|null Short names of the columns of the matrix, by objective UUID, read once. */
     private ?array $columns = null;
 
+    /** @var validation_view Validations of the design (P6). */
+    private validation_view $validation;
+
+    /** @var bool Whether the decisions of validation are the panel of the page (no second copy in the head). */
+    private bool $decisionsshown = false;
+
     /**
      * Read the project once for the whole page.
      *
@@ -111,6 +120,7 @@ final class ficha {
         $this->modules = module_service::read((int)$project->id);
         $this->func = access_service::authorize('consult', (int)$project->id, 0, $userid)->func;
         $this->canedit = access_service::can('edit_design', (int)$project->id, 0, $userid);
+        $this->validation = new validation_view($project, $this->row, $userid);
     }
 
     /**
@@ -232,6 +242,9 @@ final class ficha {
                     'v' => $this->row['general'] ?: get_string('centre_toagree', 'local_crea')],
             ],
             'cards' => $cards,
+            'decisionsurl' => $this->url(['show' => 'decisions'])->out(false),
+            // In the page itself without JavaScript (show=decisions); in a dialogue with it.
+            'decisions' => $this->decisionsshown ? null : $this->decisions(),
             'integral' => $module === null,
             'tabs' => $tabs,
             'regionlabel' => $module ? get_string('ficha_module_n', 'local_crea', $module['n']) . ' · '
@@ -260,7 +273,7 @@ final class ficha {
                 'n' => sprintf('%02d', $m['n']),
                 'title' => $this->module_title($m),
                 'design' => get_string('design_state_' . $state, 'local_crea'),
-                'designcls' => ['ok' => 'ok', 'rev' => 'warn', 'dev' => 'warn', 'none' => ''][$state],
+                'designcls' => ['ok' => 'ok', 'rev' => 'warn', 'chg' => 'warn', 'dev' => 'warn', 'none' => ''][$state],
                 'resources' => '0 / 0',
                 'publication' => get_string('ficha_pub_pending', 'local_crea'),
                 // The quality of each module is recorded with C06; until then only the project situation is known.
@@ -271,7 +284,9 @@ final class ficha {
         foreach (self::SPACES as $space) {
             $spaces[] = ['url' => $this->url(['tab' => 'design', 'space' => $space])->out(false),
                 'title' => get_string('ficha_space_' . $space, 'local_crea'),
-                'design' => get_string('design_state_none', 'local_crea'),
+                'design' => isset(self::SPACE_COMPONENTS[$space])
+                    ? $this->validation->component_label(self::SPACE_COMPONENTS[$space])
+                    : get_string('design_state_none', 'local_crea'),
                 'publication' => get_string('ficha_qa_pending', 'local_crea')];
         }
         return [
@@ -296,7 +311,7 @@ final class ficha {
                     'desc' => get_string('ficha_ind_qa', 'local_crea'), 'url' => $this->url(['tab' => 'qa'])->out(false),
                     'text' => true],
             ],
-            // Observations and restrictions arrive with the validations (S16, S17); until then there are none.
+            // Observations and restrictions arrive with S17; until then there are none.
             'attention' => [],
             'hasroutes' => (bool)$routes,
             'routes' => $routes,
@@ -458,19 +473,14 @@ final class ficha {
 
     /**
      * «Recursos generales» as P5 shows it (trans_gen, RF-C03-006): needs of the whole course with no module.
-     * Their conformities arrive with the validations (S16); autorisation, script and production are C04.
+     * Each one receives its own conformities (P6, S16); authorisation, script and production are C04.
      *
      * @return array
      */
     private function general_resources(): array {
-        $why = $this->validators();
         $rows = [];
         foreach (transversal::resources((int)$this->project->id) as $need) {
-            $vals = [];
-            foreach ($why as $kind => $person) {
-                $vals[] = ['label' => get_string('eval_validate_' . $kind, 'local_crea'),
-                    'why' => get_string('eval_hint_later', 'local_crea', $person)];
-            }
+            $vals = $this->validation->resource($need);
             $rows[] = [
                 'id' => $need->uuid,
                 'title' => $need->title,
@@ -486,22 +496,9 @@ final class ficha {
     }
 
     /**
-     * Who gives each conformity: «Name · Experto», «Name · Supervisor designado».
-     *
-     * @return string[] disc and ped.
-     */
-    private function validators(): array {
-        return [
-            'disc' => get_string('eval_who_expert', 'local_crea', $this->row['expert'] ?: get_string('tobeassigned', 'local_crea')),
-            'ped' => get_string('eval_who_supervisor', 'local_crea', $this->row['supervisor']
-                ?: get_string('tobedesignated', 'local_crea')),
-        ];
-    }
-
-    /**
      * «Validación progresiva del componente» of the presentation or the guide (P5 trans_validation): the
      * conformities stay inactive while something is missing, with what and who gives each one (PA-C03-005B);
-     * their acts arrive with the validations (S16). The record lists the own edits and the changes of the
+     * the expert and the designated supervisor give them on the version (S16). The record lists the own edits and the changes of the
      * activities the component depends on, with author and date (PA-C03-006A).
      *
      * @param string $kind presentation or guide.
@@ -510,16 +507,7 @@ final class ficha {
     private function component_validation(string $kind): array {
         global $DB;
         $projectid = (int)$this->project->id;
-        $missing = transversal::missing($projectid, $kind);
-        $vals = [];
-        foreach ($this->validators() as $role => $person) {
-            $vals[] = [
-                'label' => get_string('eval_validate_' . $role, 'local_crea'),
-                'hint' => $missing ? get_string('trans_hint_missing_' . $kind, 'local_crea', $person)
-                    : get_string('eval_hint_later', 'local_crea', $person),
-                'review' => (bool)$missing,
-            ];
-        }
+        $validation = $this->validation->component($kind, 'trans_hint_missing_' . $kind);
         $numbers = [];
         foreach ($this->modules as $m) {
             $numbers[$m['key']] = $m['n'];
@@ -558,7 +546,7 @@ final class ficha {
             $log[] = ['what' => $what, 'by' => $user ? fullname($user) : '',
                 'at' => userdate((int)$act->timecreated, get_string('strftimedatetimeshort', 'langconfig'))];
         }
-        return ['vals' => $vals, 'log' => $log, 'haslog' => (bool)$log, 'nlog' => count($log),
+        return $validation + ['log' => $log, 'haslog' => (bool)$log, 'nlog' => count($log),
             'more' => $more ? get_string('eval_log_more', 'local_crea', count($log)) : ''];
     }
 
@@ -619,7 +607,7 @@ final class ficha {
             'oklabel' => get_string($state['ok'] ? 'eval_consistent' : 'eval_pending', 'local_crea'),
             'diffs' => $diffs,
             'hasdiffs' => (bool)$diffs,
-            'validation' => $this->eval_validation((bool)$diffs),
+            'validation' => $this->eval_validation(),
             'srclass' => self::bs5() ? 'visually-hidden' : 'sr-only',
         ];
     }
@@ -627,28 +615,14 @@ final class ficha {
     /**
      * «Validación progresiva del componente» of the assessment system (P5 trans_validation): the disciplinary
      * and pedagogical conformities stay inactive while the matrix is not consistent, with the reason and who
-     * gives each one (PA-C03-004B). The acts of conformity arrive with the validations (S16); the record of
+     * gives each one (PA-C03-004B); the conformities are given on the version (S16); the record of
      * the component lists the evaluative changes with author and date (PA-C03-004A).
      *
-     * @param bool $missing Whether the matrix has differences.
-     * @return array vals, log, haslog.
+     * @return array vals, prev, log, haslog.
      */
-    private function eval_validation(bool $missing): array {
+    private function eval_validation(): array {
         global $DB;
-        $who = [
-            'disc' => get_string('eval_who_expert', 'local_crea', $this->row['expert'] ?: get_string('tobeassigned', 'local_crea')),
-            'ped' => get_string('eval_who_supervisor', 'local_crea', $this->row['supervisor']
-                ?: get_string('tobedesignated', 'local_crea')),
-        ];
-        $vals = [];
-        foreach ($who as $kind => $person) {
-            $vals[] = [
-                'label' => get_string('eval_validate_' . $kind, 'local_crea'),
-                'hint' => $missing ? get_string('eval_hint_missing', 'local_crea', $person)
-                    : get_string('eval_hint_later', 'local_crea', $person),
-                'review' => $missing,
-            ];
-        }
+        $validation = $this->validation->component('evaluation', 'eval_hint_missing');
         $columns = [];
         foreach (evaluation::objectives((int)$this->project->id) as $objective) {
             $columns[$objective['uuid']] = self::column_key($objective);
@@ -691,7 +665,7 @@ final class ficha {
                 'at' => userdate((int)$act->timecreated, get_string('strftimedatetimeshort', 'langconfig')),
             ];
         }
-        return ['vals' => $vals, 'log' => $log, 'haslog' => (bool)$log, 'nlog' => count($log),
+        return $validation + ['log' => $log, 'haslog' => (bool)$log, 'nlog' => count($log),
             'more' => $more ? get_string('eval_log_more', 'local_crea', count($log)) : ''];
     }
 
@@ -772,7 +746,7 @@ final class ficha {
                 'produrl' => $stage === 'prod' ? $this->url(['tab' => 'prod'])->out(false) : '',
             ];
         } else if ($stage === 'review') {
-            $context['review'] = $this->review($m);
+            $context['review'] = $this->review($m, (string)($focus['show'] ?? ''));
         } else {
             $context['guide'] = ['modules' => [$this->design('guide')['modules'][$m['n'] - 1]]];
         }
@@ -815,7 +789,7 @@ final class ficha {
             'typology' => $m['typology'] ? get_string('typology_' . $m['typology'], 'local_crea')
                 : get_string('typology_none', 'local_crea'),
             'state' => get_string('design_state_' . $state, 'local_crea'),
-            'statecls' => ['ok' => 'ok', 'rev' => 'warn', 'dev' => 'warn', 'none' => ''][$state],
+            'statecls' => ['ok' => 'ok', 'rev' => 'warn', 'chg' => 'warn', 'dev' => 'warn', 'none' => ''][$state],
             'statement' => $m['statement'] ?? get_string('ficha_m_nostatement', 'local_crea'),
             'hashours' => $hours !== null,
             'hours' => $hours !== null ? self::hours($hours) : '',
@@ -834,7 +808,8 @@ final class ficha {
                 ['label' => get_string('ficha_m_t_res', 'local_crea'), 'value' => '0',
                     'action' => get_string('ficha_m_t_res_go', 'local_crea'),
                     'url' => $this->url(['m' => $m['key'], 'stage' => 'res'])->out(false)],
-                ['label' => get_string('ficha_m_t_conf', 'local_crea'), 'value' => '0/2',
+                ['label' => get_string('ficha_m_t_conf', 'local_crea'),
+                    'value' => count($this->validation->module_state($m)['conf'] ?? []) . '/2',
                     'action' => get_string('ficha_m_t_conf_go', 'local_crea'),
                     'url' => $this->url(['m' => $m['key'], 'stage' => 'review'])->out(false)],
                 ['label' => get_string('ficha_m_t_obs', 'local_crea'), 'value' => '0',
@@ -1074,24 +1049,30 @@ final class ficha {
     }
 
     /**
-     * «Validaciones» of a module, in consultation (the acts arrive in S16 and S17).
+     * «Decisiones de validación» of the project (P6 decisions).
      *
-     * @param array $m
+     * @param bool $panel Whether they are the panel of the page.
      * @return array
      */
-    private function review(array $m): array {
-        $expert = $this->row['expert'] ?: get_string('tobeassigned', 'local_crea');
-        $supervisor = $this->row['supervisor'] ?: get_string('tobedesignated', 'local_crea');
-        return [
-            'version' => (int)$m['version'],
-            'summary' => get_string('ficha_m_review_summary', 'local_crea', $m['hours'] !== null ? self::hours($m['hours']) : '—'),
-            'conf' => [
-                ['label' => get_string('ficha_m_conf_disc', 'local_crea'),
-                    'detail' => get_string('ficha_m_conf_disc_d', 'local_crea', $expert)],
-                ['label' => get_string('ficha_m_conf_ped', 'local_crea'),
-                    'detail' => get_string('ficha_m_conf_ped_d', 'local_crea', $supervisor)],
-            ],
-        ];
+    public function decisions(bool $panel = false): array {
+        $this->decisionsshown = $this->decisionsshown || $panel;
+        return $this->validation->decisions($this->modules);
+    }
+
+    /**
+     * «Validaciones y observaciones» of a module (P6 module_review, RF-C03-007).
+     *
+     * @param array $m
+     * @param string $show Region shown without JavaScript: consist or versions.
+     * @return array
+     */
+    private function review(array $m, string $show): array {
+        return $this->validation->module_review(
+            $m,
+            $this->module_title($m),
+            $this->url(['m' => $m['key'], 'stage' => 'review']),
+            $show
+        );
     }
 
     /**
@@ -1157,14 +1138,14 @@ final class ficha {
     }
 
     /**
-     * State of the design of a module. Until a version is presented (S16) a module has no approved
-     * or returned design: with activities it is «En diseño», without them «Sin iniciar».
+     * State of the design of a module (P6 MED), read from its versions (S16): «Sin iniciar», «En diseño»,
+     * «Diseño en revisión», «Requiere revisión» after a change, or «Diseño aprobado».
      *
      * @param array $m
-     * @return string none, dev, rev or ok.
+     * @return string none, dev, rev, chg or ok.
      */
     private function design_state(array $m): string {
-        return $m['id'] && act::count((int)$m['id']) > 0 ? 'dev' : 'none';
+        return $this->validation->design_state($m);
     }
 
     /**
@@ -1243,7 +1224,8 @@ final class ficha {
                 'design_orientation_modal' => 'local_crea', 'design_page_new' => 'local_crea', 'design_page_edit' => 'local_crea',
                 'design_activity_new' => 'local_crea', 'design_save' => 'local_crea',
                 'eval_contrib' => 'local_crea', 'guide_general_modal' => 'local_crea', 'res_modal' => 'local_crea',
-                'res_add_button' => 'local_crea'] as $key => $component
+                'res_add_button' => 'local_crea', 'val_present_title' => 'local_crea', 'val_present_button' => 'local_crea',
+                'val_decide_save' => 'local_crea', 'val_conf_save' => 'local_crea'] as $key => $component
         ) {
             $str[$key] = get_string($key, $component);
         }
@@ -1298,8 +1280,13 @@ require(['core/notification', 'core_form/modalform', 'core/toast', 'core/modal']
         'local_crea-contrib': ['contributions_form', 'eval_contrib', 'eval_contrib'],
         'local_crea-pres': ['presentation_form', '', ''],
         'local_crea-gori': ['guide_form', 'guide_general_modal', 'guide_general_modal'],
-        'local_crea-need': ['need_form', 'res_modal', 'res_modal']
+        'local_crea-need': ['need_form', 'res_modal', 'res_modal'],
+        'local_crea-present': ['present_form', 'val_present_title', 'val_present_title'],
+        'local_crea-decide': ['decide_form', '', ''],
+        'local_crea-conf': ['conformity_form', '', '']
     };
+    var saves = {'local_crea-need': 'res_add_button', 'local_crea-present': 'val_present_button',
+        'local_crea-decide': 'val_decide_save', 'local_crea-conf': 'val_conf_save'};
     var escape = function(value) {
         return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     };
@@ -1316,9 +1303,11 @@ require(['core/notification', 'core_form/modalform', 'core/toast', 'core/modal']
             formClass: 'local_crea\\\\form\\\\' + spec[0],
             args: {projectid: root.dataset.projectid, revision: root.dataset.revision,
                 module: button.dataset.module || root.dataset.module,
-                activity: button.dataset.activity || '', page: button.dataset.page || '', moment: button.dataset.moment || ''},
+                activity: button.dataset.activity || '', page: button.dataset.page || '', moment: button.dataset.moment || '',
+                role: button.dataset.role || '', version: button.dataset.version || '', kind: button.dataset.kind || '',
+                need: button.dataset.need || ''},
             modalConfig: {title: title, large: true},
-            saveButtonText: button.dataset.action === 'local_crea-need' ? S.res_add_button : S.design_save,
+            saveButtonText: S[saves[button.dataset.action] || 'design_save'],
             returnFocus: button
         });
         form.addEventListener(form.events.FORM_SUBMITTED, function(ev) {
@@ -1355,6 +1344,14 @@ require(['core/notification', 'core_form/modalform', 'core/toast', 'core/modal']
         } else if (forms[action]) {
             e.preventDefault();
             openForm(button);
+        } else if (action === 'local_crea-region') {
+            // Consistency, versions and decisions in a dialogue (P6); without JavaScript the link opens them in the page.
+            var shown = root.querySelector('section[data-region="' + button.dataset.target + '"]');
+            if (shown) {
+                e.preventDefault();
+                Modal.create({title: escape(shown.dataset.title), body: shown.innerHTML, large: true, show: true,
+                    removeOnClose: true, returnElement: button});
+            }
         } else if (action === 'local_crea-preview') {
             // The student view in a dialogue (P5 preview_pres); without JavaScript the link opens it as a page.
             var region = root.querySelector('[data-region="local_crea-preview"]');

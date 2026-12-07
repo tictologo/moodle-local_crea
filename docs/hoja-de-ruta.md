@@ -57,8 +57,8 @@ Si hay retraso, primero sale del MVP el cambio de estructura (S18) y luego el es
 | Sáb 12 | S12 | Módulos y Explora | F6 | Completada (PR 19, fusionada en 34810cc) |
 | Sáb 12 | S13 | Comparte y Demuestra | F6 | Completada (PR 20, fusionada en d8ba9c5) |
 | Dom 13 | S14 | Matriz evaluativa 80/20 | F6 | Completada (PR 21, fusionada en ab38cf5) |
-| Dom 13 | S15 | Presentación de 5 páginas, guía y recursos generales | F6 | Completada (PR 22 abierta con los ajustes de Codex; pendiente de visto bueno) |
-| Dom 13 | S16 | Presentar versión y validaciones de experto y supervisor | F6 | Pendiente |
+| Dom 13 | S15 | Presentación de 5 páginas, guía y recursos generales | F6 | Completada (PR 22, fusionada en b66d8d1) |
+| Dom 13 | S16 | Presentar versión y validaciones de experto y supervisor | F6 | En curso |
 | Lun 14 | S17 | Observaciones, bloqueos y cambios con impacto | F6 | Pendiente |
 | Lun 14 | S18 | Cambio de estructura con contenido | F6 | Pendiente |
 | Lun 14 | S19 | Pendientes, avisos y recordatorios con escalamiento | F6 | Pendiente |
@@ -96,7 +96,7 @@ Regla de Alejandro (6 dic 2026): la sesión que cierra un punto entrega a Alejan
 | S7 | Antigravity | Centro de dirección frente a P1 y P2, por función | Cerrada (PR 12 y 13) |
 | S9 | Codex | Centro de dirección y adaptador de Syllabus (S4–S9) | Cerrada (PR 14) |
 | S10 | Antigravity | Syllabus, plantillas y ficha frente a P3 | Cerrada (PR 17) |
-| S15 | Codex | Diseño instruccional (S10–S15) | Ajustes aplicados en la PR 22 (informe en la PR 23); se cierra al fusionar |
+| S15 | Codex | Diseño instruccional (S10–S15) | Cerrada (PR 23) |
 | S18 | Codex | Validaciones, observaciones y cambio de estructura, aislado (S16–S18) | Pendiente |
 | F7 | Codex y Antigravity | Revisión final de seguridad y pasada final de interfaz | Pendiente |
 
@@ -119,6 +119,7 @@ Más reciente primero. Horas en Bogotá.
 
 | Fecha | Fase | Avance | Quién |
 | --- | --- | --- | --- |
+| 7 dic 2026, 18:10 | F6 | S15 fusionada: [PR 23](https://github.com/tictologo/moodle-local_crea/pull/23) (informe de Codex, 22de887) y [PR 22](https://github.com/tictologo/moodle-local_crea/pull/22) en `main` (b66d8d1, squash, 18:08) con CI en verde en las cuatro celdas más `syllabus-contract` (head db93ff3) y visto bueno de Alejandro. Revisión de Codex S10–S15 cerrada. Empieza S16 (presentar versión y validaciones de experto y supervisor, P6). Próximo punto externo: Codex aislado al cerrar S18. | Claude Code |
 | 7 dic 2026, 18:30 | F6 | Revisión de Codex S10–S15 recibida ([PR 23](https://github.com/tictologo/moodle-local_crea/pull/23), `docs/revisiones/codex/2026-12-07-revision-s10-s15.md`): 0 bloqueantes, 2 mayores, 4 menores. Corregidos en la [PR 22](https://github.com/tictologo/moodle-local_crea/pull/22): H1 columna de objetivo esencial retirado (no cuenta, bloquea, solo baja), H2 validación estricta de `weight`, H3 `materialize` solo con el grant del inicio o en la actualización, H4/H5 registro por lotes con los 50 cambios pertinentes y matriz con aportes en una lectura, H6 negativas de suspensión, asignación vencida, doble envío y exportación de acto de diseño. Versión 2026120713 / 0.4.12 sin cambio de esquema. Decisiones S15-6 a S15-10. Local: 194 PHPUnit en verde, phpcs limpio. Pendiente: CI en verde y visto bueno de Alejandro para fusionar las PR 22 y 23. | Claude Code |
 | 7 dic 2026, 17:35 | F6 | S15 completada en código: [PR 22](https://github.com/tictologo/moodle-local_crea/pull/22) «Presentación, guía y recursos generales», head 20c3b92 (rama `claude/project-thread-d1eg7n`, base `main`), abierta y no fusionada. Tablas `local_crea_component` y `local_crea_need`, versión 2026120712 / 0.4.11 con paso de actualización; `transversal_service`; formularios de página, orientación y recurso general; espacios Presentación, Guía y Recursos generales con previsualización del estudiante. PA-C03-005A/B y PA-C03-006A/B; PA-C03-005A queda parcial (presentar a validación y construir llegan con S16 y C05). Pruebas locales de la sesión (Moodle 4.5.17, PostgreSQL 16; no repetidas en este cierre): 191 PHPUnit en verde, Behat sin JavaScript en verde en transversal, ficha, share_demonstrate, evaluation_matrix y explore, phpcs limpio. CI del head 20c3b92 consultada a las 17:35 en GitHub: 5 jobs; `syllabus-contract` en verde y las cuatro celdas Moodle (4.5 y 5.3 con PostgreSQL y MariaDB) en curso, sin verde todavía. Control-calidad: 0 bloqueantes, 0 mayores, 5 menores; los menores 1–4 corregidos en el segundo commit de la PR y el 5 es este cierre. Decisiones S15-1 a S15-5. Alejandro (7 dic, 17:09) fijó que la PR 22 no se fusiona hasta que Codex revise S10–S15 y se apliquen sus ajustes en la misma PR. Próximo punto de revisión externa: Codex aislado al cerrar S18. Traspaso: [docs/traspasos/2026-12-07-S15.md](traspasos/2026-12-07-S15.md). | Claude Code
 | 7 dic 2026, 17:00 | F6 | S14 fusionada: [PR 21](https://github.com/tictologo/moodle-local_crea/pull/21) en `main` (ab38cf5, squash, 16:50) con CI en verde en las cuatro celdas más `syllabus-contract` (head 9b10079) y visto bueno de Alejandro. Empieza S15 (presentación de cinco páginas, guía y recursos generales). | Claude Code |

@@ -49,7 +49,9 @@ $preview = (bool)optional_param('preview', 0, PARAM_BOOL);
 // After saving in a module, or coming from the matrix or the guide: the activity to show open, its inner section,
 // the page to highlight and the consolidated view it comes from (PA-C03-002A, PA-C03-003B).
 $focus = ['open' => optional_param('open', '', PARAM_ALPHANUMEXT), 'sub' => optional_param('sub', '', PARAM_ALPHA),
-    'hl' => optional_param('hl', '', PARAM_ALPHANUMEXT), 'from' => optional_param('from', '', PARAM_ALPHA)];
+    'hl' => optional_param('hl', '', PARAM_ALPHANUMEXT), 'from' => optional_param('from', '', PARAM_ALPHA),
+    // Without JavaScript the consistency, the versions and the decisions open in the page (P6).
+    'show' => optional_param('show', '', PARAM_ALPHA)];
 
 $PAGE->set_context($context);
 $PAGE->set_url(new moodle_url('/local/crea/project.php', ['id' => $id]));
@@ -88,6 +90,9 @@ if ($module !== null) {
     $stage = in_array($stage, $stages, true) ? $stage : $remembered;
     $SESSION->local_crea_stage[$id][$module['key']] = $stage;
     $body = $output->render_from_template('local_crea/ficha_module', $ficha->module_view($module, $stage, $focus));
+} else if ($focus['show'] === 'decisions') {
+    $body = $output->render_from_template('local_crea/validation_decisions', $ficha->decisions(true));
+    $body = html_writer::tag('h3', get_string('ficha_act_validation', 'local_crea'), ['id' => 'local-crea-decisions']) . $body;
 } else if ($tab === 'design') {
     $body = $output->render_from_template(
         'local_crea/ficha_design',

@@ -1,0 +1,31 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/validation_consist
+
+    Consistency of a version of a module and the needs it includes (P6 present_form, RF-C03-007).
+
+    Example context (json):
+    {"version": 1, "consist": [{"l": "Los tres momentos están especificados", "d": "Falta: Demuestra.", "ic": "✗", "icls": "no"}],
+     "needs": [{"id": "0a1b2c3d", "name": "Video", "type": "Video", "st": "Caracterizada"}], "hasneeds": true}
+}}
+<h5 class="local-crea-fh4">{{#str}} val_consist_h, local_crea, {{version}} {{/str}}</h5>
+<ul class="local-crea-conf">{{#consist}}<li><span class="local-crea-ico {{icls}}" aria-hidden="true">{{ic}}</span><div>{{l}}{{#d}}<small>{{d}}</small>{{/d}}</div></li>{{/consist}}</ul>
+<h5 class="local-crea-fh4">{{#str}} val_needs_h, local_crea {{/str}}</h5>
+{{#hasneeds}}<ul>{{#needs}}<li><b>{{id}}</b> · {{name}} · {{type}} — {{st}}</li>{{/needs}}</ul>{{/hasneeds}}
+{{^hasneeds}}<p class="local-crea-small">{{#str}} val_needs_empty, local_crea {{/str}}</p>{{/hasneeds}}
+<p class="local-crea-small mb-0">{{#str}} val_needs_rule, local_crea {{/str}}</p>

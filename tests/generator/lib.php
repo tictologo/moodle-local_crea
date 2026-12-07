@@ -447,16 +447,18 @@ class local_crea_generator extends component_generator_base {
     }
 
     /**
-     * General resource of a project (S15): a need without module.
+     * General resource of a project (S15): a need without module; with moduleid, a need of a module (S16).
      *
-     * @param array $record projectid, title; intention, typology, origin, placement.
+     * @param array $record projectid, title; intention, typology, origin, placement, moduleid, characterization.
      * @return stdClass
      */
     public function create_need(array $record): stdClass {
         global $DB;
         $now = time();
         $origin = (string)($record['origin'] ?? 'own');
-        $row = (object)['projectid' => (int)$record['projectid'], 'uuid' => \core\uuid::generate(), 'moduleid' => null,
+        $row = (object)['projectid' => (int)$record['projectid'], 'uuid' => \core\uuid::generate(),
+            'moduleid' => !empty($record['moduleid']) ? (int)$record['moduleid'] : null,
+            'characterization' => isset($record['characterization']) ? (string)$record['characterization'] : null,
             'activityid' => null, 'title' => (string)$record['title'],
             'intention' => (string)($record['intention'] ?? 'Propósito ficticio.'),
             'typology' => (string)($record['typology'] ?? 'video'), 'origin' => $origin,

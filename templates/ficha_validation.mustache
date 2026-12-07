@@ -21,8 +21,12 @@
     stay inactive with their reason and who gives each one; the record lists the changes with author and date.
 
     Example context (json):
-    {"vals": [{"label": "Validar disciplinar", "hint": "Corresponde a Ana · Experto.", "review": false}],
-     "log": [{"what": "Página «¿De qué se trata?» completada.", "by": "Sara", "at": "7/12/26, 10:00"}], "haslog": true, "nlog": 1, "more": ""}
+    {"vals": [{"role": "disc", "done": false, "label": "Validar disciplinar", "cls": "btn-secondary", "enabled": false,
+      "kind": "presentation", "title": "Emitir conformidad disciplinar", "hint": "Corresponde a Ana · Experto.", "review": false},
+      {"role": "ped", "done": true, "label": "Conformidad pedagógica", "who": "Andrés · 7/12/26, 10:00 · versión 1"}],
+     "prev": "", "log": [{"what": "Página «¿De qué se trata?» completada.", "by": "Sara", "at": "7/12/26, 10:00"}],
+     "haslog": true, "nlog": 1, "more": ""}
 }}
-<div class="local-crea-valid" aria-labelledby="local-crea-valh"><h5 id="local-crea-valh">{{#str}} eval_validation, local_crea {{/str}}</h5><div class="local-crea-vgrid">{{#vals}}<div><button type="button" class="btn btn-secondary" disabled>{{label}}</button><div class="local-crea-vhint">{{hint}}{{#review}}<br><a class="local-crea-lnk" href="#local-crea-missing">{{#str}} eval_review, local_crea {{/str}}</a>{{/review}}</div></div>{{/vals}}</div>
+<div class="local-crea-valid" aria-labelledby="local-crea-valh"><h5 id="local-crea-valh">{{#str}} eval_validation, local_crea {{/str}}</h5><div class="local-crea-vgrid">{{#vals}}<div>{{#done}}<span class="local-crea-st ok">{{label}}</span><span class="local-crea-vok">{{who}}</span>{{/done}}{{^done}}<button type="button" class="btn {{cls}}" data-action="local_crea-conf" data-role="{{role}}" data-kind="{{kind}}" data-title="{{title}}"{{^enabled}} disabled{{/enabled}}>{{label}}</button>{{#hint}}<div class="local-crea-vhint">{{hint}}{{#review}}<br><a class="local-crea-lnk" href="#local-crea-missing">{{#str}} eval_review, local_crea {{/str}}</a>{{/review}}</div>{{/hint}}{{/done}}</div>{{/vals}}</div>
+{{#prev}}<p class="local-crea-small mt-2 mb-0">{{prev}}</p>{{/prev}}
 {{#haslog}}<details class="local-crea-sub mt-3"><summary>{{#str}} eval_log, local_crea {{/str}} <small>{{nlog}}</small></summary><div class="local-crea-subin"><ul class="local-crea-log">{{#log}}<li>{{what}} <small>· {{by}} · {{at}}</small></li>{{/log}}</ul>{{#more}}<p class="small text-muted mb-0">{{more}}</p>{{/more}}</div></details>{{/haslog}}</div>
