@@ -298,7 +298,35 @@ class local_crea_generator extends component_generator_base {
             'timemodified' => $now,
         ];
         $row->id = $DB->insert_record('local_crea_module', $row);
+        // A started project took its modules from the essential objectives of its adopted source (S11-1): the
+        // objective is there too, so the matrix does not read the module as retired (S15-6).
+        $curricular = $this->adopted_source($projectid);
+        if (!$DB->record_exists('local_crea_objective', ['curricularid' => $curricular->id, 'uuid' => $row->objectiveuuid])) {
+            $DB->insert_record('local_crea_objective', (object)['curricularid' => $curricular->id,
+                'uuid' => $row->objectiveuuid, 'essential' => 1, 'statement' => (string)($row->title ?? $row->objectiveuuid),
+                'sortorder' => $order, 'provenance' => 'transcribed']);
+        }
         return $row;
+    }
+
+    /**
+     * The adopted source of a project; a minimal fictitious one is adopted when there is none.
+     *
+     * @param int $projectid
+     * @return stdClass
+     */
+    private function adopted_source(int $projectid): stdClass {
+        global $DB;
+        $curricular = $DB->get_record('local_crea_curricular', ['projectid' => $projectid, 'status' => 'adopted']);
+        if (!$curricular) {
+            $now = time();
+            $snapshot = '{}';
+            $curricular = (object)['projectid' => $projectid, 'version' => 1, 'origin' => 'manual', 'snapshot' => $snapshot,
+                'sha256' => hash('sha256', $snapshot), 'status' => 'adopted', 'timeadopted' => $now, 'timecreated' => $now,
+                'timemodified' => $now];
+            $curricular->id = (int)$DB->insert_record('local_crea_curricular', $curricular);
+        }
+        return $curricular;
     }
 
     /**
@@ -312,15 +340,7 @@ class local_crea_generator extends component_generator_base {
         global $DB;
 
         $projectid = (int)$record['projectid'];
-        $now = time();
-        $curricular = $DB->get_record('local_crea_curricular', ['projectid' => $projectid, 'status' => 'adopted']);
-        if (!$curricular) {
-            $snapshot = '{}';
-            $curricular = (object)['projectid' => $projectid, 'version' => 1, 'origin' => 'manual', 'snapshot' => $snapshot,
-                'sha256' => hash('sha256', $snapshot), 'status' => 'adopted', 'timeadopted' => $now, 'timecreated' => $now,
-                'timemodified' => $now];
-            $curricular->id = (int)$DB->insert_record('local_crea_curricular', $curricular);
-        }
+        $curricular = $this->adopted_source($projectid);
         $k = $DB->count_records('local_crea_objective', ['curricularid' => $curricular->id, 'essential' => 0]) + 1;
         $row = (object)['curricularid' => $curricular->id, 'uuid' => 't' . $k, 'essential' => 0,
             'statement' => (string)$record['statement'], 'sortorder' => $k, 'provenance' => 'transcribed'];
