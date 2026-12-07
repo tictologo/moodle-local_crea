@@ -1,6 +1,6 @@
 # Hoja de ruta · CREA MVP 0.5.0
 
-Actualizada: 7 dic 2026 (Bogotá). F1, F2 y F3 completadas (P1–P7 y T1 aprobados; S1–S3 fusionadas tras la revisión de seguridad de Codex). F4 · Centro de dirección en curso con S4.
+Actualizada: 7 dic 2026, 04:00 (Bogotá). F1, F2 y F3 completadas (P1–P7 y T1 aprobados; S1–S3 fusionadas tras la revisión de seguridad de Codex). F4 · Centro de dirección en curso: S4 completada con la PR 5 abierta, pendiente de fusión.
 
 Fuente de verdad del avance hacia la liberación 0.5.0 del 15 dic 2026. Plan aprobado: [CREA · Diagnóstico y plan de implementación](https://claude.ai/artifact/MH64oj8PvbaNdfnvLFRbCR). Desde S1 este archivo manda; el documento [CREA · Hoja de ruta y bitácora](https://claude.ai/artifact/AbmL6fdMonBpG9LJLrf3j4) queda como vista para Alejandro y se mantiene en sincronía.
 
@@ -46,7 +46,7 @@ Si hay retraso, primero sale del MVP el cambio de estructura (S18) y luego el es
 | Dom 6 | S1 | Esqueleto, CI 4.5+5.3, CLAUDE.md, AGENTS.md, fichas de etapa, docs/ | F3 | Completada |
 | Dom 6 | S2 | Ámbitos, habilitaciones, asignaciones e incompatibilidades | F3 | Completada (PR 2) |
 | Mié 9 | S3 | Actos inmutables, versiones y archivos | F3 | Completada (PR 3) |
-| Mié 9 | S4 | Iniciativa y programación desde ítems admitidos de Syllabus | F4 | En curso |
+| Mié 9 | S4 | Iniciativa y programación desde ítems admitidos de Syllabus | F4 | Completada (PR 5 abierta) |
 | Jue 10 | S5 | Vista Proyectos e indicadores | F4 | Pendiente |
 | Jue 10 | S6 | Compromisos, calendario hábil y reprogramación | F4 | Pendiente |
 | Jue 10 | S7 | Disponibilidad, decisiones, suspensión y cancelación | F4 | Pendiente |
@@ -119,6 +119,7 @@ Más reciente primero. Horas en Bogotá.
 
 | Fecha | Fase | Avance | Quién |
 | --- | --- | --- | --- |
+| 7 dic 2026, 04:00 | F4 | S4 completada: [PR 5](https://github.com/tictologo/moodle-local_crea/pull/5) «iniciativa y programación desde ítems admitidos de Syllabus», head b640fb9, abierta y pendiente de fusión. Dependencia de `local_syllabus` fijada en v1.1.0 (contrato 1.3.0) y adaptador en `classes/local/syllabus/`; sincronización idempotente con tarea, ad hoc y CLI (`cli/reconcile_syllabus.php`); ítems sin ámbito único quedan en la lista del administrador; usuario de servicio configurable en ajustes (`local_crea/serviceuser`); `project_service` registra, guarda y programa con mínimos (PA-C01-002B conserva el borrador); hooks de acceso y estado con prioridad 0 tras el proveedor simulado; tablas `commitment` y `dependency`; actualización 2026120700 / 0.4.0; privacidad completa. Pruebas: 79 PHPUnit en local (Moodle 4.5 + PostgreSQL 16 con Syllabus instalado, reportado por la sesión). PA cubiertas: PA-C01-001A/B, PA-C01-002A/B y negativas PA-X-001B y PA-X-002B. CI en verde en el head b640fb9 en las cuatro celdas (4.5/8.1/PostgreSQL, 4.5/8.3/MariaDB, 5.3/8.4/PostgreSQL, 5.3/8.4/MariaDB) más `syllabus-contract`. Revisión `control-calidad`: 0 bloqueantes, 0 mayores, 10 menores; corregidos en S4-11 y el resto aceptado o aplazado. Decisiones S4-1 a S4-11 en `docs/decisiones.md`. Hallazgo: Syllabus rechaza usuarios `nologin` en `get_admissions`/`get_admitted`; la cuenta de servicio debe pasar a autenticación manual con contraseña aleatoria (acción pedida a Alejandro, S4-2). El asistente «Registrar iniciativa» de P1 pasa a S5 con la vista Proyectos (S4-9). Traspaso: `docs/traspasos/2026-12-07-S4.md`. | Claude Code |
 | 6 dic 2026, 15:10 | F3 | Revisión de Codex S1–S3 ([PR 4](https://github.com/tictologo/moodle-local_crea/pull/4)): 1 bloqueante y 6 mayores, corregidos en la PR 3 con pruebas (S3-10 a S3-13). Alejandro resolvió DT-6: se conserva toda la información (S3-14). Fusión autorizada por Alejandro con CI en verde. | Claude Code |
 | 6 dic 2026, 14:55 | F3 | [PR 3](https://github.com/tictologo/moodle-local_crea/pull/3) fusionada en `main` (feda716) con CI en verde y confirmación de Alejandro, después de la revisión de Codex S1–S3 (PR 4). F3 · Base segura completada: toda petición pasa por la política y una URL directa sin autoridad se rechaza. | Claude Code |
 | 6 dic 2026, 14:15 | F3 | S3 completada: [PR 3](https://github.com/tictologo/moodle-local_crea/pull/3) «versiones fijas, archivos con huella y descargas por la política de acceso». Tablas `local_crea_version` y `local_crea_file` (0.3.0, upgrade 2026120602); `evidence/snapshot`, `file_store` y `file_access`; `local_crea_pluginfile()` en `lib.php`; privacidad de versiones y archivos (solo borra borradores nunca citados, DT-6). 57 pruebas PHPUnit con 1088 aserciones en local (Moodle 4.5.17 + PostgreSQL 16). PA cubiertas: PA-X-002A/B, PA-X-003A/B, PA-X-009A/B, PA-X-010A/B y la puerta de la etapa 0 (URL directa sin autoridad rechazada, `file_access_test`). CI en verde en el head b562deb en las cuatro celdas (4.5/8.1/PostgreSQL, 4.5/8.3/MariaDB, 5.3/8.4/PostgreSQL, 5.3/8.4/MariaDB) más `syllabus-contract`. Revisión `control-calidad` atendida en el commit 4d2ee84 (borradores solo para su autor, un acto `file_altered` por archivo, citar con objeto, idempotencia con nombre, choque de índice tratado como stale, privacidad antes que bytes). Decisiones S3-1 a S3-9. Pendiente de fusión: revisión de Codex S1–S3 y sus ajustes (decisión de Alejandro, 6 dic 14:01). Abiertos: `snapshot::present` no verifica que el objeto sea del proyecto (lo hará el servicio que llame, S12–S16); tipo de archivo validado por extensión; phpmd con `continue-on-error` desde S1. Traspaso: `docs/traspasos/2026-12-06-S3.md` (pendiente de escribir por la sesión). | Claude Code |
@@ -145,6 +146,7 @@ Detalle, alternativas y pruebas en `docs/decisiones.md`.
 
 | ID | Fecha | Decisión | Qué cambia frente a la especificación CREA 1.0 o el prototipo V2.33 | Estado |
 | --- | --- | --- | --- | --- |
+| S4-9 | 7 dic | El asistente «Registrar iniciativa» de P1 y sus Behat pasan de S4 a S5, junto con la vista Proyectos | S4 entrega dominio, integración y PHPUnit de PA-C01-001A/B y 002A/B; la interfaz se codifica en S5 donde está su botón (no se crea una página provisional sin prototipo) | Registrada |
 | P4 | 5 dic | Los prototipos siguen V2.33 tan fielmente como se pueda; librerías embebidas | Los prototipos no rediseñan la interfaz: conservan códigos, textos, modales y columnas de V2.33 | Aprobada |
 | P3 | 5 dic | Trabajo secuencial: prototipos P1–P7 y diseño técnico antes de cualquier código | El desarrollo arranca el 8 dic y se comprime a 22 sesiones (S1–S22) | Aprobada |
 | P2 | 5 dic | Ningún código de interfaz sin su prototipo aprobado | Se agrega la Puerta de interfaces | Aprobada |
