@@ -165,6 +165,10 @@ final class decision_service {
                 if ($project->mgmtstate !== 'active') {
                     throw new rule_exception('paused');
                 }
+                // Whoever reports a mismatch never decides it, even when also leader of the scope (D6, S10-8).
+                if (in_array($decision->kind, self::LEADER_KINDS, true) && (int)$decision->proposerid === $grant->userid) {
+                    throw new rule_exception('selfdecide');
+                }
                 $status = $authorize ? 'authorized' : 'rejected';
                 self::close($decision, $status, $grant, $reason);
                 act_log::record($grant->act_fields() + [

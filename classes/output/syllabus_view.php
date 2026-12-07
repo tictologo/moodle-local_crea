@@ -64,8 +64,9 @@ final class syllabus_view {
         $this->adopted = cur::adopted((int)$project->id);
         $this->draft = cur::draft((int)$project->id);
         $this->editable = access_service::can('adopt_source', (int)$project->id, 0, $userid);
-        if ($project->origin === 'syllabus') {
-            // Also after adopting: a later version fixed in Syllabus is offered, never applied (RF-C02-003).
+        if ($project->origin === 'syllabus' && $this->editable) {
+            // Only the DI who can adopt reads Syllabus from here (S10-8). Also after adopting: a later
+            // version fixed in Syllabus is offered, never applied (RF-C02-003).
             $this->package = cur::latest_package($project, $userid);
         }
     }

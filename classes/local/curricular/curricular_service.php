@@ -414,6 +414,10 @@ final class curricular_service {
         if ($project->origin !== 'syllabus' || (int)$project->requestitemid <= 0) {
             throw new rule_exception('notsyllabus');
         }
+        if (self::mismatch_pending($projectid)) {
+            // A reported mismatch is decided by the leader before the DI adopts anything (S10-8).
+            throw new rule_exception('mismatchpending');
+        }
         $requestitemid = (int)$project->requestitemid;
         // The latest version: if Syllabus fixed another one since the DI reviewed it, the DI reviews again.
         $copy = self::read_package($requestitemid, 0, $grant->userid);
@@ -598,6 +602,8 @@ final class curricular_service {
                 $row->snapshot = canonical_json::encode(['document' => self::document_of($previous), 'fields' => $fields]);
                 $row->sha256 = hash('sha256', $row->snapshot);
                 $row->status = 'adopted';
+                // The template in force, which may have changed since the previous version (S10-8).
+                $row->templateid = (int)$project->templateid;
                 $row->reason = $reason;
                 $row->scopenote = canonical_json::encode(['kind' => 'correction', 'field' => $field]);
                 $row->adoptedby = $grant->userid;
@@ -907,6 +913,8 @@ final class curricular_service {
                     'removed' => true];
             }
         }
+        // Explicit flags: a value such as «0» is still a value in Mustache (S10-8).
+        $rows = array_map(fn($r) => $r + ['hasbefore' => $r['before'] !== '', 'hasafter' => $r['after'] !== ''], $rows);
         return ['rows' => $rows, 'modules' => $modules, 'affected' => $affected];
     }
 

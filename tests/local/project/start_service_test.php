@@ -184,17 +184,36 @@ final class start_service_test extends \advanced_testcase {
         $this->assertSame(['people'], start_service::failing($this->f->project()));
         $DB->set_field('local_crea_assignment', 'timeend', 0, ['id' => $this->f->assignments['supervisor']->id]);
 
+        // A holder whose functions became incompatible does not count (RN-005, S10-8).
+        $this->getDataGenerator()->get_plugin_generator('local_crea')->create_assignment(['projectid' => $projectid,
+            'userid' => $this->f->users['di']->id, 'func' => 'expert']);
+        $conditions = start_service::conditions($this->f->project());
+        $this->assertFalse($conditions['people']['pass']);
+        $DB->set_field('local_crea_assignment', 'timeend', time() - 1, ['projectid' => $projectid,
+            'userid' => $this->f->users['di']->id, 'func' => 'expert']);
+        $this->assertSame([], start_service::failing($this->f->project()));
+
         // Nothing started by itself although the planned start passed.
         $this->assertSame('programmed', $this->f->project()->status);
         $this->assertSame(0, (int)$this->f->project()->timestarted);
         $this->assertSame(0, $DB->count_records('local_crea_act', ['projectid' => $projectid,
             'action' => 'start_development']));
 
+        $old = $this->revision();
         $form = new start_form(null, null, 'post', '', [], true, start_form::mock_ajax_submit([
-            'projectid' => $projectid, 'revision' => $this->revision()]), true);
+            'projectid' => $projectid, 'revision' => $old]), true);
         $this->assertTrue($form->is_validated());
         $form->process_dynamic_submission();
         $this->assertSame('development', $this->f->project()->status);
+        // A second submission with the same revision changes nothing (RN-008).
+        try {
+            start_service::start($projectid, $old);
+            $this->fail('A repeated start must be refused');
+        } catch (access_denied | rule_exception $e) {
+            $this->assertTrue(true);
+        }
+        $this->assertSame(1, $DB->count_records('local_crea_act', ['projectid' => $projectid,
+            'action' => 'start_development']));
     }
 
     /**

@@ -538,7 +538,10 @@ final class source_versions_test extends \advanced_testcase {
 
     /**
      * The DI reports that the package does not correspond: a pending request to the leader of the scope,
-     * not repeated, that blocks the start and that the leader decides.
+     * not repeated, that blocks the start and that the leader decides. The DI who is also leader does not
+     * decide their own report, and nothing is adopted while it is pending.
+     *
+     * Criterios: PA-C02-001B.
      *
      * @covers \local_crea\local\curricular\curricular_service
      * @covers \local_crea\local\decision\decision_service
@@ -555,7 +558,10 @@ final class source_versions_test extends \advanced_testcase {
             $this->revision(),
             ''
         )));
-        $id = curricular_service::report_mismatch($projectid, $this->revision(), 'El código no coincide (ficticio).');
+        $old = $this->revision();
+        $id = curricular_service::report_mismatch($projectid, $old, 'El código no coincide (ficticio).');
+        // A second submission of the same form is refused (RN-008, S10-8).
+        $this->assertSame('stale', $this->rule(fn() => curricular_service::report_mismatch($projectid, $old, 'Doble envío.')));
         $this->assertTrue(curricular_service::mismatch_pending($projectid));
         $this->assertSame('mismatchpending', $this->rule(fn() => curricular_service::report_mismatch(
             $projectid,
@@ -564,9 +570,22 @@ final class source_versions_test extends \advanced_testcase {
         )));
         $decision = $DB->get_record('local_crea_decision', ['id' => $id]);
         $this->assertSame('program', decision_service::deciding_action($decision));
+        // Nothing is adopted while the leader has not decided (S10-8).
+        $this->assertSame('mismatchpending', $this->rule(fn() => curricular_service::adopt_package(
+            $projectid,
+            $this->revision(),
+            1,
+            (int)$this->template->id,
+            true
+        )));
+        // The DI who is also leader of the scope does not decide their own report (D6, S10-8).
+        $this->crea()->create_enablement(['scopeid' => $this->f->scopea->id, 'userid' => $this->f->users['di']->id,
+            'func' => 'leader']);
+        $this->assertSame('selfdecide', $this->rule(fn() => decision_service::decide($id, $this->revision(), true, 'Motivo.')));
+        $this->assertSame('pending', $DB->get_field('local_crea_decision', 'status', ['id' => $id]));
 
         // Neither the DI nor the supervisor decides it; the leader does, and nothing else changes.
-        foreach (['di', 'supervisor'] as $who) {
+        foreach (['expert', 'supervisor'] as $who) {
             $this->setUser($this->f->users[$who]);
             try {
                 decision_service::decide($id, $this->revision(), true, 'Motivo.');
@@ -581,6 +600,49 @@ final class source_versions_test extends \advanced_testcase {
         $this->assertSame('programmed', $this->f->project()->status);
         $this->assertSame('active', $this->f->project()->mgmtstate);
         $this->assertFalse(curricular_service::mismatch_pending($projectid));
+    }
+
+    /**
+     * Every act of the session refuses a revision that changed meanwhile, so that a second submission of the
+     * same form does nothing (RN-008, S10-8).
+     *
+     * Criterios: PA-C02-003A, PA-C02-005A.
+     *
+     * @covers \local_crea\local\curricular\curricular_service
+     */
+    public function test_stale_revision(): void {
+        global $DB;
+        $this->manual_v1();
+        $projectid = (int)$this->f->project->id;
+        $old = $this->revision();
+        curricular_service::correct_transcription($projectid, $old, 'credits', '3', 'Error de copia (ficticio).');
+        $this->assertSame('stale', $this->rule(fn() => curricular_service::correct_transcription(
+            $projectid,
+            $old,
+            'credits',
+            '4',
+            'Doble envío.'
+        )));
+        $versions = $DB->count_records('local_crea_curricular', ['projectid' => $projectid]);
+        $this->assertSame('stale', $this->rule(fn() => curricular_service::new_document($projectid, $old, [
+            'docversion' => 'v2 (ficticia)', 'docdate' => time(), 'scope' => 'course', 'reason' => 'Motivo.',
+            'draftitemid' => $this->draft_pdf('Syllabus_ficticio_v2.pdf')])));
+        $other = $this->crea()->create_template(['version' => 2, 'status' => 'published']);
+        $this->assertSame('stale', $this->rule(fn() => curricular_service::adopt_other_template(
+            $projectid,
+            $old,
+            (int)$other->id,
+            'all',
+            'Motivo.'
+        )));
+        $this->assertSame($versions, $DB->count_records('local_crea_curricular', ['projectid' => $projectid]));
+        $this->assertSame((int)$this->template->id, (int)$this->f->project()->templateid);
+
+        // The correction keeps the template in force, also after another template was adopted.
+        $rev = $this->revision();
+        curricular_service::adopt_other_template($projectid, $rev, (int)$other->id, 'all', 'Plantilla nueva (ficticia).');
+        $fixed = curricular_service::correct_transcription($projectid, $this->revision(), 'credits', '4', 'Ficticio.');
+        $this->assertSame((int)$other->id, (int)$fixed->templateid);
     }
 
     /**

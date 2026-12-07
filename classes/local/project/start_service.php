@@ -16,6 +16,7 @@
 
 namespace local_crea\local\project;
 
+use local_crea\local\access\access_service;
 use local_crea\local\access\grant;
 use local_crea\local\access\incompatibility as inc;
 use local_crea\local\access\rule_exception;
@@ -52,8 +53,17 @@ final class start_service {
 
         $missing = [];
         foreach ([inc::DI, inc::EXPERT, inc::SUPERVISOR] as $func) {
-            if (!project_service::holder($projectid, (int)$project->scopeid, $func)) {
+            $holder = project_service::holder($projectid, (int)$project->scopeid, $func);
+            if (!$holder) {
                 $missing[] = get_string('func_' . $func, 'local_crea');
+                continue;
+            }
+            // Incompatibilities are read again at the start, as at every act (RN-005, RN-008).
+            $current = access_service::current_assignments($projectid, (int)$holder->userid);
+            $funcs = array_map(fn($a) => $a->func, $current);
+            $combined = (bool)array_filter($current, fn($a) => !empty($a->combined) && trim((string)$a->competence) !== '');
+            if (inc::check($funcs, $combined) !== null) {
+                $missing[] = get_string('start_incompatible', 'local_crea', get_string('func_' . $func, 'local_crea'));
             }
         }
         $conditions['people'] = ['pass' => !$missing, 'a' => implode(', ', $missing)];

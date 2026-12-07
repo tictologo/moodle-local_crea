@@ -42,8 +42,8 @@
     {{#rows}}
         <tr>
             <td data-label="{{#str}} cur_cmp_element, local_crea {{/str}}">{{element}}</td>
-            <td data-label="{{#str}} cur_cmp_old, local_crea, {{old}} {{/str}}">{{#before}}<del>{{before}}</del>{{/before}}{{^before}}—{{/before}}</td>
-            <td data-label="{{#str}} cur_cmp_new, local_crea, {{new}} {{/str}}">{{#after}}<ins>{{after}}</ins>{{/after}}{{^after}}—{{/after}}</td>
+            <td data-label="{{#str}} cur_cmp_old, local_crea, {{old}} {{/str}}">{{#hasbefore}}<del>{{before}}</del>{{/hasbefore}}{{^hasbefore}}—{{/hasbefore}}</td>
+            <td data-label="{{#str}} cur_cmp_new, local_crea, {{new}} {{/str}}">{{#hasafter}}<ins>{{after}}</ins>{{/hasafter}}{{^hasafter}}—{{/hasafter}}</td>
         </tr>
     {{/rows}}
     </tbody>
