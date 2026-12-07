@@ -505,7 +505,6 @@ final class curricular_service {
      * What blocks the start of development on the curricular side (PA-C02-001B): S10 asks it before
      * «Iniciar desarrollo».
      *
-     * @param int $projectid
      * A fixed copy that no longer matches its fingerprint blocks as much as a missing one: the record is
      * kept and shown with a diagnosis, never regenerated (S9-10).
      *
