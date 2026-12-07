@@ -44,9 +44,10 @@ $tab = optional_param('tab', 'sum', PARAM_ALPHA);
 $key = optional_param('m', '', PARAM_TEXT);
 $stage = optional_param('stage', '', PARAM_ALPHA);
 $space = optional_param('space', 'pres', PARAM_ALPHA);
-// After saving in a module: the lesson to show open, its inner section and the page to highlight (PA-C03-002A).
+// After saving in a module, or coming from the matrix or the guide: the activity to show open, its inner section,
+// the page to highlight and the consolidated view it comes from (PA-C03-002A, PA-C03-003B).
 $focus = ['open' => optional_param('open', '', PARAM_ALPHANUMEXT), 'sub' => optional_param('sub', '', PARAM_ALPHA),
-    'hl' => optional_param('hl', '', PARAM_ALPHANUMEXT)];
+    'hl' => optional_param('hl', '', PARAM_ALPHANUMEXT), 'from' => optional_param('from', '', PARAM_ALPHA)];
 
 $PAGE->set_context($context);
 $PAGE->set_url(new moodle_url('/local/crea/project.php', ['id' => $id]));

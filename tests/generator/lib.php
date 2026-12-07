@@ -302,9 +302,10 @@ class local_crea_generator extends component_generator_base {
     }
 
     /**
-     * Create a lesson or activity of a module (S12). Hours in hours; moment explore by default.
+     * Create a lesson or activity of a module (S12, S13). Hours in hours; moment explore by default.
      *
-     * @param array $record moduleid, title; moment, modkind, intention, hours, orientation, sortorder.
+     * @param array $record moduleid, title; moment, modkind, intention, hours, orientation, modality, evaluative,
+     *                      criteria, weight (percentage points to the essential objective of the module), sortorder.
      * @return stdClass
      */
     public function create_activity(array $record): stdClass {
@@ -324,13 +325,21 @@ class local_crea_generator extends component_generator_base {
             'intention' => (string)($record['intention'] ?? 'Intención ficticia.'),
             'hours' => (int)round((float)($record['hours'] ?? 1) * 100),
             'orientation' => $record['orientation'] ?? null,
+            'modality' => isset($record['modality']) && $record['modality'] !== '' ? (string)$record['modality'] : null,
             'evaluative' => (string)($record['evaluative'] ?? 'none'),
+            'criteria' => isset($record['criteria']) && $record['criteria'] !== '' ? (string)$record['criteria'] : null,
             'sortorder' => $order,
             'status' => 'active',
             'timecreated' => $now,
             'timemodified' => $now,
         ];
         $row->id = $DB->insert_record('local_crea_activity', $row);
+        // The contribution to the essential objective of the module, in percentage points (S13).
+        if (!empty($record['weight'])) {
+            $DB->insert_record('local_crea_contribution', (object)['activityid' => $row->id,
+                'objectiveuuid' => (string)$DB->get_field('local_crea_module', 'objectiveuuid', ['id' => $moduleid]),
+                'weight' => (int)round((float)$record['weight'] * 100), 'timecreated' => $now, 'timemodified' => $now]);
+        }
         return $row;
     }
 
