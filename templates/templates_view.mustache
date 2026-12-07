@@ -1,0 +1,112 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/templates_view
+
+    «Versiones de plantillas institucionales» (P3, UI-C02-002): development prepares, the leader publishes or
+    withdraws; no project changes its template by it (RN-029).
+
+    Example context (json):
+    {
+        "scopeid": 1, "scopename": "Ámbito de ejemplo", "severalscopes": false, "scopes": [], "action": "https://example.com",
+        "hasfamilies": true,
+        "families": [{"idnumber": "FAM-1", "name": "Familia de ejemplo",
+            "versions": [{"id": 2, "version": 2, "package": "PKG-2", "hash": "41ab…07c3", "sha256": "41ab07c3", "intact": true,
+                "statuscls": "local-crea-pill-green", "statustext": "Publicada", "publines": ["Persona · 20 nov 2026", "Acta 1"],
+                "used": {"count": 1, "label": "proyecto", "list": "COD-001", "others": ""}, "canpublish": false, "canwithdraw": true,
+                "kinds": "Syllabus, Diseño", "prepared": "12 nov 2026", "components": ["Presentación del curso"],
+                "changes": ["Cambio de ejemplo"], "haschanges": true}],
+            "acts": [{"text": "Versión 2 publicada para nuevas adopciones.", "who": "Persona · Líder del ámbito", "date": "20 nov 2026"}]}]
+    }
+}}
+<div class="local-crea-templates" data-region="local_crea-templates">
+    <div class="local-crea-head">
+        <div>
+            <p class="local-crea-eyebrow">{{#str}} tpl_eyebrow, local_crea, {{scopename}} {{/str}}</p>
+            <h2 class="local-crea-h1">{{#str}} tpl_title, local_crea {{/str}}</h2>
+            <p>{{#str}} tpl_intro, local_crea {{/str}}</p>
+        </div>
+        {{#severalscopes}}
+        <form method="get" action="{{action}}" class="local-crea-scopeform">
+            <label for="local-crea-tplscope">{{#str}} centre_scope, local_crea {{/str}}</label>
+            <select id="local-crea-tplscope" name="scope" class="custom-select form-select" data-crea-autosubmit="1">
+                {{#scopes}}<option value="{{id}}"{{#selected}} selected{{/selected}}>{{name}}</option>{{/scopes}}
+            </select>
+            <button type="submit" class="btn btn-secondary">{{#str}} centre_change, local_crea {{/str}}</button>
+        </form>
+        {{/severalscopes}}
+    </div>
+    {{^hasfamilies}}
+    <div class="local-crea-empty">
+        <b>{{#str}} tpl_empty, local_crea {{/str}}</b>
+        {{#str}} tpl_emptytext, local_crea {{/str}}
+    </div>
+    {{/hasfamilies}}
+    {{#hasfamilies}}
+    <p class="local-crea-note">{{#str}} tpl_note, local_crea {{/str}}</p>
+    {{/hasfamilies}}
+    {{#families}}
+    <section class="local-crea-family mb-4" aria-labelledby="local-crea-family-{{idnumber}}">
+        <h3 class="h5" id="local-crea-family-{{idnumber}}">{{#str}} tpl_family, local_crea, {{name}} {{/str}}</h3>
+        <div class="table-responsive">
+            <table class="table local-crea-table">
+                <thead><tr>
+                    <th scope="col">{{#str}} tpl_col_version, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} tpl_col_status, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} tpl_col_publication, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} tpl_col_inuse, local_crea {{/str}}</th>
+                    <th scope="col">{{#str}} tpl_col_action, local_crea {{/str}}</th>
+                </tr></thead>
+                <tbody>
+                {{#versions}}
+                <tr data-templateid="{{id}}">
+                    <td>{{name}} · v{{version}}<span class="local-crea-sub">{{package}} · {{#str}} tpl_hash, local_crea, {{hash}} {{/str}}</span>
+                        {{^intact}}<span class="d-block text-danger small">{{#str}} rule_templatealtered, local_crea {{/str}}</span>{{/intact}}</td>
+                    <td><span class="local-crea-pill {{statuscls}}">{{statustext}}</span></td>
+                    <td>{{#publines}}<span class="d-block">{{.}}</span>{{/publines}}</td>
+                    <td>{{#used}}<b>{{count}}</b> {{label}}<span class="local-crea-sub">{{list}}</span>{{#others}}<span class="local-crea-sub">{{others}}</span>{{/others}}{{/used}}{{^used}}<span class="text-muted">{{#str}} tpl_none, local_crea {{/str}}</span>{{/used}}</td>
+                    <td><div class="local-crea-acts">
+                        <button type="button" class="btn btn-link" data-action="local_crea-tplpackage" data-target="local-crea-pkg-{{id}}" data-title="{{package}} · v{{version}}">{{#str}} tpl_viewpackage, local_crea {{/str}}</button>
+                        {{#canpublish}}<button type="button" class="btn btn-primary" data-action="local_crea-tplpublish" data-scopeid="{{scopeid}}" data-templateid="{{id}}" data-version="{{version}}">{{#str}} tpl_publish, local_crea {{/str}}</button>{{/canpublish}}
+                        {{#canwithdraw}}<button type="button" class="btn btn-secondary" data-action="local_crea-tplwithdraw" data-scopeid="{{scopeid}}" data-templateid="{{id}}" data-version="{{version}}">{{#str}} tpl_withdraw, local_crea {{/str}}</button>{{/canwithdraw}}
+                    </div>
+                    <div hidden id="local-crea-pkg-{{id}}">
+                        <dl class="local-crea-meta">
+                            <dt>{{#str}} tpl_meta_family, local_crea {{/str}}</dt><dd>{{name}}</dd>
+                            <dt>{{#str}} tpl_meta_prepared, local_crea {{/str}}</dt><dd>{{#str}} tpl_development, local_crea {{/str}} · {{prepared}}</dd>
+                            <dt>{{#str}} tpl_meta_hash, local_crea {{/str}}</dt><dd><code>{{sha256}}</code></dd>
+                            <dt>{{#str}} tpl_meta_kinds, local_crea {{/str}}</dt><dd>{{kinds}}</dd>
+                        </dl>
+                        <h4 class="h6">{{#str}} tpl_components, local_crea {{/str}}</h4>
+                        <ul>{{#components}}<li>{{.}}</li>{{/components}}</ul>
+                        {{#haschanges}}<h4 class="h6">{{#str}} tpl_changes, local_crea {{/str}}</h4>
+                        <ul>{{#changes}}<li>{{.}}</li>{{/changes}}</ul>{{/haschanges}}
+                        <p class="local-crea-note mb-0">{{#str}} tpl_readonly, local_crea {{/str}}</p>
+                    </div></td>
+                </tr>
+                {{/versions}}
+                </tbody>
+            </table>
+        </div>
+        <h3 class="h6 mt-3">{{#str}} tpl_acts, local_crea {{/str}}</h3>
+        <ul class="local-crea-tl list-unstyled">
+            {{#acts}}<li>{{text}}<small class="d-block text-muted">{{who}} · {{date}}</small></li>{{/acts}}
+        </ul>
+    </section>
+    {{/families}}
+    <p class="small text-muted">{{#str}} tpl_decides, local_crea {{/str}}</p>
+</div>

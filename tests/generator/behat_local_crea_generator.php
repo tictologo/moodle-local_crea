@@ -16,7 +16,7 @@
 
 /**
  * Behat data generator for local_crea: fictitious scopes, enablements, projects, assignments,
- * commitments and dependencies (rule 6 of CLAUDE.md). Scopes go by idnumber, projects by code.
+ * commitments, dependencies, decisions and template versions (rule 6 of CLAUDE.md). Scopes go by idnumber, projects by code.
  *
  * @package    local_crea
  * @category   test
@@ -71,6 +71,11 @@ class behat_local_crea_generator extends behat_generator_base {
                 'datagenerator' => 'decision',
                 'required' => ['project', 'kind', 'proposer', 'reason'],
                 'switchids' => ['project' => 'projectid', 'proposer' => 'proposerid'],
+            ],
+            'templates' => [
+                'singular' => 'template',
+                'datagenerator' => 'template',
+                'required' => ['family', 'version'],
             ],
         ];
     }
