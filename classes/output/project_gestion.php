@@ -78,8 +78,8 @@ final class project_gestion implements \renderable, \templatable {
 
         $canassign = access_service::can('assign', $pid, 0, $this->userid);
         $context['roles'] = $this->roles($canassign);
-        $context['cantassign'] = $canassign ? '' : get_string($leader ? 'gestion_assign_fixed' : 'gestion_assign_onlyleader',
-            'local_crea');
+        $cant = $leader ? 'gestion_assign_fixed' : 'gestion_assign_onlyleader';
+        $context['cantassign'] = $canassign ? '' : get_string($cant, 'local_crea');
         $context['decisions'] = $this->decisions();
         $context['hasdecisions'] = (bool)$context['decisions'];
         $history = (new project_history($pid, $this->userid))->export_for_template($output);
@@ -114,12 +114,12 @@ final class project_gestion implements \renderable, \templatable {
             $a = $current[$func] ?? null;
             $user = $a ? \core_user::get_user((int)$a->userid) : null;
             $by = $a && $a->assignedby ? \core_user::get_user((int)$a->assignedby) : null;
+            $tobe = $func === inc::SUPERVISOR ? 'commitments_todesignate' : 'commitments_toassign';
             $declared = $user ? availability_service::current((int)$this->project->scopeid, (int)$user->id) : null;
             $roles[] = [
                 'func' => $func,
                 'funcname' => get_string('func_' . $func, 'local_crea'),
-                'person' => $user ? fullname($user) : get_string($func === inc::SUPERVISOR ? 'commitments_todesignate'
-                    : 'commitments_toassign', 'local_crea'),
+                'person' => $user ? fullname($user) : get_string($tobe, 'local_crea'),
                 'combined' => $a && !empty($a->combined) && $func !== inc::DI,
                 'declared' => $user ? ($declared ? format_string($declared->availability, true, ['escape' => false])
                     : get_string('gestion_notdeclared', 'local_crea')) : '',
