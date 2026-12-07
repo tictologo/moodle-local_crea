@@ -44,6 +44,8 @@ $tab = optional_param('tab', 'sum', PARAM_ALPHA);
 $key = optional_param('m', '', PARAM_TEXT);
 $stage = optional_param('stage', '', PARAM_ALPHA);
 $space = optional_param('space', 'pres', PARAM_ALPHA);
+// The «Previsualizar experiencia» without JavaScript: the presentation as the student will see it (P5).
+$preview = (bool)optional_param('preview', 0, PARAM_BOOL);
 // After saving in a module, or coming from the matrix or the guide: the activity to show open, its inner section,
 // the page to highlight and the consolidated view it comes from (PA-C03-002A, PA-C03-003B).
 $focus = ['open' => optional_param('open', '', PARAM_ALPHANUMEXT), 'sub' => optional_param('sub', '', PARAM_ALPHA),
@@ -89,7 +91,7 @@ if ($module !== null) {
 } else if ($tab === 'design') {
     $body = $output->render_from_template(
         'local_crea/ficha_design',
-        $ficha->design(in_array($space, ficha::SPACES, true) ? $space : 'pres')
+        $ficha->design(in_array($space, ficha::SPACES, true) ? $space : 'pres', $preview)
     );
 } else if (in_array($tab, ['prod', 'pub', 'qa'], true)) {
     $body = $output->render_from_template('local_crea/ficha_placeholder', $ficha->placeholder($tab));

@@ -402,4 +402,47 @@ class local_crea_generator extends component_generator_base {
         $row->id = $DB->insert_record('local_crea_page', $row);
         return $row;
     }
+
+    /**
+     * Pages of the presentation of a project (S15): one key per page with its text, as the DI leaves them.
+     *
+     * @param array $record projectid; about, goals, route, support, commitments (text; empty or absent = pending).
+     * @return stdClass The component.
+     */
+    public function create_presentation(array $record): stdClass {
+        global $DB;
+        $data = [];
+        foreach (\local_crea\local\design\transversal_service::PAGES as $page) {
+            if (isset($record[$page]) && trim((string)$record[$page]) !== '') {
+                $data[$page] = (string)$record[$page];
+            }
+        }
+        ksort($data);
+        $now = time();
+        $row = (object)['projectid' => (int)$record['projectid'], 'uuid' => \core\uuid::generate(), 'kind' => 'presentation',
+            'content' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'version' => 0,
+            'timecreated' => $now, 'timemodified' => $now];
+        $row->id = (int)$DB->insert_record('local_crea_component', $row);
+        return $row;
+    }
+
+    /**
+     * General resource of a project (S15): a need without module.
+     *
+     * @param array $record projectid, title; intention, typology, origin, placement.
+     * @return stdClass
+     */
+    public function create_need(array $record): stdClass {
+        global $DB;
+        $now = time();
+        $origin = (string)($record['origin'] ?? 'own');
+        $row = (object)['projectid' => (int)$record['projectid'], 'uuid' => \core\uuid::generate(), 'moduleid' => null,
+            'activityid' => null, 'title' => (string)$record['title'],
+            'intention' => (string)($record['intention'] ?? 'Propósito ficticio.'),
+            'typology' => (string)($record['typology'] ?? 'video'), 'origin' => $origin,
+            'placement' => (string)($record['placement'] ?? 'presentation'),
+            'status' => $origin === 'own' ? 'projected' : 'toverify', 'timecreated' => $now, 'timemodified' => $now];
+        $row->id = (int)$DB->insert_record('local_crea_need', $row);
+        return $row;
+    }
 }

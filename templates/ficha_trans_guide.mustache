@@ -1,0 +1,46 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/ficha_trans_guide
+
+    «Guía de tutorización» of the integral view (P5 trans_guide, RF-C03-006): the general orientation, its
+    only own text, and the guide consolidated from the orientation of each activity, edited in its origin.
+
+    Example context (json):
+    {"orientation": "", "can": true, "modlinks": [{"label": "Editar orientaciones · Módulo 1", "url": "https://example.com"}],
+     "modules": [{"n": 1, "title": "Módulo", "moments": [{"label": "Explora", "hasitems": true,
+        "items": [{"title": "Lección", "orientation": "", "pending": true, "url": "https://example.com"}]}]}],
+     "validation": {"vals": [], "log": [], "haslog": false, "nlog": 0}}
+}}
+<div class="local-crea-tband" id="local-crea-missing"><h4>{{#str}} guide_general_title, local_crea {{/str}}</h4>{{#can}}<button type="button" class="btn btn-secondary" data-action="local_crea-gori">{{#str}} guide_general_edit, local_crea {{/str}}</button>{{/can}}</div>
+{{#orientation}}<p>{{orientation}}</p>{{/orientation}}{{^orientation}}<p class="local-crea-pend">{{#str}} guide_general_pending, local_crea {{/str}}</p>{{/orientation}}
+<p class="local-crea-intern"><b>{{#str}} guide_intern_title, local_crea {{/str}}</b> {{#str}} guide_intern_text, local_crea {{/str}}</p>
+<div class="local-crea-tband"><h4>{{#str}} ficha_space_guide, local_crea {{/str}}</h4></div>
+<div class="local-crea-guide">
+    {{#orientation}}<p>{{orientation}}</p>{{/orientation}}{{^orientation}}<p class="local-crea-pend">{{#str}} guide_general_pending_design, local_crea {{/str}}</p>{{/orientation}}
+    {{#modules}}
+    <h5>{{#str}} ficha_module_n, local_crea, {{n}} {{/str}} · {{title}}</h5>
+    {{#moments}}
+    <h6>{{label}}</h6>
+    {{#items}}<p><b>{{title}}</b> {{^pending}}{{orientation}}{{/pending}}{{#pending}}<span class="local-crea-pend">{{#str}} guide_noorient, local_crea {{/str}}</span>{{/pending}} <a class="local-crea-small" href="{{url}}">{{#str}} ficha_goorigin, local_crea {{/str}}</a></p>{{/items}}
+    {{^hasitems}}<p class="local-crea-small">{{#str}} ficha_guide_none, local_crea {{/str}}</p>{{/hasitems}}
+    {{/moments}}
+    {{/modules}}
+</div>
+<p class="local-crea-small mt-3">{{#str}} guide_consolidated_note, local_crea {{/str}}</p>
+{{#hasmodlinks}}<div class="local-crea-acts">{{#modlinks}}<a class="btn btn-secondary" href="{{url}}">{{label}}</a>{{/modlinks}}</div>{{/hasmodlinks}}
+{{#validation}}{{> local_crea/ficha_validation}}{{/validation}}

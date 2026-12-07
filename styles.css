@@ -2237,3 +2237,106 @@ ul.local-crea-diff {
 .local-crea-log small {
     color: #566a74;
 }
+
+/* S15: Presentación, Guía de tutorización y Recursos generales of P5 (trans_pres, trans_guide, trans_gen, preview_pres). */
+.local-crea-tband h5 {
+    margin: 0;
+    font-size: 19px;
+    color: #00465c;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.local-crea-tsec {
+    padding: 0 0 14px;
+    margin: 0 0 18px;
+    border-bottom: 1px solid #d8e2e6;
+}
+
+.local-crea-tsec > p {
+    margin: 0 0 8px;
+}
+
+.local-crea-pend {
+    color: #566a74;
+    font-style: italic;
+}
+
+.local-crea-proute h6 {
+    font-size: 16px;
+    color: #007d98;
+    margin: 14px 0 4px;
+    font-weight: 700;
+}
+
+.local-crea-proute b {
+    display: block;
+    margin: 8px 0 2px;
+}
+
+.local-crea-proute ul {
+    margin: 0 0 6px;
+    padding-left: 22px;
+}
+
+.local-crea-proute li a {
+    font-size: 13px;
+    color: #007d98;
+}
+
+.local-crea-intern {
+    background: #f3f0f8;
+    border-left: 4px solid #7a64b0;
+    padding: 8px 14px;
+    margin: 0 0 14px;
+    font-size: 14px;
+    color: #3d2f63;
+}
+
+.local-crea-seedbox {
+    border: 1px solid #d8e2e6;
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-top: 16px;
+    background: #fbfcfc;
+    font-size: 15px;
+}
+
+.local-crea-seedbox b {
+    color: #00465c;
+}
+
+.local-crea-preview h5 {
+    font-size: 19px;
+    margin: 18px 0 6px;
+    color: #00465c;
+}
+
+.local-crea-preview .local-crea-proute h6 {
+    margin-top: 10px;
+}
+
+.local-crea-res {
+    font-size: 13px;
+}
+
+.local-crea-res td {
+    vertical-align: top;
+}
+
+.local-crea-res td b {
+    color: #00465c;
+    font-size: 14px;
+}
+
+.local-crea-rconf {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+}
+
+.local-crea-rconf small {
+    font-size: 12px;
+    color: #566a74;
+}
