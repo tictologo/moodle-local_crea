@@ -81,6 +81,9 @@ final class curricular_newdoc_form extends source_modal_form {
      */
     public function validation($data, $files): array {
         $errors = parent::validation($data, $files);
+        if (isset($errors['stale'])) {
+            return $errors;
+        }
         foreach (['docversion', 'reason'] as $key) {
             if (trim((string)($data[$key] ?? '')) === '') {
                 $errors[$key] = get_string('rule_newdocumentincomplete', 'local_crea');

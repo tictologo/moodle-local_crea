@@ -25,7 +25,7 @@
         "notices": [{"tone": "warning", "title": "Aviso", "text": "Texto", "who": "Decide: DI asignado · Persona A",
         "hasbutton": true, "buttons": [{"button": "Revisar y adoptar", "action": "local_crea-adopt", "cls": "btn-primary"}]}],
         "consult": "Consulta.",
-        "cn": {"title": "Archivo curricular", "lines": ["Línea"], "history": [{"text": "Hecho", "who": "Persona", "date": "1 dic 2026"}],
+        "cn": {"title": "Archivo curricular", "lines": ["Línea"], "history": [{"text": "Hecho", "who": "Persona", "date": "1 dic 2026", "hash": "59325847a8c4", "hashfull": "59325847a8c4"}],
         "hashistory": true, "hint": "", "hasacts": true, "acts": [{"label": "Actualizar la fuente curricular",
         "action": "local_crea-update"}]},
         "projectid": 1, "packageversion": 1, "autoadopt": false, "hasdocument": false, "document": {}
@@ -51,7 +51,7 @@
         <details class="mt-2">
             <summary>{{#str}} cur_history, local_crea {{/str}}</summary>
             <ul class="mb-0">
-                {{#history}}<li>{{text}} <small class="text-muted">{{who}} · {{date}}</small></li>{{/history}}
+                {{#history}}<li>{{text}} <small class="text-muted">{{who}} · {{date}}{{#hash}} · <span title="{{hashfull}}">{{#str}} cur_hist_hash, local_crea, {{hash}} {{/str}}</span>{{/hash}}</small></li>{{/history}}
             </ul>
         </details>
         {{/hashistory}}

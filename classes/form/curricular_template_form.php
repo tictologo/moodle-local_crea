@@ -118,6 +118,9 @@ final class curricular_template_form extends source_modal_form {
      */
     public function validation($data, $files): array {
         $errors = parent::validation($data, $files);
+        if (isset($errors['stale'])) {
+            return $errors;
+        }
         if (empty($data['templateid'])) {
             $errors['templategroup'] = get_string('rule_templatenotadoptable', 'local_crea');
         }

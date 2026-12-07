@@ -65,6 +65,9 @@ final class curricular_nomatch_form extends source_modal_form {
      */
     public function validation($data, $files): array {
         $errors = parent::validation($data, $files);
+        if (isset($errors['stale'])) {
+            return $errors;
+        }
         if (trim((string)($data['reason'] ?? '')) === '') {
             $errors['reason'] = get_string('cur_nomatch_required', 'local_crea');
         }

@@ -24,11 +24,12 @@
     {
         "conds": [{"label": "Asignaciones compatibles", "detail": "DI, experto y supervisor asignados.", "pass": true,
             "fix": ""}],
+        "blocked": false,
         "notes": ["Una fecha prevista pasada no inicia el proyecto por sí sola."]
     }
 }}
 <p>{{#str}} start_intro, local_crea {{/str}}</p>
-<ul class="local-crea-check">
+<ul class="local-crea-check"{{#blocked}} data-crea-blocked="1"{{/blocked}}>
     {{#conds}}
     <li>
         <span class="local-crea-ico{{^pass}} no{{/pass}}" aria-hidden="true">{{#pass}}✓{{/pass}}{{^pass}}✕{{/pass}}</span>
@@ -41,3 +42,4 @@
     {{/conds}}
 </ul>
 {{#notes}}<p class="small text-muted mb-1">{{.}}</p>{{/notes}}
+{{#blocked}}<div class="alert alert-danger mt-2 mb-0" role="alert">{{#str}} start_cannot, local_crea {{/str}}</div>{{/blocked}}

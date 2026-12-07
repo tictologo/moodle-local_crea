@@ -648,7 +648,7 @@ final class source_versions_test extends \advanced_testcase {
     /**
      * The tab offers each path only to the assigned DI and the forms answer as P3 says.
      *
-     * Criterios: PA-C02-003A, PA-C02-005A.
+     * Criterios: PA-C02-003A, PA-C02-005A, PA-C02-001A.
      *
      * @covers \local_crea\output\syllabus_view
      * @covers \local_crea\form\curricular_update_form
@@ -684,8 +684,28 @@ final class source_versions_test extends \advanced_testcase {
         $fix = $this->form(curricular_fix_form::class, ['projectid' => $projectid, 'field' => 'code',
             'revision' => $this->revision(), 'value' => 'EDU-1102', 'reason' => 'Motivo ficticio.']);
         $this->assertTrue($fix->is_validated());
+        $old = $this->revision();
         $fix->process_dynamic_submission();
         $this->assertSame(2, (int)curricular_service::adopted($projectid)->version);
+
+        // The same form sent again from another tab says the project changed, nothing else (Antigravity S10, 5.3).
+        $data = ['projectid' => $projectid, 'field' => 'code', 'revision' => $old, 'value' => 'EDU-1103',
+            'reason' => 'Doble envío.'];
+        $stale = $this->form(curricular_fix_form::class, $data);
+        $this->assertFalse($stale->is_validated());
+        $this->assertSame(['stale'], array_keys($stale->validation($data, [])));
+
+        // The ten sections of P3, the fingerprint in the history and only the life of the family in its acts.
+        $export = (new syllabus_view($this->f->project(), (int)$this->f->users['di']->id))->export();
+        $this->assertSame(
+            ['ident', 'just', 'gen', 'esen', 'trans', 'mods', 'bib', 'comp', 'met', 'eva'],
+            array_column($export['document']['sections'], 'id')
+        );
+        $this->assertSame(12, strlen($export['cn']['history'][0]['hash']));
+        $this->assertSame([], array_filter(
+            \local_crea\local\template\template_service::acts('FICT-BASE'),
+            fn($act) => $act->action === 'adopt_template'
+        ));
 
         $newdoc = $this->form(curricular_newdoc_form::class, ['projectid' => $projectid,
             'revision' => $this->revision(), 'docversion' => '', 'reason' => '', 'scope' => 'module',

@@ -96,6 +96,7 @@ if ($view->manual_form()) {
                 $view = new syllabus_view($project, (int)$USER->id);
                 $form = new curricular_manual_form($url);
                 $form->set_data(curricular_manual_form::data_of($project, curricular_service::current($id)));
+                $form->force_revision((int)$project->revision);
             } else {
                 redirect($url, get_string('cur_draftsaved', 'local_crea'), null, \core\output\notification::NOTIFY_SUCCESS);
             }
@@ -106,6 +107,7 @@ if ($view->manual_form()) {
             $view = new syllabus_view($project, (int)$USER->id);
             $form = new curricular_manual_form($url);
             $form->set_data(['revision' => (int)$project->revision] + (array)$data);
+            $form->force_revision((int)$project->revision);
         } catch (access_denied $e) {
             redirect($url);
         }

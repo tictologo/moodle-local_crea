@@ -49,8 +49,8 @@ Feature: Later versions of the curricular source and of the template, and the st
     Then I should see "Start of development" in the ".modal-dialog" "css_element"
     And I should see "Approved and adopted curricular file" in the ".modal-dialog" "css_element"
     And I should see "Adopt the curricular source in the Syllabus tab." in the ".modal-dialog" "css_element"
-    And I click on "Confirm start" "button" in the ".modal-footer" "css_element"
     And I should see "You cannot start yet: review the conditions marked." in the ".modal-dialog" "css_element"
+    And the "[data-action='save']" "css_element" should be disabled
 
   @pa_c02_003 @pa_c02_005 @javascript @_file_upload
   Scenario: The DI adopts, then adopts the newer template and corrects a transcription (PA-C02-003A, PA-C02-005A)

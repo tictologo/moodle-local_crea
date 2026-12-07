@@ -730,10 +730,11 @@
 
 @media (max-width: 760px) {
     .local-crea-route {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .local-crea-rside {
+        min-width: 0;
         border-right: 0;
         border-bottom: 1px solid #dce4e8;
         padding: 6px 0;
@@ -743,6 +744,11 @@
         flex-direction: row;
         overflow-x: auto;
         position: static;
+        max-width: 100%;
+    }
+
+    .local-crea-rside a {
+        white-space: nowrap;
     }
 
     .local-crea-rbody {

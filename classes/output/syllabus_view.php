@@ -265,9 +265,13 @@ final class syllabus_view {
         $history = [];
         foreach (array_reverse(cur::acts((int)$project->id)) as $act) {
             $key = $act->action === 'request' ? 'cur_act_nomatch' : 'cur_act_' . $act->action;
+            $payload = json_decode((string)$act->payload, true);
+            $sha256 = is_array($payload) && is_string($payload['sha256'] ?? null) ? $payload['sha256'] : '';
             $history[] = ['text' => get_string($key, 'local_crea') . ($act->reason !== null && $act->reason !== ''
                 ? ' ' . get_string('cur_act_reason', 'local_crea', $act->reason) : ''),
-                'who' => $this->name((int)$act->userid), 'date' => $this->date((int)$act->timecreated)];
+                'who' => $this->name((int)$act->userid), 'date' => $this->date((int)$act->timecreated),
+                // The fingerprint of each fixed version, to check integrity from the tab (RN-010).
+                'hash' => $sha256 !== '' ? substr($sha256, 0, 12) : '', 'hashfull' => $sha256];
         }
         return ['title' => get_string($title, 'local_crea'), 'lines' => $lines, 'history' => $history,
             'hashistory' => (bool)$history, 'hint' => $hint, 'acts' => $acts, 'hasacts' => (bool)$acts];
@@ -304,6 +308,7 @@ final class syllabus_view {
             $abs = $value === '';
             return ['k' => get_string($label, 'local_crea'), 'v' => $abs ? ($absent($key) ?: '—') : $value, 'abs' => $abs];
         };
+        // The ten sections of P3, in its order (Antigravity S10, hallazgo 5.1).
         $sections = [];
         $sections[] = ['id' => 'ident', 'title' => get_string('cur_sec_ident', 'local_crea'), 'tag' => $tag('code'),
             'hastiles' => true, 'tiles' => [
@@ -312,39 +317,46 @@ final class syllabus_view {
                 $tile('cur_field_credits', $model['credits'], 'credits'),
             ], 'paras' => $model['program'] !== '' ? [$model['program'] . ($model['unit'] !== '' ? ' · ' . $model['unit'] : '')]
             : []];
-        $sections[] = ['id' => 'just', 'title' => get_string('cur_field_justification', 'local_crea'),
+        $sections[] = ['id' => 'just', 'title' => get_string('cur_sec_justification', 'local_crea'),
             'tag' => $tag('justification')] + $text($model['justification'], 'justification');
         if (!$syllabus) {
-            $sections[] = ['id' => 'gen', 'title' => get_string('cur_field_general', 'local_crea'),
+            $sections[] = ['id' => 'gen', 'title' => get_string('cur_sec_general', 'local_crea'),
                 'tag' => $tag('general')] + $text($model['general'], 'general');
         }
         $objs = [];
+        $themes = [];
         foreach ($model['modules'] as $i => $module) {
-            $meta = [];
-            if (!empty($module['cognitive'])) {
-                $meta[] = get_string('cur_cognitive', 'local_crea', $module['cognitive']);
-            }
-            $meta[] = $module['hours'] !== null ? get_string('cur_modhours', 'local_crea', (int)$module['hours'])
-                : get_string('cur_modhours_design', 'local_crea');
-            if (!empty($module['themes'])) {
-                $meta[] = get_string('cur_themes', 'local_crea', implode(' · ', $module['themes']));
-            }
-            $objs[] = ['kick' => get_string('cur_module', 'local_crea', $i + 1), 'sub' => (string)($module['title'] ?? ''),
-                'text' => $module['statement'], 'meta' => implode(' · ', $meta)];
+            $kick = get_string('cur_module', 'local_crea', $i + 1);
+            $title = trim((string)($module['title'] ?? ''));
+            // A title «Módulo 1» typed for module 1 is not repeated (Antigravity S10, 5.2).
+            $sub = preg_match('/^(m[óo]dulo|module)\s*' . ($i + 1) . '$/iu', $title) ? '' : $title;
+            $notes = !empty($module['themes']) ? implode(' · ', $module['themes']) : get_string('cur_notrecorded', 'local_crea');
+            $objs[] = ['kick' => $kick, 'sub' => $sub, 'text' => $module['statement'],
+                'meta' => !empty($module['cognitive']) ? get_string('cur_cognitive', 'local_crea', $module['cognitive']) : ''];
+            $themes[] = ['kick' => $kick, 'sub' => $sub,
+                'text' => $notes,
+                'meta' => $module['hours'] !== null ? get_string('cur_modhours', 'local_crea', (int)$module['hours'])
+                    : get_string('cur_modhours_design', 'local_crea')];
         }
-        $sections[] = ['id' => 'mods', 'title' => get_string('cur_sec_modules', 'local_crea'), 'tag' => $tag('essentials'),
+        $sections[] = ['id' => 'esen', 'title' => get_string('cur_sec_essentials', 'local_crea'), 'tag' => $tag('essentials'),
             'objs' => $objs, 'absent' => $objs ? '' : get_string('cur_notrecorded', 'local_crea')];
         $list = function (string $id, string $title, array $items, string $key) use ($tag, $absent): array {
             return ['id' => $id, 'title' => get_string($title, 'local_crea'), 'tag' => $tag($key), 'items' => $items,
                 'hasitems' => (bool)$items,
                 'absent' => $items ? '' : ($absent($key) ?: get_string('cur_notrecorded', 'local_crea'))];
         };
-        $sections[] = $list('trans', 'cur_field_transversals', $model['transversals'], 'transversals');
-        $sections[] = ['id' => 'met', 'title' => get_string('cur_field_methodology', 'local_crea'),
+        $sections[] = $list('trans', 'cur_sec_transversals', $model['transversals'], 'transversals');
+        $sections[] = ['id' => 'mods', 'title' => get_string('cur_sec_themes', 'local_crea'), 'tag' => $tag('modules'),
+            'objs' => $themes, 'absent' => $themes ? '' : get_string('cur_notrecorded', 'local_crea')];
+        $sections[] = $list('bib', 'cur_sec_bibliography', $model['bibliography'], 'bibliography');
+        // Neither the package nor the manual record carries competences: shown absent, never invented (P3).
+        $sections[] = ['id' => 'comp', 'title' => get_string('cur_sec_competences', 'local_crea'),
+            'tag' => ['cls' => 'ab', 'text' => get_string('cur_tag_absent', 'local_crea')],
+            'absent' => get_string($syllabus ? 'cur_comp_absent_package' : 'cur_comp_absent_document', 'local_crea')];
+        $sections[] = ['id' => 'met', 'title' => get_string('cur_sec_methodology', 'local_crea'),
             'tag' => $tag('methodology')] + $text($model['methodology'], 'methodology');
-        $sections[] = ['id' => 'eva', 'title' => get_string('cur_field_evaluation', 'local_crea'),
+        $sections[] = ['id' => 'eva', 'title' => get_string('cur_sec_evaluation', 'local_crea'),
             'tag' => $tag('evaluation')] + $text($model['evaluation'], 'evaluation');
-        $sections[] = $list('bib', 'cur_field_bibliography', $model['bibliography'], 'bibliography');
 
         $badges = ['ok' => ['ok', 'cur_badge_adopted'], 'pend' => ['ab', 'cur_badge_pending'], 'prep' => ['ab', 'cur_badge_draft']];
         [$cls, $badge] = $badges[$state];

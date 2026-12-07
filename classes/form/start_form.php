@@ -72,6 +72,7 @@ final class start_form extends source_modal_form {
         ) : get_string('nodate', 'local_crea');
         $mform->addElement('html', $OUTPUT->render_from_template('local_crea/start_check', [
             'conds' => $conds,
+            'blocked' => (bool)array_filter($conds, fn($c) => !$c['pass']),
             'notes' => [get_string('start_note_planned', 'local_crea', $planned), get_string('start_note_record', 'local_crea')],
         ]));
         $mform->addElement('static', 'conditions', '', '');
@@ -122,6 +123,9 @@ final class start_form extends source_modal_form {
      */
     public function validation($data, $files): array {
         $errors = parent::validation($data, $files);
+        if (isset($errors['stale'])) {
+            return $errors;
+        }
         if (start_service::failing($this->project())) {
             $errors['conditions'] = get_string('start_cannot', 'local_crea');
         }

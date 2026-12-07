@@ -116,6 +116,17 @@ require(['core_form/modalform', 'core/modal', 'core/notification', 'core/toast']
             Toast.add(e.detail.message);
             window.location.href = e.detail.url;
         });
+        // As in P2, «Confirmar inicio» stays disabled while a condition fails; the server checks again.
+        form.addEventListener(form.events.LOADED, function() {
+            var check = function() {
+                var body = form.modal.getRoot()[0];
+                var save = body.querySelector('[data-action="save"]');
+                if (save) {
+                    save.disabled = !!body.querySelector('[data-crea-blocked]');
+                }
+            };
+            form.modal.getRoot().on('modal:bodyRendered', check);
+        });
         form.show();
     };
     var openStatic = function(button) {

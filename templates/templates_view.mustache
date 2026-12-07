@@ -80,7 +80,7 @@
                     <td>{{#publines}}<span class="d-block">{{.}}</span>{{/publines}}</td>
                     <td>{{#used}}<b>{{count}}</b> {{label}}<span class="local-crea-sub">{{list}}</span>{{#others}}<span class="local-crea-sub">{{others}}</span>{{/others}}{{/used}}{{^used}}<span class="text-muted">{{#str}} tpl_none, local_crea {{/str}}</span>{{/used}}</td>
                     <td><div class="local-crea-acts">
-                        <button type="button" class="btn btn-link" data-action="local_crea-tplpackage" data-target="local-crea-pkg-{{id}}" data-title="{{package}} · v{{version}}">{{#str}} tpl_viewpackage, local_crea {{/str}}</button>
+                        <button type="button" class="btn btn-link" data-action="local_crea-tplpackage" data-target="local-crea-pkg-{{id}}" data-title="{{package}} · v{{version}}" aria-label="{{#str}} tpl_view_package_of, local_crea, v{{version}} · {{package}} {{/str}}">{{#str}} tpl_viewpackage, local_crea {{/str}}</button>
                         {{#canpublish}}<button type="button" class="btn btn-primary" data-action="local_crea-tplpublish" data-scopeid="{{scopeid}}" data-templateid="{{id}}" data-version="{{version}}">{{#str}} tpl_publish, local_crea {{/str}}</button>{{/canpublish}}
                         {{#canwithdraw}}<button type="button" class="btn btn-secondary" data-action="local_crea-tplwithdraw" data-scopeid="{{scopeid}}" data-templateid="{{id}}" data-version="{{version}}">{{#str}} tpl_withdraw, local_crea {{/str}}</button>{{/canwithdraw}}
                     </div>

@@ -77,6 +77,36 @@ abstract class source_modal_form extends \core_form\dynamic_form {
             $this->_form->addElement('hidden', $field);
             $this->_form->setType($field, PARAM_INT);
         }
+        if ($this->stale()) {
+            // Where the warning goes when the project changed in another tab (Antigravity S10, 5.3).
+            $this->_form->addElement('static', 'stale', '', '');
+        }
+    }
+
+    /**
+     * Whether the person sends a revision that is no longer the current one: the form says so instead of
+     * failing with a technical error or validating against a state they did not see (RN-008).
+     *
+     * @return bool
+     */
+    protected function stale(): bool {
+        $posted = $this->optional_param('revision', null, PARAM_INT);
+        return $posted !== null && $this->projectid() > 0 && (int)$posted !== (int)$this->project()->revision;
+    }
+
+    /**
+     * Validation shared by every form of the tab: a stale revision is refused first.
+     *
+     * @param array $data
+     * @param array $files
+     * @return array
+     */
+    public function validation($data, $files): array {
+        $errors = parent::validation($data, $files);
+        if ($this->stale()) {
+            $errors['stale'] = get_string('rule_stale', 'local_crea');
+        }
+        return $errors;
     }
 
     /**

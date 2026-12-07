@@ -101,7 +101,7 @@ final class template_withdraw_form extends \core_form\dynamic_form {
         }
         $mform->addElement('textarea', 'reason', get_string('tpl_reason', 'local_crea'), ['rows' => 3]);
         $mform->setType('reason', PARAM_TEXT);
-        $mform->addRule('reason', get_string('rule_reasonrequired', 'local_crea'), 'required', null, 'client');
+        $mform->addRule('reason', get_string('rule_reasonrequired', 'local_crea'), 'required', null, 'server');
     }
 
     /**

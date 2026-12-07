@@ -95,6 +95,9 @@ final class curricular_fix_form extends source_modal_form {
      */
     public function validation($data, $files): array {
         $errors = parent::validation($data, $files);
+        if (isset($errors['stale'])) {
+            return $errors;
+        }
         $adopted = cur::adopted($this->projectid());
         if (trim((string)($data['reason'] ?? '')) === '') {
             $errors['reason'] = get_string('rule_correctionincomplete', 'local_crea');

@@ -92,6 +92,11 @@ final class curricular_adopt_form extends \core_form\dynamic_form {
             $mform->setType($field, PARAM_INT);
         }
         $project = $this->project();
+        $posted = $this->optional_param('revision', null, PARAM_INT);
+        if ($posted !== null && (int)$posted !== (int)$project->revision) {
+            // The project changed in another tab: say so first (Antigravity S10, 5.3).
+            $mform->addElement('static', 'stale', '', '');
+        }
         $adopted = cur::adopted((int)$project->id);
         if ($adopted) {
             $mform->addElement('hidden', 'later', 1);
@@ -258,6 +263,9 @@ final class curricular_adopt_form extends \core_form\dynamic_form {
      */
     public function validation($data, $files): array {
         $errors = parent::validation($data, $files);
+        if ((int)($data['revision'] ?? 0) !== (int)$this->project()->revision) {
+            return ['stale' => get_string('rule_stale', 'local_crea')];
+        }
         $later = (bool)cur::adopted($this->projectid());
         $package = $this->project()->origin === 'syllabus';
         if (empty($data['correspondence']) && !($later && $package)) {

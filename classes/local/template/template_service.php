@@ -353,7 +353,8 @@ final class template_service {
     }
 
     /**
-     * Acts of a family, oldest first.
+     * Acts of the life of a family (prepare, publish, withdraw), oldest first, as P3 lists them; the adoptions
+     * by projects stay in each project (Antigravity S10, hallazgo 1).
      *
      * @param string $family
      * @return \stdClass[]
@@ -366,6 +367,7 @@ final class template_service {
                FROM {local_crea_act} a
                JOIN {local_crea_template} t ON t.id = a.objectid
               WHERE a.objecttype = 'template' AND t.familyidnumber = :family
+                    AND a.action IN ('template_prepare', 'template_publish', 'template_withdraw')
            ORDER BY a.timecreated ASC, a.id ASC",
             ['family' => $family]
         ));
