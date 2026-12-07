@@ -112,7 +112,7 @@ Feature: Centro de dirección: projects, indicators and «Registrar iniciativa»
     Given I log in as "marta"
     And I visit "/local/crea/index.php"
     When I click on "+ Register initiative" "button"
-    And I set the following fields to these values:
+    And I set the following fields in the ".modal-dialog" "css_element" to these values:
       | Name of the initiative | Gestión ambiental (ficticio)       |
       | Requesting unit        | Facultad de Ingeniería (ficticia) |
       | Purpose                | Propósito ficticio.               |
@@ -129,7 +129,7 @@ Feature: Centro de dirección: projects, indicators and «Registrar iniciativa»
     Given I log in as "marta"
     And I visit "/local/crea/index.php"
     When I click on "Program" "button" in the "Introducción a la inteligencia artificial (ficticio)" "table_row"
-    And I set the following fields to these values:
+    And I set the following fields in the ".modal-dialog" "css_element" to these values:
       | Requesting unit | Facultad de Ingeniería (ficticia) |
       | Purpose         | Preparar una oferta ficticia.     |
     And I click on "Continue" "button" in the ".modal-dialog" "css_element"
@@ -148,14 +148,14 @@ Feature: Centro de dirección: projects, indicators and «Registrar iniciativa»
     Given I log in as "marta"
     And I visit "/local/crea/index.php"
     When I click on "Program" "button" in the "Introducción a la inteligencia artificial (ficticio)" "table_row"
-    And I set the following fields to these values:
+    And I set the following fields in the ".modal-dialog" "css_element" to these values:
       | Requesting unit                   | Facultad de Ingeniería (ficticia) |
       | Requester · required to program   | Dirección de programa (ficticia)  |
       | Purpose                           | Preparar una oferta ficticia.     |
       | Priority                          | High                              |
       | Reason for the priority           | Solicitud ficticia.               |
     And I click on "Continue" "button" in the ".modal-dialog" "css_element"
-    And I set the following fields to these values:
+    And I set the following fields in the ".modal-dialog" "css_element" to these values:
       | Initial scope                     | Cuatro módulos ficticios.         |
       | DI · Project director             | Laura Méndez (ficticio)           |
       | Subject expert                    | Carlos Ruiz (ficticio)            |
@@ -164,7 +164,7 @@ Feature: Centro de dirección: projects, indicators and «Registrar iniciativa»
       | Person in charge of resolving it  | Dirección de programa (ficticia)  |
       | Condition of resolution           | Syllabus recibido.                |
     And I click on "Continue" "button" in the ".modal-dialog" "css_element"
-    And I set the following fields to these values:
+    And I set the following fields in the ".modal-dialog" "css_element" to these values:
       | Planned start                     | ##+7 days##                       |
       | Proposed general commitment       | ##+90 days##                      |
       | Initial assessment of the DI and agreement with the leader | Disponibilidad revisada (ficticio). |

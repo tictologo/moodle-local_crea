@@ -57,7 +57,7 @@
     </div>
     <div class="local-crea-kpis">
         {{#kpis}}
-        <a class="local-crea-kpi {{#on}}on{{/on}}" href="{{url}}" aria-pressed="{{#on}}true{{/on}}{{^on}}false{{/on}}" data-kpi="{{key}}">
+        <a class="local-crea-kpi {{#on}}on{{/on}}" href="{{url}}"{{#on}} aria-current="true"{{/on}} data-kpi="{{key}}">
             <span class="local-crea-kpi-l">{{label}}</span>
             <span class="local-crea-kpi-n">{{count}}</span>
             <span class="local-crea-kpi-s">{{sub}}</span>
