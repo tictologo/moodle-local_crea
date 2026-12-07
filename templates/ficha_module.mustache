@@ -25,7 +25,8 @@
         "n": 1, "title": "Módulo", "infourl": "https://example.com", "sylurl": "https://example.com/s", "stage": "explore",
         "groups": [{"label": "Momentos de aprendizaje", "items": [{"url": "https://example.com", "label": "Explora",
         "icon": "", "colour": "", "current": true}]}],
-        "moment": {"label": "Explora", "line": "0 lecciones · 0 h en este momento", "emptytext": "Sin contenido."}
+        "moment": {"label": "Explora", "line": "0 lecciones · 0 h en este momento", "emptytext": "Sin contenido.",
+        "lesson": true, "can": false, "why": "", "units": [], "hasunits": false}
     }
 }}
 <div class="local-crea-modshell">
@@ -45,13 +46,13 @@
             <p class="local-crea-objtext">{{statement}}</p>
             <div class="local-crea-acts"><a class="btn btn-secondary" href="{{matrixurl}}">{{#str}} ficha_m_matrix, local_crea {{/str}}</a><a class="btn btn-secondary" href="{{guideurl}}">{{#str}} ficha_m_orient, local_crea {{/str}}</a></div>
         </div>
-        <div class="local-crea-mhead"><h4 class="local-crea-fh3 mb-0">{{#str}} ficha_m_dedication, local_crea {{/str}}</h4><span class="local-crea-tag local-crea-tag-pr">{{#str}} ficha_m_proposal, local_crea {{/str}}</span></div>
+        <div class="local-crea-mhead"><h4 class="local-crea-fh3 mb-0">{{#str}} ficha_m_dedication, local_crea {{/str}}</h4>{{#fixed}}<span class="local-crea-tag local-crea-tag-ok">{{#str}} ficha_m_fixed, local_crea {{/str}}</span>{{/fixed}}{{^fixed}}<span class="local-crea-tag local-crea-tag-pr">{{#str}} ficha_m_proposal, local_crea {{/str}}</span>{{/fixed}}{{#canfix}}<button type="button" class="btn btn-secondary" data-action="local_crea-module" data-module="{{key}}">{{#str}} design_module_button, local_crea {{/str}}</button>{{/canfix}}</div>
         <div class="local-crea-ded">
             <div><p class="local-crea-kick">{{#str}} ficha_m_permodule, local_crea {{/str}}</p>{{#hashours}}<span class="big">{{hours}}</span> h{{/hashours}}{{^hashours}}<span class="big">—</span>{{/hashours}}</div>
             <div><p class="local-crea-small mb-0">{{#str}} ficha_m_dedication_note, local_crea {{/str}}</p></div>
         </div>
-        <div class="local-crea-mhead mb-0"><h4 class="local-crea-fh4 mb-0">{{#str}} ficha_m_route, local_crea {{/str}}</h4><span class="local-crea-st warn">{{sumlabel}}</span><b>{{sum}}{{#hashours}} / {{hours}}{{/hashours}} h</b></div>
-        <div class="local-crea-route3">{{#route}}<div><span>{{label}}</span><b>{{hours}} h</b><span class="local-crea-track"><i style="width: 0%"></i></span><a class="local-crea-lnk" href="{{url}}">{{#str}} ficha_m_seedesign, local_crea {{/str}}</a></div>{{/route}}</div>
+        <div class="local-crea-mhead mb-0"><h4 class="local-crea-fh4 mb-0">{{#str}} ficha_m_route, local_crea {{/str}}</h4><span class="local-crea-st {{sumcls}}">{{sumlabel}}</span><b>{{sum}}{{#hashours}} / {{hours}}{{/hashours}} h</b></div>
+        <div class="local-crea-route3">{{#route}}<div><span>{{label}}</span><b>{{hours}} h</b><span class="local-crea-track"><i class="local-crea-tr-{{colour}}" style="width: {{width}}%"></i></span><a class="local-crea-lnk" href="{{url}}">{{#str}} ficha_m_seedesign, local_crea {{/str}}</a></div>{{/route}}</div>
         <h4 class="local-crea-fh3">{{#str}} ficha_m_state, local_crea {{/str}}</h4>
         <div class="local-crea-st4">{{#tiles}}<div><span>{{label}}</span><b>{{value}}</b><a class="btn btn-secondary" href="{{url}}">{{action}}</a></div>{{/tiles}}</div>
         <div class="local-crea-twoc">
@@ -81,12 +82,7 @@
         {{^hasmodel}}{{^damaged}}<div class="local-crea-empty"><b>{{#str}} ficha_m_nosource, local_crea {{/str}}</b></div>{{/damaged}}{{/hasmodel}}
         <div class="local-crea-acts mt-3"><a class="btn btn-secondary" href="{{syllabusurl}}">{{#str}} ficha_m_fullsyllabus, local_crea {{/str}}</a></div>
         {{/syl}}
-        {{#moment}}
-        <p class="local-crea-kick">{{#str}} ficha_m_moment_kick, local_crea {{/str}}</p>
-        <div class="local-crea-mhead"><div><h3>{{label}}</h3><p>{{line}}</p></div></div>
-        <div class="local-crea-empty"><b>{{#str}} ficha_m_empty, local_crea {{/str}}</b>{{emptytext}}</div>
-        <p class="local-crea-small mt-3">{{#str}} ficha_m_moment_note, local_crea {{/str}}</p>
-        {{/moment}}
+        {{#moment}}{{> local_crea/ficha_moment}}{{/moment}}
         {{#resources}}
         <div class="local-crea-mhead"><div><h3>{{title}}</h3><p>{{sub}}</p></div>{{#produrl}}<a class="btn btn-secondary" href="{{produrl}}">{{#str}} ficha_m_prod_all, local_crea {{/str}}</a>{{/produrl}}</div>
         <div class="local-crea-empty"><b>{{empty}}</b>{{emptytext}}</div>

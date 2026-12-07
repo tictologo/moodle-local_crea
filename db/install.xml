@@ -446,5 +446,54 @@
         <INDEX NAME="projectid_uuid" UNIQUE="true" FIELDS="projectid, uuid"/>
       </INDEXES>
     </TABLE>
+    <TABLE NAME="local_crea_activity" COMMENT="Lesson or activity of a moment of a module (T1, RF-C03-002, RF-C03-003): the only source the summary, the guide, the matrix and the construction read.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="moduleid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="uuid" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false" COMMENT="Stable identity, independent of the cmid of the seed (C05)."/>
+        <FIELD NAME="moment" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="explore, share or demonstrate."/>
+        <FIELD NAME="modkind" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="lesson (Explora), forum, assign or quiz."/>
+        <FIELD NAME="title" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Title or guiding question."/>
+        <FIELD NAME="intention" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="Didactic intention."/>
+        <FIELD NAME="hours" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Estimated dedication in hundredths of an hour."/>
+        <FIELD NAME="orientation" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Orientation for the tutor; the tutoring guide reads it, it has no copy."/>
+        <FIELD NAME="modality" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="individual, collaborative or mixed (Comparte and Demuestra, S13)."/>
+        <FIELD NAME="evaluative" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="none" SEQUENCE="false" COMMENT="none, diagnostic, formative or summative (RN-016)."/>
+        <FIELD NAME="criteria" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Criteria of evaluation (Demuestra)."/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="active" SEQUENCE="false" COMMENT="active or retired."/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="moduleid" TYPE="foreign" FIELDS="moduleid" REFTABLE="local_crea_module" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="uuid" UNIQUE="true" FIELDS="uuid"/>
+        <INDEX NAME="moduleid_moment" UNIQUE="false" FIELDS="moduleid, moment"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_crea_page" COMMENT="Content page of a lesson of Explora (T1, RF-C03-002). The design is specified here; the final content is built in Moodle.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="activityid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="uuid" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false" COMMENT="Stable identity, independent of the page id of the seed lesson (C05)."/>
+        <FIELD NAME="title" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="intention" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="Pedagogical intention of the page."/>
+        <FIELD NAME="theme" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Theme of the adopted source it refers to; null = none."/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="active" SEQUENCE="false" COMMENT="active or retired."/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="activityid" TYPE="foreign" FIELDS="activityid" REFTABLE="local_crea_activity" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="uuid" UNIQUE="true" FIELDS="uuid"/>
+      </INDEXES>
+    </TABLE>
   </TABLES>
 </XMLDB>

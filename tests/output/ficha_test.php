@@ -193,4 +193,71 @@ final class ficha_test extends \advanced_testcase {
             }
         }
     }
+
+    /**
+     * Explora reads the lessons and pages of the module: lessons start collapsed except the one just
+     * saved, the DI edits each page directly and the expert only consults; «Información del módulo» sums
+     * the route and says who fixed the dedication; the guide reads the orientation of origin.
+     *
+     * Criterios: PA-C03-002A, PA-C03-002B.
+     *
+     * @covers \local_crea\output\ficha
+     */
+    public function test_explore_view(): void {
+        $this->f->start();
+        $id = (int)$this->f->project->id;
+        $module = \local_crea\local\design\module_service::read($id)[0];
+        $this->setUser($this->f->users['di']);
+        $rev = fn() => (int)$this->f->project()->revision;
+        $lesson = \local_crea\local\design\activity_service::save_lesson(
+            $id,
+            $rev(),
+            $module['key'],
+            '',
+            ['title' => '¿Qué es aprender? (ficticia)', 'intention' => 'Intención', 'hours' => 1200,
+            'orientation' => 'Acompaña la discusión (ficticia).']
+        );
+        foreach (['Uno', 'Dos'] as $title) {
+            $page = \local_crea\local\design\activity_service::save_page(
+                $id,
+                $rev(),
+                $lesson->uuid,
+                '',
+                ['title' => $title, 'intention' => 'I', 'theme' => 'Conductismo']
+            );
+        }
+
+        $ficha = $this->ficha('di');
+        $module = $ficha->module($module['key']);
+        $moment = $ficha->module_view($module, 'explore', ['open' => $lesson->uuid, 'sub' => 'pag', 'hl' => $page->uuid])['moment'];
+        $this->assertTrue($moment['can']);
+        $this->assertTrue($moment['lesson']);
+        $this->assertCount(1, $moment['units']);
+        $unit = $moment['units'][0];
+        $this->assertTrue($unit['open']);
+        $this->assertTrue($unit['subpag']);
+        $this->assertSame(['01', '02'], array_column($unit['pages'], 'nn'));
+        $this->assertSame([false, true], array_column($unit['pages'], 'hl'));
+        $this->assertSame(get_string('ficha_m_moment_line', 'local_crea', (object)[
+            'count' => get_string('ficha_m_lessons', 'local_crea', 1), 'hours' => '12']), $moment['line']);
+        $closed = $ficha->module_view($module, 'explore')['moment']['units'][0];
+        $this->assertFalse($closed['open']);
+
+        $info = $ficha->module_view($module, 'info')['info'];
+        $this->assertSame('12', $info['sum']);
+        $this->assertSame(get_string('ficha_m_missing', 'local_crea', '36'), $info['sumlabel']);
+        $this->assertSame('1', $info['tiles'][0]['value']);
+        $this->assertTrue($info['canfix']);
+        $this->assertFalse($info['fixed']);
+        $this->assertSame(get_string('design_state_dev', 'local_crea'), $info['state']);
+        $guide = $ficha->design('guide')['modules'][0]['moments'][0]['items'];
+        $this->assertSame('Acompaña la discusión (ficticia).', $guide[0]['orientation']);
+
+        $expert = $this->ficha('expert');
+        $view = $expert->module_view($expert->module($module['key']), 'explore')['moment'];
+        $this->assertFalse($view['can']);
+        $this->assertFalse($view['units'][0]['can']);
+        $this->assertStringContainsString('Laura', $view['why']);
+        $this->assertFalse($expert->module_view($expert->module($module['key']), 'info')['info']['canfix']);
+    }
 }

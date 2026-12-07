@@ -151,5 +151,15 @@ function xmldb_local_crea_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120708, 'local', 'crea');
     }
 
+    if ($oldversion < 2026120709) {
+        // S12: lessons, activities and pages of the design with a stable identity (RF-C03-002, S12-1).
+        foreach (['local_crea_activity', 'local_crea_page'] as $name) {
+            if (!$dbman->table_exists($name)) {
+                $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', $name);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026120709, 'local', 'crea');
+    }
+
     return true;
 }

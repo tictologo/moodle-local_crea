@@ -147,7 +147,7 @@ final class module_service {
      * proposal of the adopted source, without writing (S11-1).
      *
      * @param int $projectid
-     * @return array[] key, n, title, typology, hours (hundredths or null), statement, themes, cognitive,
+     * @return array[] key, id (0 for a proposal), n, title, typology, hours (hundredths or null), statement, themes, cognitive,
      *         stored (bool), version.
      */
     public static function read(int $projectid): array {
@@ -165,6 +165,7 @@ final class module_service {
                 $objective = $objectives[(string)$module->objectiveuuid] ?? null;
                 $out[] = [
                     'key' => (string)$module->uuid,
+                    'id' => (int)$module->id,
                     'n' => $i + 1,
                     'title' => $module->title !== null ? (string)$module->title : null,
                     'typology' => $module->typology !== null ? (string)$module->typology : null,
@@ -186,6 +187,7 @@ final class module_service {
             $position++;
             $out[] = [
                 'key' => (string)$objective->uuid,
+                'id' => 0,
                 'n' => $position,
                 'title' => $objective->title !== null ? (string)$objective->title : null,
                 'typology' => self::typology_of($objective->cognitive, $position),
