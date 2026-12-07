@@ -237,14 +237,14 @@ final class portfolio {
      *
      * @param \stdClass[] $projects Keyed by id.
      * @return \stdClass people, blocks, commitments (kind => record, by project), pending (records of
-     *         active projects, or null while the source does not exist) and resolved.
+     *         active projects, or null while the source does not exist), pendingall (of every project) and resolved.
      */
     public static function load(array $projects): \stdClass {
         global $DB;
 
         $ids = array_map('intval', array_keys($projects));
         $data = (object)['people' => self::people($ids), 'blocks' => self::blocks($ids), 'commitments' => [],
-            'pending' => null, 'resolved' => []];
+            'pending' => null, 'pendingall' => [], 'resolved' => []];
         if ($ids) {
             [$insql, $params] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'pid');
             $records = $DB->get_records_select(
@@ -258,8 +258,13 @@ final class portfolio {
             }
         }
         if (self::decisions_available()) {
-            $active = array_keys(array_filter($projects, fn($p) => $p->mgmtstate === 'active'));
-            $data->pending = array_values(\local_crea\local\decision\decision_service::pending($active));
+            // Every pending request, also of suspended or cancelled projects (Compromisos shows their dates);
+            // the figure and the block count only those of active projects.
+            $data->pendingall = array_values(\local_crea\local\decision\decision_service::pending($ids));
+            $data->pending = array_values(array_filter(
+                $data->pendingall,
+                fn($d) => isset($projects[$d->projectid]) && $projects[$d->projectid]->mgmtstate === 'active'
+            ));
             $data->resolved = array_values(\local_crea\local\decision\decision_service::resolved($ids));
         }
         return $data;

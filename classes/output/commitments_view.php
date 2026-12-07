@@ -244,7 +244,7 @@ final class commitments_view implements \renderable, \templatable {
             $bykind[$projectid] = $kinds;
         }
         $pending = [];
-        foreach ($this->data->pending ?? [] as $decision) {
+        foreach ($this->data->pendingall as $decision) {
             if ($decision->kind === 'general') {
                 $pending[(int)$decision->projectid] = (int)$decision->targetdate;
             }

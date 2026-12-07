@@ -246,7 +246,9 @@ class initiative_form extends \core_form\dynamic_form {
             // Keep the revision the leader opened: the database revision only seeds a fresh form (RN-023).
             $values['revision'] = (int)$posted['revision'];
         }
-        $operation = clean_param((string)($posted['operation'] ?? ''), PARAM_ALPHANUM);
+        $operation = (string)($posted['operation'] ?? '');
+        // Only a key the wizard generated is kept; anything else starts a new operation.
+        $operation = preg_match('/^[A-Za-z0-9]{32}$/', $operation) ? $operation : '';
         $values['operation'] = $operation !== '' ? $operation : ($projectid > 0 ? '' : random_string(32));
         $values['step'] = (int)($posted['step'] ?? 1);
         $values['wizaction'] = clean_param((string)($posted['wizaction'] ?? ''), PARAM_ALPHA);

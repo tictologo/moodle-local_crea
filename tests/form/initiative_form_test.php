@@ -294,14 +294,14 @@ final class initiative_form_test extends \advanced_testcase {
     public function test_retry_returns_the_same_initiative(): void {
         global $DB;
 
-        $key = 'op' . random_string(20);
+        $key = random_string(32);
         $first = $this->form($this->initiative(['wizaction' => 'save', 'operation' => $key]))->process_dynamic_submission();
         $again = $this->form($this->initiative(['wizaction' => 'save', 'operation' => $key]))->process_dynamic_submission();
         $this->assertSame($first['projectid'], $again['projectid']);
         $this->assertSame(1, $DB->count_records('local_crea_act', ['action' => 'register', 'projectid' => $first['projectid']]));
         $this->assertSame(1, $DB->count_records('local_crea_operation', ['operation' => $key]));
 
-        $other = $this->form($this->initiative(['wizaction' => 'save', 'operation' => 'op' . random_string(20)]))
+        $other = $this->form($this->initiative(['wizaction' => 'save', 'operation' => random_string(32)]))
             ->process_dynamic_submission();
         $this->assertNotSame($first['projectid'], $other['projectid'], 'Equal data, another demand');
 
