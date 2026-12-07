@@ -83,6 +83,18 @@ class behat_local_crea_generator extends behat_generator_base {
                 'required' => ['project', 'title'],
                 'switchids' => ['project' => 'projectid'],
             ],
+            'lessons' => [
+                'singular' => 'lesson',
+                'datagenerator' => 'activity',
+                'required' => ['module', 'title'],
+                'switchids' => ['module' => 'moduleid'],
+            ],
+            'pages' => [
+                'singular' => 'page',
+                'datagenerator' => 'page',
+                'required' => ['lesson', 'title'],
+                'switchids' => ['lesson' => 'activityid'],
+            ],
         ];
     }
 
@@ -106,6 +118,28 @@ class behat_local_crea_generator extends behat_generator_base {
     protected function get_project_id(string $code): int {
         global $DB;
         return (int)$DB->get_field('local_crea_project', 'id', ['code' => $code], MUST_EXIST);
+    }
+
+    /**
+     * Module id by its title (titles of the fictitious data are unique).
+     *
+     * @param string $title
+     * @return int
+     */
+    protected function get_module_id(string $title): int {
+        global $DB;
+        return (int)$DB->get_field('local_crea_module', 'id', ['title' => $title], MUST_EXIST);
+    }
+
+    /**
+     * Lesson id by its title.
+     *
+     * @param string $title
+     * @return int
+     */
+    protected function get_lesson_id(string $title): int {
+        global $DB;
+        return (int)$DB->get_field('local_crea_activity', 'id', ['title' => $title], MUST_EXIST);
     }
 
     /**

@@ -44,6 +44,9 @@ $tab = optional_param('tab', 'sum', PARAM_ALPHA);
 $key = optional_param('m', '', PARAM_TEXT);
 $stage = optional_param('stage', '', PARAM_ALPHA);
 $space = optional_param('space', 'pres', PARAM_ALPHA);
+// After saving in a module: the lesson to show open, its inner section and the page to highlight (PA-C03-002A).
+$focus = ['open' => optional_param('open', '', PARAM_ALPHANUMEXT), 'sub' => optional_param('sub', '', PARAM_ALPHA),
+    'hl' => optional_param('hl', '', PARAM_ALPHANUMEXT)];
 
 $PAGE->set_context($context);
 $PAGE->set_url(new moodle_url('/local/crea/project.php', ['id' => $id]));
@@ -81,7 +84,7 @@ if ($module !== null) {
     $remembered = $SESSION->local_crea_stage[$id][$module['key']] ?? 'explore';
     $stage = in_array($stage, $stages, true) ? $stage : $remembered;
     $SESSION->local_crea_stage[$id][$module['key']] = $stage;
-    $body = $output->render_from_template('local_crea/ficha_module', $ficha->module_view($module, $stage));
+    $body = $output->render_from_template('local_crea/ficha_module', $ficha->module_view($module, $stage, $focus));
 } else if ($tab === 'design') {
     $body = $output->render_from_template(
         'local_crea/ficha_design',

@@ -23,7 +23,7 @@
 
     Example context (json):
     {
-        "projectid": 1, "srclass": "sr-only", "selectclass": "custom-select", "code": "EJ-001", "title": "Curso de ejemplo", "sub": "Unidad · 2 módulos",
+        "projectid": 1, "revision": 1, "modulekey": "", "srclass": "sr-only", "selectclass": "custom-select", "code": "EJ-001", "title": "Curso de ejemplo", "sub": "Unidad · 2 módulos",
         "backurl": "https://example.com", "backlabel": "Mis proyectos", "situation": "En desarrollo", "pill": "teal",
         "seed": "Sin vincular", "others": [{"id": 2, "label": "EJ-002 · Otro"}], "switchurl": "https://example.com/p",
         "return": "", "people": [{"k": "DI", "v": "Persona A"}],
@@ -34,7 +34,7 @@
         "regionlabel": "Resumen", "consult": "", "notices": [], "body": "<p>Panel</p>"
     }
 }}
-<div class="local-crea local-crea-fichapage" data-region="local_crea-ficha">
+<div class="local-crea local-crea-fichapage" data-region="local_crea-ficha" data-projectid="{{projectid}}" data-revision="{{revision}}" data-module="{{modulekey}}">
     <div class="local-crea-phead">
         <p class="local-crea-pcrumb"><a href="{{backurl}}">← {{backlabel}}</a> <span aria-hidden="true">/</span> {{code}}</p>
         <div class="local-crea-ptop">

@@ -300,4 +300,64 @@ class local_crea_generator extends component_generator_base {
         $row->id = $DB->insert_record('local_crea_module', $row);
         return $row;
     }
+
+    /**
+     * Create a lesson or activity of a module (S12). Hours in hours; moment explore by default.
+     *
+     * @param array $record moduleid, title; moment, modkind, intention, hours, orientation, sortorder.
+     * @return stdClass
+     */
+    public function create_activity(array $record): stdClass {
+        global $DB;
+
+        $moduleid = (int)$record['moduleid'];
+        $moment = (string)($record['moment'] ?? 'explore');
+        $order = (int)($record['sortorder'] ?? ($DB->count_records('local_crea_activity', ['moduleid' => $moduleid,
+            'moment' => $moment]) + 1));
+        $now = time();
+        $row = (object)[
+            'moduleid' => $moduleid,
+            'uuid' => \core\uuid::generate(),
+            'moment' => $moment,
+            'modkind' => (string)($record['modkind'] ?? ($moment === 'explore' ? 'lesson' : 'forum')),
+            'title' => (string)$record['title'],
+            'intention' => (string)($record['intention'] ?? 'Intención ficticia.'),
+            'hours' => (int)round((float)($record['hours'] ?? 1) * 100),
+            'orientation' => $record['orientation'] ?? null,
+            'evaluative' => (string)($record['evaluative'] ?? 'none'),
+            'sortorder' => $order,
+            'status' => 'active',
+            'timecreated' => $now,
+            'timemodified' => $now,
+        ];
+        $row->id = $DB->insert_record('local_crea_activity', $row);
+        return $row;
+    }
+
+    /**
+     * Create a page of a lesson (S12).
+     *
+     * @param array $record activityid, title; intention, theme, sortorder.
+     * @return stdClass
+     */
+    public function create_page(array $record): stdClass {
+        global $DB;
+
+        $activityid = (int)$record['activityid'];
+        $now = time();
+        $row = (object)[
+            'activityid' => $activityid,
+            'uuid' => \core\uuid::generate(),
+            'title' => (string)$record['title'],
+            'intention' => (string)($record['intention'] ?? 'Intención ficticia.'),
+            'theme' => isset($record['theme']) && $record['theme'] !== '' ? (string)$record['theme'] : null,
+            'sortorder' => (int)($record['sortorder']
+                ?? ($DB->count_records('local_crea_page', ['activityid' => $activityid]) + 1)),
+            'status' => 'active',
+            'timecreated' => $now,
+            'timemodified' => $now,
+        ];
+        $row->id = $DB->insert_record('local_crea_page', $row);
+        return $row;
+    }
 }

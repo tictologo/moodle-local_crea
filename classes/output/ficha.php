@@ -20,6 +20,7 @@ use local_crea\local\access\access_service;
 use local_crea\local\access\incompatibility as inc;
 use local_crea\local\access\rule_exception;
 use local_crea\local\curricular\curricular_service as cur;
+use local_crea\local\design\activity_service as act;
 use local_crea\local\design\module_service;
 use local_crea\local\project\portfolio;
 
@@ -201,6 +202,8 @@ final class ficha {
         }
         return [
             'projectid' => (int)$p->id,
+            'revision' => (int)$p->revision,
+            'modulekey' => $module !== null ? $module['key'] : '',
             'srclass' => self::bs5() ? 'visually-hidden' : 'sr-only',
             'selectclass' => self::bs5() ? 'form-select' : 'custom-select',
             'code' => $p->code,
@@ -313,8 +316,13 @@ final class ficha {
         foreach ($this->modules as $m) {
             $moments = [];
             foreach (self::MOMENTS as $moment) {
-                // Activities and their orientation arrive with the design of each moment (S12, S13).
-                $moments[] = ['label' => get_string('stage_m_' . $moment, 'local_crea'), 'items' => [],
+                // The guide reads the orientation of each activity in its origin; it has no copy (UI-C03-003).
+                $items = [];
+                foreach ($m['id'] ? act::activities((int)$m['id'], self::moment_key($moment)) : [] as $activity) {
+                    $items[] = ['title' => $activity->title, 'orientation' => $activity->orientation !== null
+                        && $activity->orientation !== '' ? $activity->orientation : get_string('ficha_u_noorient', 'local_crea')];
+                }
+                $moments[] = ['label' => get_string('stage_m_' . $moment, 'local_crea'), 'items' => $items,
                     'url' => $this->url(['m' => $m['key'], 'stage' => $moment])->out(false)];
             }
             $modules[] = ['n' => $m['n'], 'title' => $this->module_title($m), 'moments' => $moments];
@@ -354,9 +362,10 @@ final class ficha {
      *
      * @param array $m Module.
      * @param string $stage Tool of {@see self::STAGES}.
+     * @param array $focus After saving: open (lesson UUID), sub (int, ori, pag) and hl (page UUID).
      * @return array
      */
-    public function module_view(array $m, string $stage): array {
+    public function module_view(array $m, string $stage, array $focus = []): array {
         $groups = [];
         foreach (self::STAGES as $group => $tools) {
             $items = [];
@@ -380,7 +389,7 @@ final class ficha {
         } else if ($stage === 'syl') {
             $context['syl'] = $this->module_syllabus($m);
         } else if (in_array($stage, self::MOMENTS, true)) {
-            $context['moment'] = $this->moment($m, $stage);
+            $context['moment'] = $this->moment($m, $stage, $focus);
         } else if ($stage === 'res' || $stage === 'prod') {
             $context['resources'] = [
                 'title' => get_string('ficha_m_' . $stage, 'local_crea'),
@@ -406,14 +415,30 @@ final class ficha {
      */
     private function info(array $m): array {
         $state = $this->design_state($m);
+        $hours = $m['hours'];
+        $hours = $hours !== null && $hours > 0 ? $hours : null;
+        $byroute = $m['id'] ? act::route((int)$m['id']) : array_fill_keys(act::MOMENTS, 0);
+        $sum = array_sum($byroute);
         $route = [];
         foreach (self::MOMENTS as $moment) {
-            $route[] = ['label' => get_string('stage_m_' . $moment, 'local_crea'), 'hours' => '0',
+            $value = $byroute[self::moment_key($moment)];
+            $route[] = ['label' => get_string('stage_m_' . $moment, 'local_crea'), 'hours' => self::hours($value),
+                'width' => $hours ? min(100, (int)round($value * 100 / $hours)) : 0, 'colour' => $moment,
                 'url' => $this->url(['m' => $m['key'], 'stage' => $moment])->out(false)];
         }
-        $hours = $m['hours'];
+        if ($hours === null) {
+            [$sumlabel, $sumcls] = [get_string('ficha_m_nohours', 'local_crea'), 'warn'];
+        } else if ($sum === $hours) {
+            [$sumlabel, $sumcls] = [get_string('ficha_m_complete', 'local_crea'), 'ok'];
+        } else if ($sum < $hours) {
+            [$sumlabel, $sumcls] = [get_string('ficha_m_missing', 'local_crea', self::hours($hours - $sum)), 'warn'];
+        } else {
+            [$sumlabel, $sumcls] = [get_string('ficha_m_exceeds', 'local_crea', self::hours($sum - $hours)), 'bad'];
+        }
+        $fixed = $m['id'] && act::fixed((int)$m['id']);
         return [
             'n' => $m['n'],
+            'key' => $m['key'],
             'title' => $this->module_title($m),
             'typology' => $m['typology'] ? get_string('typology_' . $m['typology'], 'local_crea')
                 : get_string('typology_none', 'local_crea'),
@@ -422,12 +447,16 @@ final class ficha {
             'statement' => $m['statement'] ?? get_string('ficha_m_nostatement', 'local_crea'),
             'hashours' => $hours !== null,
             'hours' => $hours !== null ? self::hours($hours) : '',
-            'sum' => '0',
-            'sumlabel' => $hours !== null ? get_string('ficha_m_missing', 'local_crea', self::hours($hours))
-                : get_string('ficha_m_nohours', 'local_crea'),
+            'fixed' => $fixed,
+            // The DI fixes the proposal (D2) until a version is presented; then it is a change of structure (S18).
+            'canfix' => $this->canedit && $m['id'] && (int)$m['version'] === 0,
+            'sum' => self::hours($sum),
+            'sumlabel' => $sumlabel,
+            'sumcls' => $sumcls,
             'route' => $route,
             'tiles' => [
-                ['label' => get_string('ficha_m_t_units', 'local_crea'), 'value' => '0',
+                ['label' => get_string('ficha_m_t_units', 'local_crea'),
+                    'value' => (string)($m['id'] ? act::count((int)$m['id']) : 0),
                     'action' => get_string('ficha_m_t_units_go', 'local_crea'),
                     'url' => $this->url(['m' => $m['key'], 'stage' => 'explore'])->out(false)],
                 ['label' => get_string('ficha_m_t_res', 'local_crea'), 'value' => '0',
@@ -494,28 +523,100 @@ final class ficha {
     }
 
     /**
-     * Explora, Comparte or Demuestra: nothing is preloaded (PA-C03-001A).
+     * Explora, Comparte or Demuestra, read from the activities of the module; nothing is preloaded
+     * (PA-C03-001A). Lessons start collapsed except the one just saved (RF-C03-002, PA-C03-002A).
      *
      * @param array $m
-     * @param string $moment
+     * @param string $moment explore, share or show.
+     * @param array $focus open, sub and hl after saving.
      * @return array
      */
-    private function moment(array $m, string $moment): array {
+    private function moment(array $m, string $moment, array $focus = []): array {
+        $lesson = $moment === 'explore';
+        $can = $this->canedit && $m['id'];
+        $list = $m['id'] ? act::activities((int)$m['id'], self::moment_key($moment)) : [];
         if ($this->project->status === 'programmed' || $this->project->status === 'initiative') {
             $text = get_string('ficha_m_empty_programmed', 'local_crea');
-        } else if ($this->canedit) {
-            $text = get_string('ficha_m_empty_own', 'local_crea');
+        } else if ($can) {
+            $text = get_string($lesson ? 'ficha_m_empty_own_explore' : 'ficha_m_empty_own', 'local_crea');
         } else {
             $text = get_string('ficha_m_empty_other', 'local_crea', $this->row['di'] ?: get_string('tobeassigned', 'local_crea'));
+        }
+        $units = [];
+        $total = 0;
+        foreach ($list as $j => $activity) {
+            $total += (int)$activity->hours;
+            $pages = [];
+            foreach ($lesson ? act::pages((int)$activity->id) : [] as $k => $page) {
+                $pages[] = ['uuid' => $page->uuid, 'activity' => $activity->uuid, 'nn' => sprintf('%02d', $k + 1),
+                    'title' => $page->title,
+                    'intention' => $page->intention, 'hl' => ($focus['hl'] ?? '') === $page->uuid,
+                    'theme' => $page->theme !== null ? $page->theme : get_string('design_notheme', 'local_crea')];
+            }
+            $open = ($focus['open'] ?? '') === $activity->uuid;
+            $sub = $open ? (string)($focus['sub'] ?? '') : '';
+            $units[] = [
+                'uuid' => $activity->uuid,
+                'nn' => sprintf('%02d', $j + 1),
+                'title' => $activity->title,
+                'meta' => get_string('ficha_u_meta', 'local_crea', (object)['hours' => self::hours((int)$activity->hours),
+                    'pages' => count($pages)]),
+                'intention' => $activity->intention,
+                'orientation' => $activity->orientation !== null && $activity->orientation !== '' ? $activity->orientation
+                    : get_string('ficha_u_noorient', 'local_crea'),
+                'lesson' => $lesson,
+                'open' => $open,
+                'subint' => $open && ($sub === '' || $sub === 'int'),
+                'subori' => $sub === 'ori',
+                'subpag' => $sub === 'pag',
+                'pages' => $pages,
+                'haspages' => (bool)$pages,
+                'npages' => count($pages),
+                'can' => $can,
+            ];
         }
         return [
             'label' => get_string('stage_m_' . $moment, 'local_crea'),
             'line' => get_string('ficha_m_moment_line', 'local_crea', (object)[
-                'count' => get_string($moment === 'explore' ? 'ficha_m_lessons' : 'ficha_m_activities', 'local_crea', 0),
-                'hours' => '0',
+                'count' => get_string($lesson ? 'ficha_m_lessons' : 'ficha_m_activities', 'local_crea', count($list)),
+                'hours' => self::hours($total),
             ]),
+            'lesson' => $lesson,
+            'can' => $can,
+            'why' => $can ? '' : $this->why_not(),
+            'units' => $units,
+            'hasunits' => (bool)$units,
             'emptytext' => $text,
         ];
+    }
+
+    /**
+     * Why the person does not edit the design here (P4): who edits it, or the situation that stops it.
+     *
+     * @return string
+     */
+    private function why_not(): string {
+        $p = $this->project;
+        if ($p->status === 'programmed' || $p->status === 'initiative') {
+            return get_string('ficha_why_programmed', 'local_crea');
+        }
+        if ($p->mgmtstate === 'suspended') {
+            return get_string('ficha_why_suspended', 'local_crea');
+        }
+        if ($p->mgmtstate === 'cancelled' || $p->status === 'received') {
+            return get_string('ficha_why_closed', 'local_crea');
+        }
+        return get_string('ficha_why_di', 'local_crea', $this->row['di'] ?: get_string('tobeassigned', 'local_crea'));
+    }
+
+    /**
+     * Moment of the data model for a tool of the ficha (the ficha calls Demuestra «show», T1 «demonstrate»).
+     *
+     * @param string $moment explore, share or show.
+     * @return string
+     */
+    private static function moment_key(string $moment): string {
+        return $moment === 'show' ? 'demonstrate' : $moment;
     }
 
     /**
@@ -603,13 +704,13 @@ final class ficha {
 
     /**
      * State of the design of a module. Until a version is presented (S16) a module has no approved
-     * or returned design; with no activities yet (S12) it is «Sin iniciar».
+     * or returned design: with activities it is «En diseño», without them «Sin iniciar».
      *
      * @param array $m
      * @return string none, dev, rev or ok.
      */
     private function design_state(array $m): string {
-        return 'none';
+        return $m['id'] && act::count((int)$m['id']) > 0 ? 'dev' : 'none';
     }
 
     /**
@@ -671,29 +772,126 @@ final class ficha {
         return $value;
     }
     /**
-     * Page script: «Qué mide la barra» in a dialogue (P4). Without JavaScript the text is shown in the
-     * page. «Cambiar proyecto» keeps its button: changing the list alone does not navigate (RF-X-006, S11-6).
+     * Page script: «Qué mide la barra» in a dialogue (P4); in a module, the design forms in modals
+     * (core_form/modalform) and the lessons of Explora collapsed with «Expandir todo» and «Ir a lección»
+     * (RF-C03-002). Without JavaScript the text of the bar and every lesson stay visible. «Cambiar proyecto»
+     * keeps its button: changing the list alone does not navigate (RF-X-006, S11-6).
      *
      * @param \moodle_page $page
      */
     public static function require_js(\moodle_page $page): void {
-        $title = json_encode(get_string('ficha_barinfo_title', 'local_crea'));
-        $close = json_encode(get_string('closebuttontitle'));
+        $str = [];
+        foreach (
+            ['ficha_barinfo_title' => 'local_crea', 'closebuttontitle' => 'moodle', 'design_expand' => 'local_crea',
+                'design_collapse' => 'local_crea', 'design_expandall' => 'local_crea', 'design_collapseall' => 'local_crea',
+                'design_module_button' => 'local_crea', 'design_lesson_new' => 'local_crea', 'design_lesson_edit' => 'local_crea',
+                'design_orientation_modal' => 'local_crea', 'design_page_new' => 'local_crea', 'design_page_edit' => 'local_crea',
+                'design_save' => 'local_crea'] as $key => $component
+        ) {
+            $str[$key] = get_string($key, $component);
+        }
+        $str = json_encode($str, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         $page->requires->js_amd_inline(<<<JS
-require(['core/notification'], function(Notification) {
+require(['core/notification', 'core_form/modalform', 'core/toast'], function(Notification, ModalForm, Toast) {
+    var S = {$str};
     var root = document.querySelector('[data-region="local_crea-ficha"]');
     if (!root) {
         return;
     }
     var text = root.querySelector('[data-region="local_crea-barinfo"]');
-    text.hidden = true;
+    if (text) {
+        text.hidden = true;
+    }
+    var units = Array.prototype.slice.call(root.querySelectorAll('[data-unit]'));
+    var all = root.querySelector('[data-action="local_crea-toggleall"]');
+    var setOpen = function(unit, open) {
+        var body = unit.querySelector('.local-crea-ubody');
+        var button = unit.querySelector('[data-action="local_crea-toggle"]');
+        body.hidden = !open;
+        unit.classList.toggle('open', open);
+        button.setAttribute('aria-expanded', open ? 'true' : 'false');
+        button.textContent = open ? S.design_collapse : S.design_expand;
+    };
+    var syncAll = function() {
+        if (all) {
+            all.textContent = units.every(function(u) {
+                return u.classList.contains('open');
+            }) ? S.design_collapseall : S.design_expandall;
+        }
+    };
+    // Lessons start collapsed, except the one just saved (RF-C03-002, PA-C03-002A).
+    units.forEach(function(unit) {
+        unit.querySelector('[data-action="local_crea-toggle"]').hidden = false;
+        setOpen(unit, unit.dataset.open === '1');
+    });
+    if (all) {
+        all.hidden = false;
+        syncAll();
+    }
+    var saved = root.querySelector('[data-unit][data-open="1"]');
+    if (saved) {
+        saved.scrollIntoView({block: 'start'});
+    }
+    var forms = {
+        'local_crea-module': ['module_form', 'design_module_button', 'design_module_button'],
+        'local_crea-lesson': ['lesson_form', 'design_lesson_new', 'design_lesson_edit'],
+        'local_crea-orient': ['orientation_form', 'design_orientation_modal', 'design_orientation_modal'],
+        'local_crea-page': ['page_form', 'design_page_new', 'design_page_edit']
+    };
+    var openForm = function(button) {
+        var spec = forms[button.dataset.action];
+        var editing = !!(button.dataset.activity && button.dataset.action === 'local_crea-lesson') || !!button.dataset.page;
+        var form = new ModalForm({
+            formClass: 'local_crea\\\\form\\\\' + spec[0],
+            args: {projectid: root.dataset.projectid, revision: root.dataset.revision, module: root.dataset.module,
+                activity: button.dataset.activity || '', page: button.dataset.page || ''},
+            modalConfig: {title: S[editing ? spec[2] : spec[1]], large: true},
+            saveButtonText: S.design_save,
+            returnFocus: button
+        });
+        form.addEventListener(form.events.FORM_SUBMITTED, function(ev) {
+            Toast.add(ev.detail.message);
+            window.location.href = ev.detail.url;
+        });
+        form.show();
+    };
     root.addEventListener('click', function(e) {
-        var button = e.target.closest('[data-action="local_crea-barinfo"]');
+        var button = e.target.closest('[data-action]');
         if (!button) {
             return;
         }
-        Notification.alert({$title}, text.textContent, {$close});
+        var action = button.dataset.action;
+        if (action === 'local_crea-barinfo' && text) {
+            Notification.alert(S.ficha_barinfo_title, text.textContent, S.closebuttontitle);
+        } else if (action === 'local_crea-toggle') {
+            setOpen(button.closest('[data-unit]'), button.getAttribute('aria-expanded') !== 'true');
+            syncAll();
+        } else if (action === 'local_crea-toggleall') {
+            var open = !units.every(function(u) {
+                return u.classList.contains('open');
+            });
+            units.forEach(function(u) {
+                setOpen(u, open);
+            });
+            syncAll();
+            button.focus();
+        } else if (forms[action]) {
+            e.preventDefault();
+            openForm(button);
+        }
     });
+    var jump = root.querySelector('[data-action="local_crea-jump"]');
+    if (jump) {
+        jump.addEventListener('change', function() {
+            var unit = jump.value ? root.querySelector('[data-unit="' + jump.value + '"]') : null;
+            if (unit) {
+                setOpen(unit, true);
+                syncAll();
+                unit.scrollIntoView({block: 'start'});
+                unit.querySelector('[data-action="local_crea-toggle"]').focus();
+            }
+        });
+    }
 });
 JS
         );
