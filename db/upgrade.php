@@ -58,5 +58,31 @@ function xmldb_local_crea_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120602, 'local', 'crea');
     }
 
+    if ($oldversion < 2026120700) {
+        // S4: data of the initiative and its programming (RF-C01-001, RF-C01-002; decision S4-3).
+        $table = new xmldb_table('local_crea_project');
+        $fields = [
+            new xmldb_field('subjectcode', XMLDB_TYPE_CHAR, '20', null, null, null, null, 'templateid'),
+            new xmldb_field('syllabusunitid', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'subjectcode'),
+            new xmldb_field('timereceived', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'syllabusunitid'),
+            new xmldb_field('syllabusstate', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'unconfirmed', 'timereceived'),
+            new xmldb_field('academichours', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'syllabusstate'),
+            new xmldb_field('assessment', XMLDB_TYPE_TEXT, null, null, null, null, null, 'academichours'),
+            new xmldb_field('nodependencies', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'assessment'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        $file = __DIR__ . '/install.xml';
+        foreach (['local_crea_commitment', 'local_crea_dependency'] as $tablename) {
+            if (!$dbman->table_exists($tablename)) {
+                $dbman->install_one_table_from_xmldb_file($file, $tablename);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026120700, 'local', 'crea');
+    }
+
     return true;
 }

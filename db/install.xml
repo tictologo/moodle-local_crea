@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/crea/db" VERSION="20261206" COMMENT="XMLDB file for local_crea (T1, bloque 1: núcleo, ámbitos, asignaciones, actos, versiones y archivos)"
+<XMLDB PATH="local/crea/db" VERSION="20261207" COMMENT="XMLDB file for local_crea (T1, bloques 1 y 2: núcleo, ámbitos, asignaciones, actos, versiones, archivos, compromisos y dependencias)"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -75,6 +75,13 @@
         <FIELD NAME="revision" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Optimistic concurrency counter (RN-023)."/>
         <FIELD NAME="timestarted" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="templateid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="subjectcode" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="Syllabus subject code of the admitted item."/>
+        <FIELD NAME="syllabusunitid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Syllabus owner unit of the admitted item (DT-4)."/>
+        <FIELD NAME="timereceived" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Complete reception in Syllabus: the only queue order (D-031)."/>
+        <FIELD NAME="syllabusstate" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="unconfirmed" SEQUENCE="false" COMMENT="Situation of the syllabus when programming: unconfirmed, pending or available (RF-C01-002)."/>
+        <FIELD NAME="academichours" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Academic hours in hundredths, if known. Never work effort."/>
+        <FIELD NAME="assessment" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Initial assessment of the DI and agreement with the leader (RF-C01-002)."/>
+        <FIELD NAME="nodependencies" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 when the leader declared that there are no dependencies."/>
         <FIELD NAME="usermodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
@@ -209,6 +216,56 @@
       <INDEXES>
         <INDEX NAME="projectid_purpose" UNIQUE="false" FIELDS="projectid, purpose"/>
         <INDEX NAME="objecttype_objectid" UNIQUE="false" FIELDS="objecttype, objectid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_crea_commitment" COMMENT="Dates of a project: requested, planned start, general (reception by EV) and operational (RF-C01-002, RN-020).">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="projectid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="kind" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="requested, startplanned, general or operational."/>
+        <FIELD NAME="objecttype" TYPE="char" LENGTH="30" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="objectid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="dateoriginal" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Date agreed when programming; 0 while proposed."/>
+        <FIELD NAME="datecurrent" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Current date; changes only by an authorised act."/>
+        <FIELD NAME="responsibleid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="proposed" SEQUENCE="false" COMMENT="proposed (initiative), agreed or void."/>
+        <FIELD NAME="usermodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="projectid" TYPE="foreign" FIELDS="projectid" REFTABLE="local_crea_project" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="projectid_kind" UNIQUE="false" FIELDS="projectid, kind"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_crea_dependency" COMMENT="A dependency of a project with its responsible and condition of resolution (RF-C01-002, RN-015).">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="projectid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="statement" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="objecttype" TYPE="char" LENGTH="30" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="objectid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="responsibleid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Moodle user responsible, 0 when external."/>
+        <FIELD NAME="responsiblename" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Responsible outside Moodle, such as a programme office (S4-4)."/>
+        <FIELD NAME="resolvecondition" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Condition that resolves it."/>
+        <FIELD NAME="duedate" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="impediment" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 when it prevents starting development."/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="open" SEQUENCE="false" COMMENT="open, resolved or void."/>
+        <FIELD NAME="resolution" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="fileid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="usermodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="projectid" TYPE="foreign" FIELDS="projectid" REFTABLE="local_crea_project" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="projectid_status" UNIQUE="false" FIELDS="projectid, status"/>
       </INDEXES>
     </TABLE>
   </TABLES>

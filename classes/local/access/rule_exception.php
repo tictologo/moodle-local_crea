@@ -34,10 +34,12 @@ class rule_exception extends \moodle_exception {
      * Constructor.
      *
      * @param string $rule Rule code: selfassign, incompatible, historicalauthor, notenabled, duplicate,
-     *        reasonrequired, competencerequired, stale, invalidfunc, alreadyended, alreadyrevoked.
+     *        reasonrequired, competencerequired, stale, invalidfunc, alreadyended, alreadyrevoked,
+     *        missing, notinitiative.
+     * @param mixed $a Data for the language string.
      */
-    public function __construct(string $rule) {
+    public function __construct(string $rule, $a = null) {
         $this->rule = $rule;
-        parent::__construct('rule_' . $rule, 'local_crea');
+        parent::__construct('rule_' . $rule, 'local_crea', '', $a);
     }
 }
