@@ -140,6 +140,31 @@ final class sync_service_test extends \advanced_testcase {
     }
 
     /**
+     * The full reconciliation pages by complete reception and item, also inside one same second.
+     *
+     * Criterios: PA-C01-001A.
+     *
+     * @covers \local_crea\local\syllabus\sync_service::reconcile
+     */
+    public function test_reconcile_pages_by_reception(): void {
+        global $DB;
+
+        $this->gateway->pagesize = 2;
+        $same = make_timestamp(2026, 12, 1, 9);
+        foreach ([1101, 1102, 1103] as $id) {
+            $this->gateway->admit($id, 7, $same);
+        }
+        $this->gateway->admit(1104, 7, $same + 60);
+        $this->gateway->admit(1105, 7, $same + 120);
+        $this->assertSame(['status' => 'ok', 'created' => 5, 'existing' => 0, 'unmatched' => 0], sync_service::reconcile());
+        $calls = array_map(fn($c) => [$c[1], $c[2]], $this->gateway->calls);
+        $this->assertSame([[0, 0], [$same, 1102], [$same + 60, 1104]], $calls);
+        $this->assertSame(5, $DB->count_records('local_crea_project', ['origin' => 'syllabus']));
+        // The reconciliation does not move the incremental cursor.
+        $this->assertFalse(get_config('local_crea', sync_service::CURSOR));
+    }
+
+    /**
      * An item whose unit no scope serves, or more than one does, waits in the list of the
      * administrator and arrives when a single scope declares it (DT-4).
      *
@@ -273,5 +298,21 @@ final class sync_service_test extends \advanced_testcase {
         $output = ob_get_clean();
         $this->assertStringContainsString('1', $output);
         $this->assertTrue($DB->record_exists('local_crea_project', ['requestitemid' => 951]));
+
+        // A broken configuration fails the task so the administrator sees it; no configuration yet does not.
+        set_config(sync_service::SERVICEUSER, '', 'local_crea');
+        ob_start();
+        (new \local_crea\task\sync_admissions())->execute();
+        ob_end_clean();
+        set_config(sync_service::SERVICEUSER, 'nadie', 'local_crea');
+        ob_start();
+        try {
+            (new \local_crea\task\sync_admissions())->execute();
+            $this->fail('An invalid service user must fail the task');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('sync_failed', $e->errorcode);
+        } finally {
+            ob_end_clean();
+        }
     }
 }

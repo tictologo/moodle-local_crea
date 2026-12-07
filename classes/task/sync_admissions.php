@@ -43,11 +43,18 @@ class sync_admissions extends \core\task\scheduled_task {
     }
 
     /**
-     * Write the result to the task log.
+     * Write the result to the task log, and fail when the configuration or Syllabus prevents the work.
      *
      * @param array $result Result of sync_service.
      */
     public static function report(array $result): void {
-        mtrace(get_string('sync_result_' . $result['status'], 'local_crea', (object)$result));
+        $message = get_string('sync_result_' . $result['status'], 'local_crea', (object)$result);
+        mtrace($message);
+        // A broken configuration must show as a failed task; not configured yet and busy are not failures.
+        $unconfigured = $result['status'] === 'noserviceuser'
+            && trim((string)get_config('local_crea', sync_service::SERVICEUSER)) === '';
+        if (!in_array($result['status'], ['ok', 'busy'], true) && !$unconfigured) {
+            throw new \moodle_exception('sync_failed', 'local_crea', '', $message);
+        }
     }
 }

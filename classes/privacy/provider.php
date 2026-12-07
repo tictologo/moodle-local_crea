@@ -122,6 +122,7 @@ class provider implements
             'responsibleid' => 'privacy:metadata:dependency:responsibleid',
             'usermodified' => 'privacy:metadata:dependency:usermodified',
             'statement' => 'privacy:metadata:dependency:statement',
+            'responsiblename' => 'privacy:metadata:dependency:responsiblename',
             'timemodified' => 'privacy:metadata:timemodified',
         ], 'privacy:metadata:dependency');
         $collection->add_subsystem_link('core_files', [], 'privacy:metadata:filearea');

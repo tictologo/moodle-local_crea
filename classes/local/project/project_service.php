@@ -273,7 +273,11 @@ final class project_service {
             $missing[] = 'dependencies';
         }
         foreach ($open as $dependency) {
-            $responsible = (int)$dependency->responsibleid > 0 || trim((string)$dependency->responsiblename) !== '';
+            $responsible = trim((string)$dependency->responsiblename) !== '';
+            if ((int)$dependency->responsibleid > 0) {
+                $person = \core_user::get_user((int)$dependency->responsibleid);
+                $responsible = $person && !$person->deleted && !$person->suspended;
+            }
             if (!$responsible || trim((string)$dependency->resolvecondition) === '') {
                 $missing[] = 'dependencyresponsible';
                 break;

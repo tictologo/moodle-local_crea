@@ -88,7 +88,11 @@ final class hook_callbacks {
         }
         $positions = self::queue_positions(array_unique(array_map(fn($p) => (int)$p->scopeid, $projects)));
         foreach ($projects as $project) {
-            [$state, $progress] = self::STAGES[$project->status] ?? ['validation', 85];
+            if (!isset(self::STAGES[$project->status])) {
+                // An unknown stage gets no answer: Syllabus shows «no disponible» and infers nothing.
+                continue;
+            }
+            [$state, $progress] = self::STAGES[$project->status];
             if (
                 $state === 'started'
                 && $DB->record_exists('local_crea_version', ['projectid' => $project->id])

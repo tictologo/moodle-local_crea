@@ -41,6 +41,12 @@ final class sync_service {
     /** @var string Act of an item whose unit no scope serves, or more than one does (DT-4). */
     public const UNMATCHED = 'syllabus_unmatched';
 
+    /** @var array<string, int[]>|null Active scopes by unit, read once per synchronisation. */
+    private static ?array $units = null;
+
+    /** @var bool Whether a synchronisation in progress keeps the map of units. */
+    private static bool $cached = false;
+
     /**
      * The gateway in use: the real one unless a test replaced it.
      *
@@ -184,12 +190,19 @@ final class sync_service {
     public static function scopes_for(int $unitid): array {
         global $DB;
 
-        $found = [];
-        foreach ($DB->get_records('local_crea_scope', ['status' => 'active'], 'id ASC', 'id, syllabusunits') as $scope) {
-            $units = array_map('trim', preg_split('/[\r\n,]+/', (string)$scope->syllabusunits));
-            if (in_array((string)$unitid, $units, true)) {
-                $found[] = (int)$scope->id;
+        if (self::$units === null) {
+            self::$units = [];
+            foreach ($DB->get_records('local_crea_scope', ['status' => 'active'], 'id ASC', 'id, syllabusunits') as $scope) {
+                foreach (array_unique(array_map('trim', preg_split('/[\r\n,]+/', (string)$scope->syllabusunits))) as $unit) {
+                    if ($unit !== '') {
+                        self::$units[$unit][] = (int)$scope->id;
+                    }
+                }
             }
+        }
+        $found = self::$units[(string)$unitid] ?? [];
+        if (!self::$cached) {
+            self::$units = null;
         }
         return $found;
     }
@@ -214,11 +227,15 @@ final class sync_service {
         if (!$lock) {
             return ['status' => 'busy'] + $result;
         }
+        self::$cached = true;
+        self::$units = null;
         try {
             $work($gateway, $user, $result);
         } catch (\local_syllabus\local\access\access_denied_exception $e) {
             $result['status'] = 'denied';
         } finally {
+            self::$cached = false;
+            self::$units = null;
             $lock->release();
         }
         return $result;

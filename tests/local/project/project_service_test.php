@@ -341,6 +341,13 @@ final class project_service_test extends \advanced_testcase {
             project_service::save_initiative($id, $revision, $this->minimums());
         }
 
+        // A responsible person whose account is suspended does not count (RN-015).
+        $suspended = $this->getDataGenerator()->create_user(['suspended' => 1]);
+        $revision = project_service::save_initiative($id, $this->revision($id), ['dependencies' => [[
+            'statement' => 'Recibir el syllabus aprobado.', 'responsibleid' => $suspended->id,
+            'resolvecondition' => 'Syllabus aprobado por el comité.']]]);
+        $this->assertSame(['dependencyresponsible'], project_service::missing($this->snapshot($id)[0]));
+
         // Declaring that there are no dependencies is enough.
         $revision = project_service::save_initiative($id, $this->revision($id), ['dependencies' => [],
             'nodependencies' => true]);
