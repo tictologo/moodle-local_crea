@@ -373,3 +373,136 @@
         font-size: 12px;
     }
 }
+
+/* S7 · Requiere decisión (P1, P2 tpl-decision_block). */
+.local-crea-dec {
+    padding: 0 0 22px;
+    border-bottom: 1px solid #d9e6ea;
+}
+
+.local-crea-decrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 0;
+    border-bottom: 1px solid #edf2f4;
+}
+
+.local-crea-decrow-t {
+    flex: 1 1 320px;
+    color: #00465c;
+}
+
+.local-crea-decrow-t .small {
+    color: #5f6f77;
+}
+
+/* S7 · Asignaciones (P1, UI-C01-004). */
+.local-crea-person {
+    border: 1px solid #d9e6ea;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    background: #fff;
+}
+
+.local-crea-person-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    background: #f8fafb;
+    border-bottom: 1px solid #d9e6ea;
+    border-radius: 8px 8px 0 0;
+}
+
+.local-crea-person-h h3 {
+    color: #00465c;
+}
+
+.local-crea-person-r {
+    margin-left: auto;
+    color: #5f6f77;
+}
+
+.local-crea-person-r b {
+    color: #00465c;
+    font-size: 18px;
+}
+
+.local-crea-pav {
+    display: inline-grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #e8f4f6;
+    color: #00465c;
+    font-weight: 700;
+    font-size: 13px;
+}
+
+.local-crea-person-b {
+    display: grid;
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    padding: 16px 18px;
+}
+
+.local-crea-person-b > div:first-child {
+    padding-right: 18px;
+    border-right: 1px solid #d9e6ea;
+}
+
+.local-crea-person-b > div:last-child {
+    padding-left: 18px;
+}
+
+.local-crea-decl {
+    font-size: 16px;
+    margin: 6px 0 14px;
+}
+
+.local-crea-decl-none {
+    color: #5f6f77;
+    font-style: italic;
+}
+
+.local-crea-meta {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: 10px;
+    margin: 0;
+    font-size: 14px;
+    border-top: 1px solid #d9e6ea;
+    padding-top: 12px;
+}
+
+.local-crea-meta dt {
+    color: #5f6f77;
+    font-weight: normal;
+}
+
+.local-crea-meta dd {
+    margin: 0;
+}
+
+.local-crea-note-warn {
+    background: #fdf3e6;
+    color: #7a4a00;
+}
+
+@media (max-width: 767px) {
+    .local-crea-person-b {
+        grid-template-columns: 1fr;
+    }
+
+    .local-crea-person-b > div:first-child {
+        border: 0;
+        padding: 0 0 14px;
+    }
+
+    .local-crea-person-b > div:last-child {
+        padding: 0;
+    }
+}
