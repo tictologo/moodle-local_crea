@@ -46,6 +46,7 @@ final class availability_service_test extends \advanced_testcase {
         global $CFG;
         parent::setUpBeforeClass();
         require_once($CFG->dirroot . '/local/crea/tests/classes/fixture.php');
+        require_once($CFG->dirroot . '/local/crea/tests/classes/lock_hook.php');
     }
 
     /**
@@ -165,5 +166,72 @@ final class availability_service_test extends \advanced_testcase {
             }
             $this->assertSame(0, $DB->count_records('local_crea_act', ['action' => 'availability']));
         }
+    }
+
+    /**
+     * A leader whose authority ends while waiting for the lock declares nothing (S9-11, Codex H7).
+     *
+     * Criterios: PA-C01-008B, PA-X-001B.
+     *
+     * @covers \local_crea\local\enablement\availability_service::declare
+     */
+    public function test_authority_ends_while_waiting(): void {
+        global $CFG, $DB;
+        $scopeid = (int)$this->f->scopea->id;
+        $this->setUser($this->f->users['leader']);
+        $acts = $DB->count_records('local_crea_act');
+
+        $CFG->lock_factory = '\\local_crea\\tests\\lock_hook';
+        \local_crea\tests\lock_hook::$before = function () use ($DB) {
+            $DB->set_field('local_crea_enablement', 'timeend', time() - 1, ['id' => $this->f->enablements['leader']->id]);
+        };
+        try {
+            availability_service::declare($scopeid, (int)$this->f->users['di']->id, 'Disponible (ficticio).', 'Reunión (ficticia)');
+            $this->fail('Declared with an enablement that had ended');
+        } catch (\local_crea\local\access\access_denied $e) {
+            $this->assertSame('', (string)$DB->get_field(
+                'local_crea_enablement',
+                'availability',
+                ['id' => $this->f->enablements['di']->id]
+            ));
+        } finally {
+            \local_crea\tests\lock_hook::$before = null;
+            unset($CFG->lock_factory);
+        }
+        $this->assertSame($acts, $DB->count_records('local_crea_act'));
+    }
+
+    /**
+     * The person whose availability a leader recorded receives its whole provenance in the export
+     * (S9-12, Codex H9).
+     *
+     * Criterios: PA-C01-008A.
+     *
+     * @covers \local_crea\privacy\provider::export_user_data
+     */
+    public function test_export_carries_provenance(): void {
+        $scopeid = (int)$this->f->scopea->id;
+        $di = $this->f->users['di'];
+        $this->setUser($this->f->users['leader']);
+        $declared = strtotime('-1 day');
+        $text = 'Disponible en las tardes (ficticio).';
+        availability_service::declare($scopeid, (int)$di->id, $text, 'Correo (ficticio)', $declared);
+
+        $context = \context_system::instance();
+        $list = new \core_privacy\local\request\approved_contextlist($di, 'local_crea', [$context->id]);
+        \local_crea\privacy\provider::export_user_data($list);
+        $writer = \core_privacy\local\request\writer::with_context($context);
+        $base = get_string('pluginname', 'local_crea');
+        $enablements = $writer->get_data([$base, get_string('privacy:enablements', 'local_crea')])->enablements;
+        $mine = array_values(array_filter($enablements, fn($e) => $e->userid === (int)$di->id));
+        $this->assertSame((int)$di->id, $mine[0]->declaredby);
+        $this->assertSame((int)$this->f->users['leader']->id, $mine[0]->recordedby);
+        $this->assertNotNull($mine[0]->timedeclared);
+        $declarations = $writer->get_data([$base, get_string('privacy:availability', 'local_crea')])->availability;
+        $this->assertCount(1, $declarations);
+        $this->assertSame('Disponible en las tardes (ficticio).', $declarations[0]->availability);
+        $this->assertSame('Correo (ficticio)', $declarations[0]->source);
+        $this->assertSame((int)$this->f->users['leader']->id, $declarations[0]->recordedby);
+        $this->assertSame(\core_privacy\local\request\transform::datetime($declared), $declarations[0]->timedeclared);
     }
 }

@@ -25,6 +25,7 @@ use local_crea\local\evidence\file_store;
 use local_crea\local\project\project_guard;
 use local_crea\local\syllabus\gateway;
 use local_crea\local\syllabus\package_copy;
+use local_crea\local\template\template_service;
 
 /**
  * Curricular source of a project (C02, RF-C02-001, RF-C02-002, UI-C02-001, DT-1).
@@ -366,6 +367,10 @@ final class curricular_service {
     ): \stdClass {
         global $DB, $USER;
 
+        if ($DB->is_transaction_started()) {
+            // Syllabus is read before CREA locks anything, never inside someone else's transaction (S9-13).
+            throw new \coding_exception('curricular_service::adopt_package() cannot run inside another transaction');
+        }
         $grant = access_service::authorize('adopt_source', $projectid);
         if (!$correspondence) {
             throw new rule_exception('correspondencerequired');
@@ -501,17 +506,29 @@ final class curricular_service {
      * «Iniciar desarrollo».
      *
      * @param int $projectid
-     * @return string[] source (no adopted source) and template (no adopted template).
+     * A fixed copy that no longer matches its fingerprint blocks as much as a missing one: the record is
+     * kept and shown with a diagnosis, never regenerated (S9-10).
+     *
+     * @param int $projectid
+     * @return string[] source (no adopted source), sourcedamaged (its copy was altered), template (no
+     *         adopted template) and templatedamaged (its manifest was altered).
      */
     public static function start_blockers(int $projectid): array {
         global $DB;
 
         $blockers = [];
-        if (!self::adopted($projectid)) {
+        $adopted = self::adopted($projectid);
+        if (!$adopted) {
             $blockers[] = 'source';
+        } else if (!self::intact($adopted)) {
+            $blockers[] = 'sourcedamaged';
         }
-        if ((int)$DB->get_field('local_crea_project', 'templateid', ['id' => $projectid]) <= 0) {
+        $templateid = (int)$DB->get_field('local_crea_project', 'templateid', ['id' => $projectid]);
+        $template = $templateid > 0 ? $DB->get_record('local_crea_template', ['id' => $templateid]) : null;
+        if (!$template) {
             $blockers[] = 'template';
+        } else if (!template_service::intact($template)) {
+            $blockers[] = 'templatedamaged';
         }
         return $blockers;
     }
@@ -540,8 +557,13 @@ final class curricular_service {
      * @return array origin, code, program, unit, credits, hours, justification, general, methodology,
      *         evaluation, bibliography, transversals, modules (title, statement, cognitive, hours, themes) and
      *         absent (keys of the fields the document does not bring).
+     * @throws rule_exception sourcedamaged when a fixed copy no longer matches its fingerprint.
      */
     public static function model(?\stdClass $row, ?package_copy $copy = null): array {
+        if ($copy === null && $row && $row->status !== 'draft' && !self::intact($row)) {
+            // An altered fixed copy is never read as if it were the adopted source (S9-10).
+            throw new rule_exception('sourcedamaged');
+        }
         if ($copy !== null || ($row && $row->origin === 'syllabus')) {
             $package = $copy !== null ? $copy->to_array() : (array)json_decode((string)$row->snapshot, true);
             return self::package_model($package);
@@ -621,7 +643,7 @@ final class curricular_service {
         global $DB;
 
         $template = $DB->get_record('local_crea_template', ['id' => $templateid]);
-        if (!$template || $template->status !== 'published') {
+        if (!$template || $template->status !== 'published' || !template_service::intact($template)) {
             throw new rule_exception('templatenotadoptable');
         }
         return $template;

@@ -16,7 +16,7 @@
 
 namespace local_crea\output;
 
-use local_crea\local\decision\decision_service;
+use local_crea\local\project\portfolio;
 
 /**
  * Block «Requiere decisión» (P1, P2 tpl-decision_block): pending requests of the visible projects,
@@ -36,12 +36,13 @@ final class decisions_block {
      * @param \stdClass[] $projects Visible projects keyed by id.
      * @param int $userid Viewer.
      * @param bool $onlymine Show only what the viewer decides («Requiere tu decisión»).
+     * @param \stdClass|null $data Reading shared with the indicators ({@see portfolio::load()}); loaded when null.
      * @return array|null Null when the block has nothing to show in «mine».
      */
-    public static function export(array $projects, int $userid, bool $onlymine = false): ?array {
-        $active = array_filter($projects, fn($p) => $p->mgmtstate === 'active');
+    public static function export(array $projects, int $userid, bool $onlymine = false, ?\stdClass $data = null): ?array {
+        $data = $data ?? portfolio::load($projects);
         $items = [];
-        foreach (decision_service::pending(array_keys($active)) as $decision) {
+        foreach ($data->pending ?? [] as $decision) {
             $can = decision_view::can_decide($decision, $userid);
             if ($onlymine && !$can) {
                 continue;
@@ -55,7 +56,7 @@ final class decisions_block {
             ];
         }
         $resolved = [];
-        foreach (decision_service::resolved(array_keys($projects)) as $decision) {
+        foreach ($data->resolved as $decision) {
             if ($onlymine && (int)$decision->decidedby !== $userid) {
                 continue;
             }

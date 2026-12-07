@@ -16,6 +16,7 @@
 
 namespace local_crea\form;
 
+use local_crea\local\calendar\calendar_service as cal;
 use local_crea\local\access\access_service;
 use local_crea\local\access\incompatibility as inc;
 use local_crea\local\access\rule_exception;
@@ -107,6 +108,9 @@ class initiative_form extends \core_form\dynamic_form {
             $mform->setType($name, PARAM_INT);
             $mform->setConstant($name, $values[$name]);
         }
+        $mform->addElement('hidden', 'operation');
+        $mform->setType('operation', PARAM_ALPHANUM);
+        $mform->setConstant('operation', $values['operation']);
         $mform->addElement('hidden', 'step');
         $mform->setType('step', PARAM_INT);
         $mform->setConstant('step', $step);
@@ -176,25 +180,29 @@ class initiative_form extends \core_form\dynamic_form {
         $projectid = (int)$values['projectid'];
         $data = $this->service_data($values, $projectid);
 
+        // The revision the leader had open travels with the form and is chained through our own writes:
+        // a change by someone else in between makes the next write stale instead of being absorbed (RN-023).
+        $revision = (int)$values['revision'];
         if ($projectid === 0) {
-            $projectid = project_service::register((int)$values['scopeid'], $data);
+            $projectid = project_service::register((int)$values['scopeid'], $data, (string)$values['operation']);
+            $revision = $this->revision($projectid);
         } else {
             try {
-                project_service::save_initiative($projectid, (int)$values['revision'], $data);
+                $revision = project_service::save_initiative($projectid, $revision, $data);
             } catch (rule_exception $e) {
-                if ($e->errorcode !== 'unchanged') {
+                if ($e->rule !== 'unchanged') {
                     throw $e;
                 }
             }
         }
-        $this->sync_holder($projectid, inc::DI, (int)$values['diid']);
-        $this->sync_holder($projectid, inc::EXPERT, (int)$values['expertid']);
+        $revision = $this->sync_holder($projectid, inc::DI, (int)$values['diid'], $revision);
+        $revision = $this->sync_holder($projectid, inc::EXPERT, (int)$values['expertid'], $revision);
 
         $result = 'saved';
         $missing = [];
         if ($action === 'program') {
             try {
-                project_service::program($projectid, $this->revision($projectid));
+                project_service::program($projectid, $revision);
                 $result = 'programmed';
             } catch (missing_exception $e) {
                 $result = 'missing';
@@ -234,6 +242,12 @@ class initiative_form extends \core_form\dynamic_form {
                     ? (int)$posted[$field] : trim(clean_param((string)$posted[$field], PARAM_TEXT));
             }
         }
+        if ($projectid > 0 && isset($posted['revision'])) {
+            // Keep the revision the leader opened: the database revision only seeds a fresh form (RN-023).
+            $values['revision'] = (int)$posted['revision'];
+        }
+        $operation = clean_param((string)($posted['operation'] ?? ''), PARAM_ALPHANUM);
+        $values['operation'] = $operation !== '' ? $operation : ($projectid > 0 ? '' : random_string(32));
         $values['step'] = (int)($posted['step'] ?? 1);
         $values['wizaction'] = clean_param((string)($posted['wizaction'] ?? ''), PARAM_ALPHA);
         $values['missing'] = array_filter(explode(',', clean_param((string)($posted['missing'] ?? ''), PARAM_TEXT)));
@@ -412,7 +426,7 @@ class initiative_form extends \core_form\dynamic_form {
                     'date_selector',
                     $field,
                     $label,
-                    ['optional' => true, 'timezone' => \core_date::get_server_timezone()]
+                    ['optional' => true, 'timezone' => cal::TIMEZONE]
                 );
                 $this->add_carrier($field, $values);
                 if ($field === 'generaldate') {
@@ -467,7 +481,7 @@ class initiative_form extends \core_form\dynamic_form {
         $mform = $this->_form;
         $mform->addElement('html', \html_writer::div(get_string('wizard_reviewnote', 'local_crea'), 'alert alert-info'));
         $none = get_string('wizard_notrecorded', 'local_crea');
-        $date = fn($ts) => $ts ? userdate($ts, get_string('strftimedate', 'langconfig'), \core_date::get_server_timezone())
+        $date = fn($ts) => $ts ? userdate($ts, get_string('strftimedate', 'langconfig'), cal::TIMEZONE)
             : get_string('nodate', 'local_crea');
         $person = function (int $userid) {
             $user = $userid ? \core_user::get_user($userid) : null;
@@ -662,17 +676,21 @@ class initiative_form extends \core_form\dynamic_form {
      * @param int $projectid
      * @param string $func
      * @param int $userid 0 keeps the current holder.
+     * @param int $revision Revision the wizard holds.
+     * @return int Revision after this write.
      */
-    private function sync_holder(int $projectid, string $func, int $userid): void {
+    private function sync_holder(int $projectid, string $func, int $userid, int $revision): int {
         if ($userid <= 0) {
-            return;
+            return $revision;
         }
         $holder = $this->current_holder($projectid, $func);
         if ($holder && (int)$holder->userid === $userid) {
-            return;
+            return $revision;
         }
         $reason = $holder ? get_string('wizard_reassignreason', 'local_crea') : '';
-        assignment_service::assign($projectid, $userid, $func, $this->revision($projectid), $reason);
+        assignment_service::assign($projectid, $userid, $func, $revision, $reason);
+        // The guard moved the revision by exactly one for this write.
+        return $revision + 1;
     }
 
     /**
@@ -742,7 +760,7 @@ class initiative_form extends \core_form\dynamic_form {
             0,
             0,
             0,
-            \core_date::get_server_timezone(),
+            cal::TIMEZONE,
             true
         );
     }

@@ -79,11 +79,11 @@ final class centre implements \renderable, \templatable {
      */
     public function export_for_template(\renderer_base $output): array {
         $projects = portfolio::scope_projects((int)$this->scope->id);
-        $indicators = portfolio::indicators($projects, $this->cut);
+        // One reading for the figures, the ids behind them and every row of this answer (S9-15).
+        $data = portfolio::load($projects);
+        $indicators = portfolio::indicators($projects, $this->cut, $data);
         $ids = array_map('intval', array_keys($projects));
-        $people = portfolio::people($ids);
-        $blocks = portfolio::blocks($ids);
-        $list = portfolio::filter($projects, $this->filters, $indicators, $people, $blocks);
+        $list = portfolio::filter($projects, $this->filters, $indicators, $data->people, $data->blocks);
 
         $kpis = [];
         foreach (portfolio::INDICATORS as $key) {
@@ -137,7 +137,7 @@ final class centre implements \renderable, \templatable {
             'clearurl' => (new \moodle_url('/local/crea/index.php', ['scope' => (int)$this->scope->id,
                 'tab' => $this->tab]))->out(false),
             'count' => get_string('centre_count', 'local_crea', (object)['shown' => count($list), 'total' => count($projects)]),
-            'rows' => project_rows::export($list, $this->cut, 'leader', $returnurl),
+            'rows' => project_rows::export($list, $this->cut, 'leader', $returnurl, $data),
             'hasrows' => (bool)$list,
             'hasprojects' => (bool)$projects,
             'actionurl' => (new \moodle_url('/local/crea/index.php'))->out(false),
@@ -146,7 +146,7 @@ final class centre implements \renderable, \templatable {
         if ($this->tab === 'projects') {
             // Same projects and cut as the indicator «Decisiones pendientes» (S7-4).
             global $USER;
-            $context['decisions'] = decisions_block::export($projects, (int)$USER->id);
+            $context['decisions'] = decisions_block::export($projects, (int)$USER->id, false, $data);
         }
         if ($this->tab === 'assignments') {
             $context['assignments'] = assignments_view::export((int)$this->scope->id, $this->cut);
@@ -154,7 +154,7 @@ final class centre implements \renderable, \templatable {
         if ($this->tab === 'commitments') {
             // Same projects and filters as Proyectos, read through the access policy (S6-6).
             $visible = array_values(array_filter($ids, fn($id) => access_service::can('consult', $id)));
-            $view = new commitments_view($visible, ['only' => array_map('intval', array_keys($list))]);
+            $view = new commitments_view($visible, ['only' => array_map('intval', array_keys($list))], $projects, $data);
             $context['commitmentsview'] = $output->render_from_template(
                 'local_crea/commitments_view',
                 $view->export_for_template($output)

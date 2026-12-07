@@ -402,5 +402,24 @@
         <INDEX NAME="curricularid_uuid" UNIQUE="true" FIELDS="curricularid, uuid"/>
       </INDEXES>
     </TABLE>
+    <TABLE NAME="local_crea_operation" COMMENT="Operation keys of the registration wizard: a retry returns the initiative already created (S9-9).">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="operation" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false" COMMENT="Random key the wizard keeps across its steps."/>
+        <FIELD NAME="projectid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="scopeid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Leader who registered."/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="projectid" TYPE="foreign" FIELDS="projectid" REFTABLE="local_crea_project" REFFIELDS="id"/>
+        <KEY NAME="scopeid" TYPE="foreign" FIELDS="scopeid" REFTABLE="local_crea_scope" REFFIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="operation" UNIQUE="true" FIELDS="operation"/>
+      </INDEXES>
+    </TABLE>
   </TABLES>
 </XMLDB>

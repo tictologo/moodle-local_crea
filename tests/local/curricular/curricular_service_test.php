@@ -641,4 +641,115 @@ final class curricular_service_test extends \advanced_testcase {
         $this->assertTrue($data['notices'][0]['hasbutton']);
         $this->assertSame(get_string('cur_badge_pending', 'local_crea'), $data['document']['badge']['text']);
     }
+
+    /**
+     * An adopted copy or a published manifest that no longer matches its fingerprint is kept, not read,
+     * not offered and blocks the start (S9-10, Codex H3 and H4).
+     *
+     * Criterios: PA-C02-001B, PA-C02-004B.
+     *
+     * @covers \local_crea\local\curricular\curricular_service::model
+     * @covers \local_crea\local\curricular\curricular_service::start_blockers
+     * @covers \local_crea\local\curricular\curricular_service::adopt_manual
+     * @covers \local_crea\output\syllabus_view::export
+     */
+    public function test_damaged_copies_are_not_used(): void {
+        global $DB;
+        $projectid = (int)$this->f->project->id;
+        $this->setUser($this->f->users['di']);
+
+        // A published template altered after publishing is neither offered nor adopted.
+        $damaged = $this->getDataGenerator()->get_plugin_generator('local_crea')->create_template(
+            ['version' => 2, 'status' => 'published']
+        );
+        $DB->set_field('local_crea_template', 'manifest', '{"altered":true}', ['id' => $damaged->id]);
+        $this->assertSame([(int)$this->template->id], array_map(
+            fn($t) => (int)$t->id,
+            \local_crea\local\template\template_service::adoptable()
+        ));
+        curricular_service::save_draft($projectid, $this->revision(), ['docversion' => 'Acuerdo (ficticio)',
+            'docdate' => make_timestamp(2026, 3, 10), 'fields' => $this->fields(), 'draftitemid' => $this->draft_pdf()]);
+        $acts = $DB->count_records('local_crea_act');
+        try {
+            curricular_service::adopt_manual($projectid, $this->revision(), (int)$damaged->id, true);
+            $this->fail('A damaged template was adopted');
+        } catch (rule_exception $e) {
+            $this->assertSame('templatenotadoptable', $e->rule);
+        }
+        $this->assertSame($acts, $DB->count_records('local_crea_act'));
+        $this->assertFalse((bool)curricular_service::adopted($projectid));
+        $this->assertSame(0, (int)$this->f->project()->templateid);
+        $this->assertSame(0, $DB->count_records('local_crea_objective'));
+
+        // Adopted intact: nothing blocks. Altered keeping its old fingerprint: blocked, not read, diagnosed.
+        $row = curricular_service::adopt_manual($projectid, $this->revision(), (int)$this->template->id, true);
+        $this->assertSame([], curricular_service::start_blockers($projectid));
+        $snapshot = json_decode($row->snapshot, true);
+        $snapshot['fields']['code']['value'] = 'PSI-9999';
+        $DB->set_field('local_crea_curricular', 'snapshot', json_encode($snapshot), ['id' => $row->id]);
+        $stored = $DB->get_record('local_crea_curricular', ['id' => $row->id]);
+        try {
+            curricular_service::model($stored);
+            $this->fail('An altered copy was read');
+        } catch (rule_exception $e) {
+            $this->assertSame('sourcedamaged', $e->rule);
+        }
+        $this->assertSame(['sourcedamaged'], curricular_service::start_blockers($projectid));
+        $data = (new \local_crea\output\syllabus_view($this->f->project(), (int)$this->f->users['di']->id))->export();
+        $this->assertNull($data['document']);
+        $this->assertContains(get_string('cur_damaged', 'local_crea'), array_column($data['notices'], 'title'));
+        $this->assertSame(
+            json_encode($snapshot),
+            $DB->get_field('local_crea_curricular', 'snapshot', ['id' => $row->id]),
+            'The record is kept as it is, not regenerated'
+        );
+
+        // The template fixed in the project altered afterwards also blocks.
+        $DB->set_field('local_crea_template', 'manifest', '{"altered":true}', ['id' => $this->template->id]);
+        $this->assertSame(['sourcedamaged', 'templatedamaged'], curricular_service::start_blockers($projectid));
+    }
+
+    /**
+     * Syllabus is never called from inside a transaction: the service and the real adapter refuse before
+     * the first read (S9-13, Codex H8).
+     *
+     * Criterios: PA-C02-001B.
+     *
+     * @covers \local_crea\local\curricular\curricular_service::adopt_package
+     * @covers \local_crea\local\syllabus\gateway_syllabus::package
+     * @covers \local_crea\local\syllabus\gateway_syllabus::package_file
+     */
+    public function test_no_syllabus_read_inside_a_transaction(): void {
+        global $DB;
+        $projectid = (int)$this->f->project->id;
+        $DB->update_record('local_crea_project', (object)['id' => $projectid, 'origin' => 'syllabus',
+            'requestitemid' => 4401, 'requestcode' => 'SOL-FICT-4401', 'status' => 'programmed']);
+        $this->gateway->fix_package(4401);
+        $this->setUser($this->f->users['di']);
+        $real = new \local_crea\local\syllabus\gateway_syllabus();
+
+        $transaction = $DB->start_delegated_transaction();
+        $refused = [];
+        foreach (
+            [
+                fn() => curricular_service::adopt_package($projectid, $this->revision(), 1, (int)$this->template->id, true),
+                fn() => $real->package(4401, 0, (int)$this->f->users['di']->id),
+                fn() => $real->package_file(4401, 1, ['area' => 'x', 'itemid' => 0, 'filepath' => '/',
+                    'filename' => 'x.pdf'], (int)$this->f->users['di']->id),
+            ] as $call
+        ) {
+            try {
+                $call();
+            } catch (\coding_exception $e) {
+                $refused[] = $e->getMessage();
+            }
+        }
+        try {
+            $transaction->rollback(new \moodle_exception('error'));
+        } catch (\moodle_exception $e) {
+            $this->assertFalse($DB->is_transaction_started());
+        }
+        $this->assertCount(3, $refused);
+        $this->assertSame([], $this->gateway->calls, 'Syllabus received no call');
+    }
 }

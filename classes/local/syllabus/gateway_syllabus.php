@@ -78,6 +78,7 @@ final class gateway_syllabus implements gateway {
      * @return package_copy
      */
     public function package(int $requestitemid, int $version, int $userid): package_copy {
+        self::outside_transaction();
         $dto = package::get($requestitemid, $version, $userid);
         return new package_copy(
             $dto->requestitemid,
@@ -102,6 +103,7 @@ final class gateway_syllabus implements gateway {
      * @return string
      */
     public function package_file(int $requestitemid, int $version, array $pinned, int $userid): string {
+        self::outside_transaction();
         return package::get_file(
             $requestitemid,
             $version,
@@ -130,5 +132,18 @@ final class gateway_syllabus implements gateway {
             $summary->packageversion,
             $summary->admissioncursor
         );
+    }
+
+    /**
+     * The package is read before CREA locks anything and never inside another transaction (S9-13).
+     *
+     * @throws \coding_exception inside a transaction.
+     */
+    private static function outside_transaction(): void {
+        global $DB;
+
+        if ($DB->is_transaction_started()) {
+            throw new \coding_exception('The Syllabus package cannot be read inside a transaction');
+        }
     }
 }

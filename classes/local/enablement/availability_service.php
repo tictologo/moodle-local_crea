@@ -55,7 +55,7 @@ final class availability_service {
     ): int {
         global $DB;
 
-        $grant = access_service::authorize('declare_availability', 0, $scopeid);
+        access_service::authorize('declare_availability', 0, $scopeid);
         $availability = trim(clean_param($availability, PARAM_TEXT));
         $source = trim(clean_param($source, PARAM_TEXT));
         if ($availability === '') {
@@ -78,6 +78,8 @@ final class availability_service {
             throw new rule_exception('busy');
         }
         try {
+            // Authority may have ended while waiting for the lock: decide again with what holds now (S9-11).
+            $grant = access_service::authorize('declare_availability', 0, $scopeid);
             $enablements = self::enablements($scopeid, $userid);
             if (!$enablements) {
                 throw new rule_exception('notenabled');

@@ -41,30 +41,33 @@ final class project_rows {
      * @param \stdClass $cut
      * @param string $mode leader (Centro) or mine.
      * @param \moodle_url $returnurl Where «Abrir proyecto» comes back to, with the filters.
+     * @param \stdClass|null $data Reading shared with the indicators ({@see portfolio::load()}); loaded when null.
      * @return array[]
      */
-    public static function export(array $projects, \stdClass $cut, string $mode, \moodle_url $returnurl): array {
-        $ids = array_map('intval', array_keys($projects));
-        $people = portfolio::people($ids);
-        $blocks = portfolio::blocks($ids);
-        $general = portfolio::general_commitments($ids);
-        $requested = portfolio::commitments_of($ids, 'requested');
-        $start = portfolio::commitments_of($ids, 'startplanned');
-        $pending = portfolio::pending_decisions($ids) ?? [];
+    public static function export(
+        array $projects,
+        \stdClass $cut,
+        string $mode,
+        \moodle_url $returnurl,
+        ?\stdClass $data = null
+    ): array {
+        $data = $data ?? portfolio::load($projects);
+        $pending = portfolio::pending_counts($data) ?? [];
 
         $rows = [];
         foreach ($projects as $project) {
             $id = (int)$project->id;
+            $commitments = $data->commitments[$id] ?? [];
             $rows[] = self::row(
                 $project,
                 $cut,
                 $mode,
                 $returnurl,
-                $people[$id] ?? [],
-                $blocks[$id] ?? [],
-                $general[$id] ?? null,
-                $requested[$id] ?? null,
-                $start[$id] ?? null,
+                $data->people[$id] ?? [],
+                $data->blocks[$id] ?? [],
+                $commitments['general'] ?? null,
+                $commitments['requested'] ?? null,
+                $commitments['startplanned'] ?? null,
                 $pending[$id] ?? 0
             );
         }
@@ -279,7 +282,7 @@ final class project_rows {
     }
 
     /**
-     * Institutional date (server timezone).
+     * Institutional date (America/Bogota).
      *
      * @param int $timestamp
      * @param \stdClass $cut

@@ -118,5 +118,13 @@ function xmldb_local_crea_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120705, 'local', 'crea');
     }
 
+    if ($oldversion < 2026120706) {
+        // S9, review by Codex: operation keys of the registration wizard (S9-9).
+        if (!$dbman->table_exists('local_crea_operation')) {
+            $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', 'local_crea_operation');
+        }
+        upgrade_plugin_savepoint(true, 2026120706, 'local', 'crea');
+    }
+
     return true;
 }

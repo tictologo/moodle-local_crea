@@ -95,7 +95,12 @@ final class syllabus_view {
         $who = get_string('cur_decide_di', 'local_crea', $di ?: get_string('tobeassigned', 'local_crea'));
 
         $document = null;
-        if ($project->origin === 'syllabus') {
+        if ($adopted && !cur::intact($adopted)) {
+            // The fixed copy no longer matches its fingerprint: keep the record, show the diagnosis and use
+            // nothing of it (S9-10).
+            $notices[] = $this->notice('danger', 'cur_damaged', 'cur_damaged_text', (object)[
+                'version' => (int)$adopted->version, 'sha256' => (string)$adopted->sha256]);
+        } else if ($project->origin === 'syllabus') {
             if (!$adopted && $this->package) {
                 $notices[] = $this->notice(
                     'warning',
@@ -184,6 +189,9 @@ final class syllabus_view {
                 (object)['family' => $template->familyname, 'version' => (int)$template->version,
                 'package' => $template->packageref]
             );
+            if (!\local_crea\local\template\template_service::intact($template)) {
+                $lines[] = get_string('cur_cn_template_damaged', 'local_crea');
+            }
         } else {
             $lines[] = get_string('cur_cn_template_none', 'local_crea');
         }

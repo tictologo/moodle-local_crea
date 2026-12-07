@@ -49,7 +49,8 @@ final class portfolio {
     private const DECISIONTABLE = 'local_crea_decision';
 
     /**
-     * Cut of the indicators: the institutional date of the server (P1, RF-C01-006).
+     * Cut of the indicators: the institutional date in America/Bogota, whatever the time zone of the
+     * server or of the person (RN-020, S9-14).
      *
      * A general commitment is overdue only after its day ends: the deadline is valid all day.
      *
@@ -58,7 +59,7 @@ final class portfolio {
      */
     public static function cut(?int $now = null): \stdClass {
         $now = $now ?? time();
-        $timezone = \core_date::get_server_timezone();
+        $timezone = \local_crea\local\calendar\calendar_service::TIMEZONE;
         return (object)['now' => $now, 'midnight' => usergetmidnight($now, $timezone), 'timezone' => $timezone];
     }
 
@@ -230,6 +231,59 @@ final class portfolio {
     }
 
     /**
+     * One reading of everything the Centro derives from a set of projects: people, blocks, current
+     * commitments and pending and resolved requests. Figures, the ids behind them and the rows of the
+     * same answer all come from it, so a write in between cannot make them disagree (F4 gate, S9-15).
+     *
+     * @param \stdClass[] $projects Keyed by id.
+     * @return \stdClass people, blocks, commitments (kind => record, by project), pending (records of
+     *         active projects, or null while the source does not exist) and resolved.
+     */
+    public static function load(array $projects): \stdClass {
+        global $DB;
+
+        $ids = array_map('intval', array_keys($projects));
+        $data = (object)['people' => self::people($ids), 'blocks' => self::blocks($ids), 'commitments' => [],
+            'pending' => null, 'resolved' => []];
+        if ($ids) {
+            [$insql, $params] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'pid');
+            $records = $DB->get_records_select(
+                'local_crea_commitment',
+                "projectid $insql AND status <> :void",
+                $params + ['void' => 'void'],
+                'id ASC'
+            );
+            foreach ($records as $record) {
+                $data->commitments[(int)$record->projectid][$record->kind] = $record;
+            }
+        }
+        if (self::decisions_available()) {
+            $active = array_keys(array_filter($projects, fn($p) => $p->mgmtstate === 'active'));
+            $data->pending = array_values(\local_crea\local\decision\decision_service::pending($active));
+            $data->resolved = array_values(\local_crea\local\decision\decision_service::resolved($ids));
+        }
+        return $data;
+    }
+
+    /**
+     * Pending requests counted by project, from a reading of {@see self::load()}.
+     *
+     * @param \stdClass $data
+     * @return int[]|null
+     */
+    public static function pending_counts(\stdClass $data): ?array {
+        if ($data->pending === null) {
+            return null;
+        }
+        $counts = [];
+        foreach ($data->pending as $decision) {
+            $counts[(int)$decision->projectid] = ($counts[(int)$decision->projectid] ?? 0) + 1;
+        }
+        ksort($counts);
+        return $counts;
+    }
+
+    /**
      * The four indicators of a set of projects at one cut (RF-C01-006).
      *
      * - ini: initiatives not programmed (situation Iniciativa por programar);
@@ -241,9 +295,11 @@ final class portfolio {
      *
      * @param \stdClass[] $projects
      * @param \stdClass $cut From {@see self::cut()}.
+     * @param \stdClass|null $data Reading of {@see self::load()} shared with the detail; loaded when null.
      * @return array<string, \stdClass> Each with count (int|null), projectids (int[]) and, for dec, projects.
      */
-    public static function indicators(array $projects, \stdClass $cut): array {
+    public static function indicators(array $projects, \stdClass $cut, ?\stdClass $data = null): array {
+        $data = $data ?? self::load($projects);
         $ini = [];
         $act = [];
         foreach ($projects as $project) {
@@ -257,13 +313,14 @@ final class portfolio {
             }
         }
         $ven = [];
-        foreach (self::general_commitments($act) as $projectid => $commitment) {
-            if ((int)$commitment->datecurrent > 0 && (int)$commitment->datecurrent < $cut->midnight) {
+        foreach ($act as $projectid) {
+            $commitment = $data->commitments[$projectid]['general'] ?? null;
+            if ($commitment && (int)$commitment->datecurrent > 0 && (int)$commitment->datecurrent < $cut->midnight) {
                 $ven[] = $projectid;
             }
         }
         sort($ven);
-        $pending = self::pending_decisions(array_map('intval', array_keys($projects)));
+        $pending = self::pending_counts($data);
         $dec = (object)['count' => null, 'projectids' => [], 'projects' => 0];
         if ($pending !== null) {
             $dec = (object)['count' => array_sum($pending), 'projectids' => array_keys($pending), 'projects' => count($pending)];
