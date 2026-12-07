@@ -22,6 +22,7 @@ use local_crea\local\access\rule_exception;
 use local_crea\local\curricular\curricular_service as cur;
 use local_crea\local\design\activity_service as act;
 use local_crea\local\design\evaluation_service as evaluation;
+use local_crea\local\design\transversal_service as transversal;
 use local_crea\local\design\module_service;
 use local_crea\local\project\portfolio;
 
@@ -308,39 +309,257 @@ final class ficha {
      * Context of local_crea/ficha_design: the four transversal spaces, read from their origin.
      *
      * @param string $space One of {@see self::SPACES}.
+     * @param bool $preview Whether the presentation is shown as the student will see it (without JavaScript).
      * @return array
      */
-    public function design(string $space): array {
+    public function design(string $space, bool $preview = false): array {
         $spaces = [];
         foreach (self::SPACES as $key) {
             $spaces[] = ['url' => $this->url(['tab' => 'design', 'space' => $key])->out(false),
                 'label' => get_string('ficha_space_' . $key, 'local_crea'), 'current' => $key === $space];
         }
-        $modules = [];
-        foreach ($this->modules as $m) {
-            $moments = [];
-            foreach (self::MOMENTS as $moment) {
-                // The guide reads the orientation of each activity in its origin; it has no copy (UI-C03-003).
-                $items = [];
-                foreach ($m['id'] ? act::activities((int)$m['id'], self::moment_key($moment)) : [] as $activity) {
-                    $items[] = ['title' => $activity->title, 'orientation' => $activity->orientation !== null
-                        && $activity->orientation !== '' ? $activity->orientation : get_string('ficha_u_noorient', 'local_crea'),
-                        'url' => $this->origin_url($m['key'], $moment, $activity->uuid, 'guide')];
-                }
-                $moments[] = ['label' => get_string('stage_m_' . $moment, 'local_crea'), 'items' => $items,
-                    'url' => $this->url(['m' => $m['key'], 'stage' => $moment])->out(false)];
-            }
-            $modules[] = ['n' => $m['n'], 'title' => $this->module_title($m), 'moments' => $moments];
-        }
-        return [
+        $context = [
             'items' => $spaces,
-            'pres' => $space === 'pres',
+            'pres' => $space === 'pres' && !$preview,
             'eval' => $space === 'eval',
             'guide' => $space === 'guide',
             'gen' => $space === 'gen',
+            'previewonly' => $space === 'pres' && $preview,
+        ];
+        if ($space === 'pres') {
+            $context += $this->presentation();
+            $context['backurl'] = $this->url(['tab' => 'design', 'space' => 'pres'])->out(false);
+        } else if ($space === 'eval') {
+            $context += $this->matrix();
+        } else if ($space === 'guide') {
+            $context += $this->trans_guide();
+        } else {
+            $context += $this->general_resources();
+        }
+        return $context;
+    }
+
+    /**
+     * «Conoce tu ruta de aprendizaje» as P5 shows it (trans_pres, RF-C03-005, HU-C03-005): five pages with
+     * their own text, the third with the route read from the activities of origin, the preview as the student
+     * sees it, the correspondence in the seed course and the validation of the component.
+     *
+     * @return array
+     */
+    private function presentation(): array {
+        $projectid = (int)$this->project->id;
+        $texts = transversal::pages($projectid);
+        $route = $this->route_context(true);
+        $pages = [];
+        $first = true;
+        foreach ($texts as $key => $text) {
+            $title = get_string('pres_page_' . $key, 'local_crea');
+            $pages[] = [
+                'key' => $key,
+                'title' => $title,
+                'text' => $text,
+                'pending' => $text === '',
+                'anchor' => $text === '' && $first,
+                'can' => $this->canedit,
+                'editlabel' => get_string('pres_edit_for', 'local_crea', $title),
+                'isroute' => $key === transversal::ROUTE_PAGE,
+            ];
+            $first = $first && $text !== '';
+        }
+        $resources = [];
+        foreach (transversal::resources($projectid, 'presentation') as $need) {
+            $resources[] = ['title' => $need->title, 'typology' => get_string('res_type_' . $need->typology, 'local_crea')];
+        }
+        $component = transversal::component($projectid, 'presentation');
+        return [
+            'pages' => $pages,
+            'route' => $route,
+            'hasroute' => (bool)$route,
+            'previewurl' => $this->url(['tab' => 'design', 'space' => 'pres', 'preview' => 1])->out(false),
+            'genurl' => $this->url(['tab' => 'design', 'space' => 'gen'])->out(false),
+            'preview' => [
+                'pages' => array_map(fn($p) => ['title' => $p['title'], 'text' => $p['text'], 'pending' => $p['pending'],
+                    'isroute' => $p['isroute']], $pages),
+                'route' => $this->route_context(false),
+                'resources' => $resources,
+                'hasresources' => (bool)$resources,
+            ],
+            'previewtitle' => get_string('pres_preview_title', 'local_crea'),
+            'identity' => $component ? get_string('pres_identity', 'local_crea', substr($component->uuid, 0, 8))
+                : get_string('pres_identity_none', 'local_crea'),
+            'validation' => $this->component_validation('presentation'),
+        ];
+    }
+
+    /**
+     * The route of activities by module and moment, read from the activities of origin (titles and hours are
+     * never copied). In the student preview it carries neither links nor internal data.
+     *
+     * @param bool $links Whether each activity leads to its origin.
+     * @return array[]
+     */
+    private function route_context(bool $links): array {
+        $out = [];
+        foreach (transversal::route($this->modules) as $entry) {
+            $m = $entry['module'];
+            $moments = [];
+            foreach (self::MOMENTS as $moment) {
+                $items = [];
+                foreach ($entry['moments'][self::moment_key($moment)] as $activity) {
+                    $items[] = ['title' => $activity->title, 'hours' => self::hours((int)$activity->hours)]
+                        + ($links ? ['url' => $this->origin_url($m['key'], $moment, $activity->uuid, 'route'),
+                            'originlabel' => get_string('eval_activity_for', 'local_crea', $activity->title)] : []);
+                }
+                $moments[] = ['label' => get_string('stage_m_' . $moment, 'local_crea'), 'items' => $items,
+                    'hasitems' => (bool)$items];
+            }
+            $out[] = ['title' => $this->module_title($m), 'moments' => $moments];
+        }
+        return $out;
+    }
+
+    /**
+     * «Guía de tutorización» of the integral view as P5 shows it (trans_guide, RF-C03-006, HU-C03-006): the
+     * general orientation, its only own text, and the guide consolidated from the orientations of each
+     * activity, which are edited in their origin (PA-C03-006B). It is internal: the student never sees it.
+     *
+     * @return array
+     */
+    private function trans_guide(): array {
+        $orientation = transversal::orientation((int)$this->project->id);
+        $modules = [];
+        $links = [];
+        foreach (transversal::route($this->modules) as $entry) {
+            $m = $entry['module'];
+            $moments = [];
+            foreach (self::MOMENTS as $moment) {
+                $items = [];
+                foreach ($entry['moments'][self::moment_key($moment)] as $activity) {
+                    $text = trim((string)$activity->orientation);
+                    $items[] = ['title' => $activity->title, 'orientation' => $text, 'pending' => $text === '',
+                        'url' => $this->origin_url($m['key'], $moment, $activity->uuid, 'guide')];
+                }
+                $moments[] = ['label' => get_string('stage_m_' . $moment, 'local_crea'), 'items' => $items,
+                    'hasitems' => (bool)$items];
+            }
+            $modules[] = ['n' => $m['n'], 'title' => $this->module_title($m), 'moments' => $moments];
+            $links[] = ['label' => get_string('guide_edit_module', 'local_crea', $m['n']),
+                'url' => $this->url(['m' => $m['key'], 'stage' => 'guide'])->out(false)];
+        }
+        return [
+            'orientation' => $orientation,
+            'can' => $this->canedit,
             'modules' => $modules,
-            'hasmodules' => (bool)$modules,
-        ] + ($space === 'eval' ? $this->matrix() : []);
+            'modlinks' => $links,
+            'hasmodlinks' => (bool)$links,
+            'validation' => $this->component_validation('guide'),
+        ];
+    }
+
+    /**
+     * «Recursos generales» as P5 shows it (trans_gen, RF-C03-006): needs of the whole course with no module.
+     * Their conformities arrive with the validations (S16); autorisation, script and production are C04.
+     *
+     * @return array
+     */
+    private function general_resources(): array {
+        $why = $this->validators();
+        $rows = [];
+        foreach (transversal::resources((int)$this->project->id) as $need) {
+            $vals = [];
+            foreach ($why as $kind => $person) {
+                $vals[] = ['label' => get_string('eval_validate_' . $kind, 'local_crea'),
+                    'why' => get_string('eval_hint_later', 'local_crea', $person)];
+            }
+            $rows[] = [
+                'id' => $need->uuid,
+                'title' => $need->title,
+                'line' => get_string('res_type_' . $need->typology, 'local_crea') . ' · '
+                    . get_string('res_origin_' . $need->origin, 'local_crea'),
+                'intention' => $need->intention,
+                'placement' => get_string('res_use_' . $need->placement, 'local_crea'),
+                'state' => get_string('res_status_' . $need->status, 'local_crea'),
+                'vals' => $vals,
+            ];
+        }
+        return ['can' => $this->canedit, 'resources' => $rows, 'hasresources' => (bool)$rows];
+    }
+
+    /**
+     * Who gives each conformity: «Name · Experto», «Name · Supervisor designado».
+     *
+     * @return string[] disc and ped.
+     */
+    private function validators(): array {
+        return [
+            'disc' => get_string('eval_who_expert', 'local_crea', $this->row['expert'] ?: get_string('tobeassigned', 'local_crea')),
+            'ped' => get_string('eval_who_supervisor', 'local_crea', $this->row['supervisor']
+                ?: get_string('tobedesignated', 'local_crea')),
+        ];
+    }
+
+    /**
+     * «Validación progresiva del componente» of the presentation or the guide (P5 trans_validation): the
+     * conformities stay inactive while something is missing, with what and who gives each one (PA-C03-005B);
+     * their acts arrive with the validations (S16). The record lists the own edits and the changes of the
+     * activities the component depends on, with author and date (PA-C03-006A).
+     *
+     * @param string $kind presentation or guide.
+     * @return array
+     */
+    private function component_validation(string $kind): array {
+        global $DB;
+        $projectid = (int)$this->project->id;
+        $missing = transversal::missing($projectid, $kind);
+        $vals = [];
+        foreach ($this->validators() as $role => $person) {
+            $vals[] = [
+                'label' => get_string('eval_validate_' . $role, 'local_crea'),
+                'hint' => $missing ? get_string('trans_hint_missing_' . $kind, 'local_crea', $person)
+                    : get_string('eval_hint_later', 'local_crea', $person),
+                'review' => (bool)$missing,
+            ];
+        }
+        $numbers = [];
+        foreach ($this->modules as $m) {
+            $numbers[$m['key']] = $m['n'];
+        }
+        // One more than the page tells whether older changes exist (S15-9).
+        $acts = transversal::changes($projectid, $kind, transversal::LOG_PAGE + 1);
+        $more = count($acts) > transversal::LOG_PAGE;
+        $acts = array_slice($acts, 0, transversal::LOG_PAGE);
+        $uuids = array_unique(array_filter(array_map(fn($a) => (string)($a->data['uuid'] ?? ''), $acts)));
+        $activities = [];
+        if ($uuids) {
+            foreach ($DB->get_records_list('local_crea_activity', 'uuid', $uuids, '', 'uuid, title, moment') as $row) {
+                $activities[$row->uuid] = $row;
+            }
+        }
+        $users = [];
+        $log = [];
+        foreach ($acts as $act) {
+            $data = $act->data;
+            if ($act->change === 'own') {
+                $page = $kind === 'presentation' ? get_string('pres_page_' . $data['key'], 'local_crea') : '';
+                $key = $kind === 'presentation' ? ($data['before'] === '' ? 'pres_log_completed' : 'pres_log_edited')
+                    : 'guide_log_edited';
+                $what = get_string($key, 'local_crea', $page);
+            } else {
+                $activity = $activities[(string)($data['uuid'] ?? '')] ?? null;
+                $after = (array)($data['after'] ?? []);
+                $moment = (string)($data['moment'] ?? ($activity->moment ?? 'explore'));
+                $what = get_string($act->change === 'route' ? 'pres_log_route' : 'guide_log_orientation', 'local_crea', (object)[
+                    'n' => $numbers[$data['module'] ?? ''] ?? '?',
+                    'moment' => get_string('stage_m_' . ($moment === 'demonstrate' ? 'show' : $moment), 'local_crea'),
+                    'title' => (string)($data['title'] ?? ($after['title'] ?? ($activity->title ?? ''))),
+                ]);
+            }
+            $user = $users[(int)$act->userid] ??= \core_user::get_user((int)$act->userid);
+            $log[] = ['what' => $what, 'by' => $user ? fullname($user) : '',
+                'at' => userdate((int)$act->timecreated, get_string('strftimedatetimeshort', 'langconfig'))];
+        }
+        return ['vals' => $vals, 'log' => $log, 'haslog' => (bool)$log, 'nlog' => count($log),
+            'more' => $more ? get_string('eval_log_more', 'local_crea', count($log)) : ''];
     }
 
     /**
@@ -356,7 +575,8 @@ final class ficha {
         $state = evaluation::state((int)$this->project->id);
         $cols = [];
         foreach ($state['objectives'] as $objective) {
-            $cols[] = ['key' => self::column_key($objective), 'title' => $objective['statement']];
+            $cols[] = ['key' => self::column_key($objective), 'title' => $objective['retired']
+                ? get_string('eval_col_retired', 'local_crea', $objective['statement']) : $objective['statement']];
         }
         $rows = [];
         foreach ($state['rows'] as $row) {
@@ -438,7 +658,10 @@ final class ficha {
             $numbers[$m['key']] = $m['n'];
         }
         $log = [];
-        foreach (evaluation::changes((int)$this->project->id) as $act) {
+        $acts = evaluation::changes((int)$this->project->id, evaluation::LOG_PAGE + 1);
+        $more = count($acts) > evaluation::LOG_PAGE;
+        $users = [];
+        foreach (array_slice($acts, 0, evaluation::LOG_PAGE) as $act) {
             $data = $act->data;
             $before = (array)($data['contributionsbefore'] ?? []);
             $after = (array)$data['contributionsafter'];
@@ -455,7 +678,7 @@ final class ficha {
             $title = isset($data['title']) ? (string)$data['title']
                 : $DB->get_field('local_crea_activity', 'title', ['uuid' => (string)($data['uuid'] ?? '')]);
             $moment = ($data['moment'] ?? '') === 'demonstrate' ? 'show' : (string)($data['moment'] ?? 'share');
-            $user = \core_user::get_user((int)$act->userid);
+            $user = $users[(int)$act->userid] ??= \core_user::get_user((int)$act->userid);
             $log[] = [
                 'what' => get_string('eval_log_change', 'local_crea', (object)[
                     'n' => $numbers[$data['module'] ?? ''] ?? '?',
@@ -468,7 +691,8 @@ final class ficha {
                 'at' => userdate((int)$act->timecreated, get_string('strftimedatetimeshort', 'langconfig')),
             ];
         }
-        return ['vals' => $vals, 'log' => $log, 'haslog' => (bool)$log, 'nlog' => count($log)];
+        return ['vals' => $vals, 'log' => $log, 'haslog' => (bool)$log, 'nlog' => count($log),
+            'more' => $more ? get_string('eval_log_more', 'local_crea', count($log)) : ''];
     }
 
     /**
@@ -478,12 +702,13 @@ final class ficha {
      * @param string $module UUID of the module.
      * @param string $moment explore, share or show.
      * @param string $activity UUID of the activity.
-     * @param string $from matrix or guide.
+     * @param string $from matrix, guide or route.
      * @return string
      */
     private function origin_url(string $module, string $moment, string $activity, string $from): string {
         return $this->url(['m' => $module, 'stage' => $moment, 'open' => $activity,
-            'sub' => $from === 'matrix' ? 'int' : 'ori', 'from' => $from])->out(false) . '#local-crea-u-' . $activity;
+            'sub' => ['matrix' => 'int', 'guide' => 'ori'][$from] ?? '', 'from' => $from])->out(false)
+            . '#local-crea-u-' . $activity;
     }
 
     /**
@@ -739,7 +964,7 @@ final class ficha {
         }
         $origin = (string)($focus['from'] ?? '');
         return [
-            'origin' => in_array($origin, ['matrix', 'guide'], true) && ($focus['open'] ?? '') !== ''
+            'origin' => in_array($origin, ['matrix', 'guide', 'route'], true) && ($focus['open'] ?? '') !== ''
                 ? get_string('design_origin_' . $origin, 'local_crea') : '',
             'moment' => $moment,
             'matrixurl' => $this->url(['tab' => 'design', 'space' => 'eval'])->out(false),
@@ -1017,13 +1242,14 @@ final class ficha {
                 'design_module_button' => 'local_crea', 'design_lesson_new' => 'local_crea', 'design_lesson_edit' => 'local_crea',
                 'design_orientation_modal' => 'local_crea', 'design_page_new' => 'local_crea', 'design_page_edit' => 'local_crea',
                 'design_activity_new' => 'local_crea', 'design_save' => 'local_crea',
-                'eval_contrib' => 'local_crea'] as $key => $component
+                'eval_contrib' => 'local_crea', 'guide_general_modal' => 'local_crea', 'res_modal' => 'local_crea',
+                'res_add_button' => 'local_crea'] as $key => $component
         ) {
             $str[$key] = get_string($key, $component);
         }
         $str = json_encode($str, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         $page->requires->js_amd_inline(<<<JS
-require(['core/notification', 'core_form/modalform', 'core/toast'], function(Notification, ModalForm, Toast) {
+require(['core/notification', 'core_form/modalform', 'core/toast', 'core/modal'], function(Notification, ModalForm, Toast, Modal) {
     var S = {$str};
     var root = document.querySelector('[data-region="local_crea-ficha"]');
     if (!root) {
@@ -1069,17 +1295,22 @@ require(['core/notification', 'core_form/modalform', 'core/toast'], function(Not
         'local_crea-orient': ['orientation_form', 'design_orientation_modal', 'design_orientation_modal'],
         'local_crea-page': ['page_form', 'design_page_new', 'design_page_edit'],
         'local_crea-activity': ['activity_form', 'design_activity_new', 'design_lesson_edit'],
-        'local_crea-contrib': ['contributions_form', 'eval_contrib', 'eval_contrib']
+        'local_crea-contrib': ['contributions_form', 'eval_contrib', 'eval_contrib'],
+        'local_crea-pres': ['presentation_form', '', ''],
+        'local_crea-gori': ['guide_form', 'guide_general_modal', 'guide_general_modal'],
+        'local_crea-need': ['need_form', 'res_modal', 'res_modal']
+    };
+    var escape = function(value) {
+        return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     };
     var openForm = function(button) {
         var spec = forms[button.dataset.action];
         var isunit = button.dataset.action === 'local_crea-lesson' || button.dataset.action === 'local_crea-activity';
         var editing = !!(button.dataset.activity && isunit) || !!button.dataset.page;
-        var title = S[editing ? spec[2] : spec[1]];
+        var title = button.dataset.title ? escape(button.dataset.title) : S[editing ? spec[2] : spec[1]];
         if (button.dataset.action === 'local_crea-contrib') {
             // The title of the activity is user text: escaped, because the modal title is HTML.
-            title += ' · ' + button.closest('tr').querySelector('b').textContent.replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            title += ' · ' + escape(button.closest('tr').querySelector('b').textContent);
         }
         var form = new ModalForm({
             formClass: 'local_crea\\\\form\\\\' + spec[0],
@@ -1087,12 +1318,17 @@ require(['core/notification', 'core_form/modalform', 'core/toast'], function(Not
                 module: button.dataset.module || root.dataset.module,
                 activity: button.dataset.activity || '', page: button.dataset.page || '', moment: button.dataset.moment || ''},
             modalConfig: {title: title, large: true},
-            saveButtonText: S.design_save,
+            saveButtonText: button.dataset.action === 'local_crea-need' ? S.res_add_button : S.design_save,
             returnFocus: button
         });
         form.addEventListener(form.events.FORM_SUBMITTED, function(ev) {
             Toast.add(ev.detail.message);
+            var before = window.location.href.split('#')[0];
             window.location.href = ev.detail.url;
+            // Coming back to the same page with only another anchor does not load it again.
+            if (ev.detail.url.split('#')[0] === before) {
+                window.location.reload();
+            }
         });
         form.show();
     };
@@ -1119,6 +1355,14 @@ require(['core/notification', 'core_form/modalform', 'core/toast'], function(Not
         } else if (forms[action]) {
             e.preventDefault();
             openForm(button);
+        } else if (action === 'local_crea-preview') {
+            // The student view in a dialogue (P5 preview_pres); without JavaScript the link opens it as a page.
+            var region = root.querySelector('[data-region="local_crea-preview"]');
+            if (region) {
+                e.preventDefault();
+                Modal.create({title: escape(region.dataset.title), body: region.innerHTML, large: true, show: true,
+                    removeOnClose: true, returnElement: button});
+            }
         }
     });
     var jump = root.querySelector('[data-action="local_crea-jump"]');

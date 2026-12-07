@@ -169,5 +169,15 @@ function xmldb_local_crea_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120710, 'local', 'crea');
     }
 
+    if ($oldversion < 2026120712) {
+        // S15: transversal components and general resources without an artificial module (RF-C03-005/006, S15-1).
+        foreach (['local_crea_component', 'local_crea_need'] as $name) {
+            if (!$dbman->table_exists($name)) {
+                $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', $name);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026120712, 'local', 'crea');
+    }
+
     return true;
 }

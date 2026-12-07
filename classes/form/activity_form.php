@@ -183,7 +183,8 @@ final class activity_form extends design_modal_form {
         if ($error = self::hours_error($data['hours'] ?? null)) {
             $errors['hours'] = $error;
         }
-        $errors += $this->weight_errors($data, (string)($data['evaluative'] ?? ''));
+        $current = $this->activity() ? activity_service::contributions((int)$this->activity()->id) : [];
+        $errors += $this->weight_errors($data, (string)($data['evaluative'] ?? ''), $current);
         return $errors;
     }
 

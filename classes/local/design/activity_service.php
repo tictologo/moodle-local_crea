@@ -245,7 +245,7 @@ final class activity_service {
         $fields['criteria'] = $fields['criteria'] !== '' ? $fields['criteria'] : null;
         // P5 gives a contribution by objective (UUID => hundredths); P4 gave only the essential one.
         $weights = isset($data['weights']) ? self::check_weights((array)$data['weights'], $fields['evaluative']) : null;
-        $weight = (int)($data['weight'] ?? 0);
+        $weight = self::legacy_weight($data['weight'] ?? 0);
         if ($fields['title'] === '' || $fields['intention'] === '') {
             throw new rule_exception('designincomplete');
         }
@@ -255,9 +255,6 @@ final class activity_service {
             || !in_array($fields['evaluative'], self::EVALUATIVE, true)
         ) {
             throw new rule_exception('activityinvalid');
-        }
-        if ($weight < 0 || $weight > self::MAX_WEIGHT) {
-            throw new rule_exception('weightinvalid');
         }
         if ($weight > 0 && $fields['evaluative'] !== 'summative') {
             throw new rule_exception('weightnotsummative');
@@ -305,12 +302,7 @@ final class activity_service {
                 } else if ($weights !== null) {
                     $after = self::merge_weights((int)$project->id, $contributions, $weights);
                 } else {
-                    $after = $contributions;
-                    unset($after[$objective]);
-                    if ($weight > 0) {
-                        $after[$objective] = $weight;
-                    }
-                    ksort($after);
+                    $after = self::merge_weights((int)$project->id, $contributions, [$objective => $weight]);
                 }
                 if ($before === $fields && $after === $contributions) {
                     throw new rule_exception('designunchanged');
@@ -417,9 +409,29 @@ final class activity_service {
     }
 
     /**
-     * New contributions of an activity: the typed ones replace those of their columns, and a contribution to
-     * an objective that is no longer a column of the matrix stays until the DI withdraws it with a zero (it
-     * is listed as a difference). An objective that is not a column cannot be set.
+     * The contribution of the essential objective as P4 sent it (entry kept by S14-2): whole hundredths from
+     * 0 to 100 %, as an integer or a string of digits. Anything else is refused before any conversion; a
+     * fraction is never truncated (S15-7).
+     *
+     * @param mixed $value
+     * @return int
+     */
+    private static function legacy_weight($value): int {
+        if (is_string($value) && preg_match('/^\d{1,5}$/', $value)) {
+            $value = (int)$value;
+        }
+        if (!is_int($value) || $value < 0 || $value > self::MAX_WEIGHT) {
+            throw new rule_exception('weightinvalid');
+        }
+        return $value;
+    }
+
+    /**
+     * New contributions of an activity: the typed ones replace those of their columns. A contribution to an
+     * objective that is no longer a column, or whose essential objective left the adopted source (retired
+     * column), stays until the DI withdraws it: the first only with a zero, the second keeps its value or goes down,
+     * never up (S14-2, S15-6).
+     * An objective that is not a column cannot be set.
      *
      * @param int $projectid
      * @param int[] $before Objective UUID => hundredths.
@@ -427,13 +439,19 @@ final class activity_service {
      * @return int[] Sorted by objective, without zeros.
      */
     private static function merge_weights(int $projectid, array $before, array $weights): array {
-        $columns = array_column(evaluation_service::objectives($projectid), 'uuid', 'uuid');
+        $columns = [];
+        foreach (evaluation_service::objectives($projectid) as $objective) {
+            $columns[$objective['uuid']] = !$objective['retired'];
+        }
         $after = $before;
         foreach ($weights as $uuid => $weight) {
             $uuid = (string)$uuid;
-            // A contribution to an objective that is no longer a column can only be withdrawn (S14-2).
-            if (!isset($columns[$uuid]) && !($weight === 0 && isset($before[$uuid]))) {
+            $live = $columns[$uuid] ?? null;
+            if ($live === null && !($weight === 0 && isset($before[$uuid]))) {
                 throw new rule_exception('designnotfound');
+            }
+            if ($live === false && $weight > ($before[$uuid] ?? 0)) {
+                throw new rule_exception('weightretired');
             }
             unset($after[$uuid]);
             if ($weight > 0) {

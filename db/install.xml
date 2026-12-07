@@ -512,5 +512,52 @@
         <INDEX NAME="activityid_objectiveuuid" UNIQUE="true" FIELDS="activityid, objectiveuuid"/>
       </INDEXES>
     </TABLE>
+    <TABLE NAME="local_crea_component" COMMENT="Transversal component of the design (T1, RF-C03-005, RF-C03-006): presentation and guide keep here their own text; one per project and kind, with a stable identity (S15-1).">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="projectid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="uuid" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false" COMMENT="Identity of the component: the construction associates it, never duplicates it (P5, C05)."/>
+        <FIELD NAME="kind" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="presentation, evaluation, guide or resources."/>
+        <FIELD NAME="content" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Canonical JSON of the own text: the five pages of the presentation or the general orientation of the guide."/>
+        <FIELD NAME="version" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Last presented version; 0 until the first presentation (S16)."/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="projectid" TYPE="foreign" FIELDS="projectid" REFTABLE="local_crea_project" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="projectid_kind" UNIQUE="true" FIELDS="projectid, kind"/>
+        <INDEX NAME="uuid" UNIQUE="true" FIELDS="uuid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_crea_need" COMMENT="Projected resource need (T1, RF-C03-006): a general resource has no module, never an artificial one. Characterisation, script and authorisation are C04.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="projectid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="uuid" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="moduleid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Null = general resource of the whole course."/>
+        <FIELD NAME="activityid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="title" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="intention" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="Purpose of the resource."/>
+        <FIELD NAME="typology" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="video, infographic, document, podcast or interactive."/>
+        <FIELD NAME="origin" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="own, curation or reuse."/>
+        <FIELD NAME="placement" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="Transversal use of a general resource: presentation, course or guide."/>
+        <FIELD NAME="characterization" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Full characterisation (C04)."/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="projected" SEQUENCE="false" COMMENT="projected (own production) or toverify (curation or reuse) until C04."/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="projectid" TYPE="foreign" FIELDS="projectid" REFTABLE="local_crea_project" REFFIELDS="id"/>
+        <KEY NAME="moduleid" TYPE="foreign" FIELDS="moduleid" REFTABLE="local_crea_module" REFFIELDS="id"/>
+        <KEY NAME="activityid" TYPE="foreign" FIELDS="activityid" REFTABLE="local_crea_activity" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="uuid" UNIQUE="true" FIELDS="uuid"/>
+      </INDEXES>
+    </TABLE>
   </TABLES>
 </XMLDB>

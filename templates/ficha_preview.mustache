@@ -1,0 +1,35 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/ficha_preview
+
+    «Previsualizar experiencia» (P5 preview_pres): the institutional lesson as the student will see it. The
+    guide of the tutor and the internal data never appear (RF-C03-006, PA-C03-006B).
+
+    Example context (json):
+    {"pages": [{"title": "¿De qué se trata?", "text": "Texto.", "pending": false, "isroute": false}],
+     "route": [{"title": "Módulo 1", "moments": [{"label": "Explora", "items": [{"title": "Lección", "hours": "4"}], "hasitems": true}]}],
+     "resources": [{"title": "Video de bienvenida", "typology": "Video"}], "hasresources": true}
+}}
+<div class="local-crea-preview">
+    <p class="local-crea-intern mb-2"><b>{{#str}} pres_preview_student, local_crea {{/str}}</b> {{#str}} pres_preview_note, local_crea {{/str}}</p>
+    {{#pages}}<h5>{{title}}</h5>{{^pending}}<p class="local-crea-ptext">{{text}}</p>{{/pending}}{{#pending}}<p class="local-crea-pend">{{#str}} pres_preview_pending, local_crea {{/str}}</p>{{/pending}}
+    {{#isroute}}<div class="local-crea-proute">{{#route}}<h6>{{title}}</h6>{{#moments}}{{#hasitems}}<b>{{label}}</b><ul>{{#items}}<li>{{title}} · {{#str}} pres_hours, local_crea, {{hours}} {{/str}}</li>{{/items}}</ul>{{/hasitems}}{{/moments}}{{/route}}</div>{{/isroute}}{{/pages}}
+    <h5>{{#str}} pres_resources, local_crea {{/str}}</h5>
+    {{#hasresources}}<ul>{{#resources}}<li>{{title}} · {{typology}}</li>{{/resources}}</ul>{{/hasresources}}
+    {{^hasresources}}<p class="local-crea-pend">{{#str}} pres_resources_none, local_crea {{/str}}</p>{{/hasresources}}
+</div>

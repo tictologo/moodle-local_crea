@@ -17,6 +17,7 @@
 namespace local_crea\local\design;
 
 use local_crea\local\curricular\curricular_service as cur;
+use local_crea\local\evidence\act_log;
 
 /**
  * Integral assessment matrix of a course (RF-C03-004, HU-C03-004, UI-C03-003, P5): the contributions of every
@@ -42,6 +43,9 @@ final class evaluation_service {
     /** @var int Whole summative grade, in hundredths of a percentage point. */
     public const TOTAL = 10000;
 
+    /** @var int Evaluative changes the record of the component shows: the most recent ones (S15-9). */
+    public const LOG_PAGE = 50;
+
     /** @var string[] Moments whose activities form the matrix (P5: Comparte and Demuestra). */
     public const MOMENTS = ['share', 'demonstrate'];
 
@@ -49,26 +53,38 @@ final class evaluation_service {
      * Columns of the matrix: the essential objective of each active module, in route order («OE n»), then
      * the transversal objectives of the adopted source, in their order («OT k»).
      *
+     * A stored module whose essential objective is no longer in the adopted source keeps its column, marked
+     * retired: its contributions stay visible as a difference and can only be withdrawn (S14-2, S15-6).
+     *
      * @param int $projectid
-     * @return array[] uuid, essential (bool), n, statement.
+     * @return array[] uuid, essential (bool), n, statement, retired (bool).
      */
     public static function objectives(int $projectid): array {
+        $adopted = cur::adopted($projectid);
+        $source = $adopted ? cur::objectives((int)$adopted->id) : [];
+        $current = [];
+        foreach ($source as $objective) {
+            if ((int)$objective->essential) {
+                $current[(string)$objective->uuid] = true;
+            }
+        }
         $out = [];
         foreach (module_service::read($projectid) as $module) {
             if (!$module['stored']) {
                 continue;
             }
-            $out[] = ['uuid' => (string)$module['objective'], 'essential' => true, 'n' => count($out) + 1,
-                'statement' => (string)($module['statement'] ?? $module['title'] ?? '')];
+            $uuid = (string)$module['objective'];
+            $out[] = ['uuid' => $uuid, 'essential' => true, 'n' => count($out) + 1,
+                'statement' => (string)($module['statement'] ?? $module['title'] ?? ''),
+                'retired' => !isset($current[$uuid])];
         }
-        $adopted = cur::adopted($projectid);
         $k = 0;
-        foreach ($adopted ? cur::objectives((int)$adopted->id) : [] as $objective) {
+        foreach ($source as $objective) {
             if ((int)$objective->essential) {
                 continue;
             }
             $out[] = ['uuid' => (string)$objective->uuid, 'essential' => false, 'n' => ++$k,
-                'statement' => (string)$objective->statement];
+                'statement' => (string)$objective->statement, 'retired' => false];
         }
         return $out;
     }
@@ -86,19 +102,42 @@ final class evaluation_service {
 
         $objectives = self::objectives($projectid);
         $columns = array_column($objectives, 'essential', 'uuid');
+        $retired = array_filter(array_column($objectives, 'retired', 'uuid'));
+        $numbers = array_column($objectives, 'n', 'uuid');
         $sums = array_fill_keys(array_keys($columns), 0);
         $rows = [];
         $diffs = [];
         $n = 0;
+        // All the contributions of the project in one reading, not one per activity (S15-9).
+        $all = [];
+        $records = $DB->get_recordset_sql(
+            "SELECT c.id, c.activityid, c.objectiveuuid, c.weight
+               FROM {local_crea_contribution} c
+               JOIN {local_crea_activity} a ON a.id = c.activityid
+               JOIN {local_crea_module} m ON m.id = a.moduleid
+              WHERE m.projectid = ?
+           ORDER BY c.activityid, c.objectiveuuid",
+            [$projectid]
+        );
+        foreach ($records as $record) {
+            $all[(int)$record->activityid][(string)$record->objectiveuuid] = (int)$record->weight;
+        }
+        $records->close();
         foreach (module_service::modules($projectid) as $module) {
             $n++;
             foreach (self::MOMENTS as $moment) {
                 foreach (activity_service::activities((int)$module->id, $moment) as $activity) {
-                    $weights = activity_service::contributions((int)$activity->id);
+                    $weights = $all[(int)$activity->id] ?? [];
+                    ksort($weights);
                     $row = ['activity' => $activity, 'n' => $n, 'module' => (string)$module->uuid, 'moment' => $moment,
                         'weights' => [], 'total' => 0, 'foreign' => 0];
+                    $toretired = [];
                     foreach ($weights as $uuid => $weight) {
-                        if (isset($columns[$uuid])) {
+                        if (isset($retired[$uuid])) {
+                            // Shown in its column, but it no longer counts: the objective left the source.
+                            $row['weights'][$uuid] = $weight;
+                            $toretired[] = $uuid;
+                        } else if (isset($columns[$uuid])) {
                             $row['weights'][$uuid] = $weight;
                             $sums[$uuid] += $weight;
                             $row['total'] += $weight;
@@ -113,6 +152,9 @@ final class evaluation_service {
                     if ($row['foreign'] > 0) {
                         $diffs[] = ['code' => 'foreign', 'a' => $where];
                     }
+                    foreach ($toretired as $uuid) {
+                        $diffs[] = ['code' => 'retired', 'a' => $where + ['objective' => $numbers[$uuid]]];
+                    }
                     $rows[] = $row;
                 }
             }
@@ -120,6 +162,9 @@ final class evaluation_service {
         $ess = 0;
         $tr = 0;
         foreach ($sums as $uuid => $sum) {
+            if (isset($retired[$uuid])) {
+                continue;
+            }
             if ($columns[$uuid]) {
                 $ess += $sum;
             } else {
@@ -141,7 +186,7 @@ final class evaluation_service {
                 $diffs[] = ['code' => 'total', 'a' => ['sum' => $ess + $tr]];
             }
             foreach ($objectives as $objective) {
-                if ($sums[$objective['uuid']] <= 0) {
+                if (!$objective['retired'] && $sums[$objective['uuid']] <= 0) {
                     $diffs[] = ['code' => $objective['essential'] ? 'noessential' : 'notransversal',
                         'a' => ['n' => $objective['n']]];
                 }
@@ -199,30 +244,16 @@ final class evaluation_service {
      * (P5 «Registro del componente»). Each one is an act whose contributions changed.
      *
      * @param int $projectid
+     * @param int $limit Most changes to return, read in batches (S15-9).
      * @return \stdClass[] Acts with the decoded payload in ->data.
      */
-    public static function changes(int $projectid): array {
-        global $DB;
-
-        $acts = $DB->get_records_select(
-            'local_crea_act',
-            "projectid = :projectid AND objecttype = 'module'
-                AND action IN ('add_activity', 'edit_activity', 'edit_contributions')",
-            ['projectid' => $projectid],
-            'timecreated DESC, id DESC'
-        );
-        $out = [];
-        foreach ($acts as $act) {
-            $data = json_decode((string)$act->payload, true) ?: [];
+    public static function changes(int $projectid, int $limit = self::LOG_PAGE): array {
+        $keep = function (\stdClass $act, array $data): ?string {
             if (!array_key_exists('contributionsafter', $data)) {
-                continue;
+                return null;
             }
-            if ((array)($data['contributionsbefore'] ?? []) == (array)$data['contributionsafter']) {
-                continue;
-            }
-            $act->data = $data;
-            $out[] = $act;
-        }
-        return $out;
+            return (array)($data['contributionsbefore'] ?? []) == (array)$data['contributionsafter'] ? null : 'weights';
+        };
+        return act_log::scan($projectid, ['module'], ['add_activity', 'edit_activity', 'edit_contributions'], $keep, $limit);
     }
 }

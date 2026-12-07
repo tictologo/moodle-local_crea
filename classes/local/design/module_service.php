@@ -17,6 +17,8 @@
 namespace local_crea\local\design;
 
 use local_crea\local\curricular\curricular_service as cur;
+use local_crea\local\access\grant;
+use local_crea\local\project\project_guard;
 
 /**
  * Modules of the design (T1, RF-C03-001, D2).
@@ -74,14 +76,28 @@ final class module_service {
     }
 
     /**
-     * Create the modules of a project from its adopted source, once. Called inside the transaction of
-     * the start of the development (start_service), so a failure leaves nothing.
+     * Create the modules of a project from its adopted source, once. Only inside the guarded write of the
+     * start of the development (start_service), which holds the project lock, so two starts never both find
+     * «no modules» and a failure leaves nothing (S15-8).
+     *
+     * @param grant $grant The grant of the project_guard::write('start_development') in progress.
+     * @return array[] uuid and objectiveuuid of each module, for the act of the start.
+     */
+    public static function materialize(grant $grant): array {
+        if ($grant->action !== 'start_development' || !project_guard::is_active($grant)) {
+            throw new \coding_exception('Modules are created only inside project_guard::write(\'start_development\')');
+        }
+        return self::create_modules((int)$grant->projectid, 0);
+    }
+
+    /**
+     * Shared core of the materialization: the start (guarded) and the upgrade (no other writer runs).
      *
      * @param int $projectid
      * @param int $curricularid Version of the source to read; 0 = the adopted one.
-     * @return array[] uuid and objectiveuuid of each module, for the act of the start.
+     * @return array[] uuid and objectiveuuid of each module.
      */
-    public static function materialize(int $projectid, int $curricularid = 0): array {
+    private static function create_modules(int $projectid, int $curricularid): array {
         global $DB;
 
         $existing = self::modules($projectid);
@@ -125,7 +141,12 @@ final class module_service {
      * named by their act of start, or of the adopted one when there is no act (S11-2). Nothing else changes.
      */
     public static function materialize_started(): void {
-        global $DB;
+        global $CFG, $DB;
+
+        // The upgrade runs with the site in maintenance: no request writes at the same time (S15-8).
+        if (empty($CFG->upgraderunning)) {
+            throw new \coding_exception('materialize_started() runs only during the upgrade');
+        }
 
         $ids = $DB->get_fieldset_sql(
             "SELECT id FROM {local_crea_project} WHERE status <> 'initiative' AND status <> 'programmed' ORDER BY id"
@@ -138,7 +159,7 @@ final class module_service {
                 IGNORE_MULTIPLE
             );
             $curricularid = (int)(json_decode((string)$payload, true)['curricularid'] ?? 0);
-            self::materialize((int)$id, $curricularid);
+            self::create_modules((int)$id, $curricularid);
         }
     }
 

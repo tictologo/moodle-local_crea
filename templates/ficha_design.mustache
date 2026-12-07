@@ -17,17 +17,20 @@
 {{!
     @template local_crea/ficha_design
 
-    Diseño of the integral view (P4, UI-C03-003; Sistema evaluativo as P5 trans_eval, RF-C03-004): the four transversal spaces. Each consolidated view
-    reads from its object of origin and leads to it; nothing has a copy of its own.
+    Diseño of the integral view (P4, UI-C03-003): the four transversal spaces as P5 draws them (trans_pres,
+    trans_eval, trans_guide, trans_gen; RF-C03-004 to RF-C03-006). Each consolidated view reads from its object
+    of origin and leads to it; only the presentation and the general orientation have text of their own.
 
     Example context (json):
     {
         "items": [{"url": "https://example.com", "label": "Presentación", "current": true}],
-        "pres": true, "eval": false, "guide": false, "gen": false, "hasmodules": true, "ess": "0,00", "tr": "0,00",
+        "pres": true, "eval": false, "guide": false, "gen": false, "previewonly": false, "pages": [], "route": [], "hasroute": false,
+        "previewurl": "https://example.com", "genurl": "https://example.com", "previewtitle": "Conoce tu ruta de aprendizaje",
+        "identity": "", "preview": {"pages": [], "route": [], "resources": [], "hasresources": false}, "can": false,
+        "resources": [], "hasresources": false, "ess": "0,00", "tr": "0,00",
         "esscls": "warn", "trcls": "warn", "okcls": "warn", "oklabel": "Distribución pendiente", "srclass": "sr-only",
         "hasrows": false, "rows": [], "cols": [], "sums": [], "total": "0,00", "hasdiffs": false, "diffs": [],
-        "validation": {"vals": [], "log": [], "haslog": false, "nlog": 0},
-        "modules": [{"n": 1, "title": "Módulo", "moments": [{"label": "Explora", "items": [], "url": "https://example.com"}]}]
+        "validation": {"vals": [], "log": [], "haslog": false, "nlog": 0}
     }
 }}
 <div class="local-crea-mhead"><div><p class="local-crea-kick">{{#str}} ficha_scope_all_kicker, local_crea {{/str}}</p><h3>{{#str}} ficha_design_title, local_crea {{/str}}</h3><p>{{#str}} ficha_design_sub, local_crea {{/str}}</p></div></div>
@@ -37,15 +40,20 @@
     </nav>
     <div class="local-crea-mbody">
         {{#pres}}
-        <h4 class="local-crea-fh3">{{#str}} ficha_pres_title, local_crea {{/str}}</h4>
-        <p class="local-crea-small">{{#str}} ficha_pres_pages, local_crea {{/str}}</p>
-        <h5 class="local-crea-fh4">{{#str}} ficha_pres_route, local_crea {{/str}}</h5>
-        {{#modules}}
-        <h6 class="local-crea-fh5">{{title}}</h6>
-        {{#moments}}<p class="mb-1"><b>{{label}}</b></p><ul>{{#items}}<li>{{title}}</li>{{/items}}{{^items}}<li class="local-crea-small">{{#str}} ficha_unspecified, local_crea {{/str}}</li>{{/items}}</ul>{{/moments}}
-        {{/modules}}
-        {{^hasmodules}}<div class="local-crea-empty"><b>{{#str}} ficha_sum_nomodules, local_crea {{/str}}</b></div>{{/hasmodules}}
+        <div class="local-crea-tband"><h4>{{#str}} ficha_pres_title, local_crea {{/str}}</h4></div>
+        <p class="local-crea-small">{{#str}} pres_sub, local_crea {{/str}}</p>
+        {{#pages}}<section class="local-crea-tsec" id="local-crea-pg-{{key}}" aria-labelledby="local-crea-pgh-{{key}}"><div class="local-crea-tband"{{#anchor}} id="local-crea-missing"{{/anchor}}><h5 id="local-crea-pgh-{{key}}">{{title}}</h5>{{#can}}<button type="button" class="btn btn-secondary" data-action="local_crea-pres" data-page="{{key}}" data-title="{{title}}" aria-label="{{editlabel}}">{{#str}} edit {{/str}}</button>{{/can}}</div>
+        {{^pending}}<p class="local-crea-ptext">{{text}}</p>{{/pending}}{{#pending}}<p class="local-crea-pend">{{#str}} pres_pending, local_crea {{/str}}</p>{{/pending}}
+        {{#isroute}}<div class="local-crea-proute"><p class="local-crea-small mb-1">{{#str}} pres_route_note, local_crea {{/str}}</p>{{#route}}<h6>{{title}}</h6>{{#moments}}<b>{{label}}</b><ul>{{#items}}<li>{{title}} · {{#str}} pres_hours, local_crea, {{hours}} {{/str}} <a href="{{url}}" aria-label="{{originlabel}}">{{#str}} ficha_goorigin, local_crea {{/str}}</a></li>{{/items}}{{^hasitems}}<li class="local-crea-small">{{#str}} ficha_unspecified, local_crea {{/str}}</li>{{/hasitems}}</ul>{{/moments}}{{/route}}{{^hasroute}}<p class="local-crea-small">{{#str}} ficha_sum_nomodules, local_crea {{/str}}</p>{{/hasroute}}</div>{{/isroute}}</section>{{/pages}}
+        <div class="local-crea-acts"><a class="btn btn-secondary" href="{{previewurl}}" data-action="local_crea-preview">{{#str}} pres_preview, local_crea {{/str}}</a><a class="btn btn-secondary" href="{{genurl}}">{{#str}} pres_resources, local_crea {{/str}}</a></div>
+        <div class="local-crea-seedbox"><b>{{#str}} pres_seed_title, local_crea {{/str}}</b> {{#str}} pres_seed_none, local_crea {{/str}} {{identity}}<br><span class="local-crea-small">{{#str}} pres_seed_note, local_crea {{/str}}</span></div>
+        {{#validation}}{{> local_crea/ficha_validation}}{{/validation}}
+        <div hidden data-region="local_crea-preview" data-title="{{previewtitle}}">{{#preview}}{{> local_crea/ficha_preview}}{{/preview}}</div>
         {{/pres}}
+        {{#previewonly}}
+        <div class="local-crea-tband"><h4>{{previewtitle}}</h4><a class="btn btn-secondary" href="{{backurl}}">{{#str}} pres_preview_back, local_crea {{/str}}</a></div>
+        {{#preview}}{{> local_crea/ficha_preview}}{{/preview}}
+        {{/previewonly}}
         {{#eval}}
         <div class="local-crea-tband"><h4>{{#str}} eval_title, local_crea {{/str}}</h4></div>
         <p class="local-crea-small">{{#str}} eval_intro, local_crea {{/str}}</p>
@@ -59,15 +67,18 @@
         <div class="local-crea-mtags"><span class="local-crea-st {{esscls}}">{{#str}} eval_tag_ess, local_crea, {{ess}} {{/str}}</span><span class="local-crea-st {{trcls}}">{{#str}} eval_tag_tr, local_crea, {{tr}} {{/str}}</span><span class="local-crea-st {{okcls}}">{{oklabel}}</span></div>
         {{#hasdiffs}}<div class="alert alert-warning" role="status" id="local-crea-missing"><b>{{#str}} eval_diffs_title, local_crea {{/str}}</b> {{#str}} eval_diffs_text, local_crea {{/str}}<ul class="local-crea-diff">{{#diffs}}<li>{{.}}</li>{{/diffs}}</ul></div>{{/hasdiffs}}
         <p class="local-crea-small">{{#str}} eval_note, local_crea {{/str}}</p>
-        {{#validation}}
-        <div class="local-crea-valid" aria-labelledby="local-crea-valh"><h5 id="local-crea-valh">{{#str}} eval_validation, local_crea {{/str}}</h5><div class="local-crea-vgrid">{{#vals}}<div><button type="button" class="btn btn-secondary" disabled>{{label}}</button><div class="local-crea-vhint">{{hint}}{{#review}}<br><a class="local-crea-lnk" href="#local-crea-missing">{{#str}} eval_review, local_crea {{/str}}</a>{{/review}}</div></div>{{/vals}}</div>
-        {{#haslog}}<details class="local-crea-sub mt-3"><summary>{{#str}} eval_log, local_crea {{/str}} <small>{{nlog}}</small></summary><div class="local-crea-subin"><ul class="local-crea-log">{{#log}}<li>{{what}} <small>· {{by}} · {{at}}</small></li>{{/log}}</ul></div></details>{{/haslog}}</div>
-        {{/validation}}
+        {{#validation}}{{> local_crea/ficha_validation}}{{/validation}}
         {{/eval}}
-        {{#guide}}{{> local_crea/ficha_guide}}{{/guide}}
+        {{#guide}}{{> local_crea/ficha_trans_guide}}{{/guide}}
         {{#gen}}
-        <h4 class="local-crea-fh3">{{#str}} ficha_space_gen, local_crea {{/str}}</h4>
-        <div class="local-crea-empty"><b>{{#str}} ficha_gen_empty, local_crea {{/str}}</b>{{#str}} ficha_gen_emptytext, local_crea {{/str}}</div>
+        <div class="local-crea-tband"><h4>{{#str}} ficha_space_gen, local_crea {{/str}}</h4>{{#can}}<button type="button" class="btn btn-primary" data-action="local_crea-need">{{#str}} res_add, local_crea {{/str}}</button>{{/can}}</div>
+        <p class="local-crea-small">{{#str}} res_sub, local_crea {{/str}}</p>
+        {{#hasresources}}<div class="table-responsive local-crea-vtable"><table class="table local-crea-res">
+            <thead><tr><th scope="col">{{#str}} res_h_resource, local_crea {{/str}}</th><th scope="col">{{#str}} res_h_use, local_crea {{/str}}</th><th scope="col">{{#str}} res_h_state, local_crea {{/str}}</th><th scope="col">{{#str}} res_h_disc, local_crea {{/str}}</th><th scope="col">{{#str}} res_h_ped, local_crea {{/str}}</th></tr></thead>
+            <tbody>{{#resources}}<tr id="local-crea-r-{{id}}"><td><b>{{title}}</b><br>{{line}}<br><span class="local-crea-small">{{intention}}</span></td><td>{{placement}}</td><td><span class="local-crea-st">{{state}}</span></td>{{#vals}}<td><div class="local-crea-rconf"><button type="button" class="btn btn-secondary" disabled>{{label}}</button><small>{{why}}</small></div></td>{{/vals}}</tr>{{/resources}}</tbody>
+        </table></div>{{/hasresources}}
+        {{^hasresources}}<div class="local-crea-empty"><b>{{#str}} res_empty, local_crea {{/str}}</b>{{#str}} ficha_gen_emptytext, local_crea {{/str}}</div>{{/hasresources}}
+        <p class="local-crea-small mt-3">{{#str}} res_note, local_crea {{/str}}</p>
         {{/gen}}
     </div>
 </div>

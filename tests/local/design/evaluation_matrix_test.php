@@ -317,6 +317,16 @@ final class evaluation_matrix_test extends \advanced_testcase {
             $this->evidence[1]->uuid,
             ['m2' => 3000]
         ));
+        // A suspended project is consultation only: nothing changes in the contributions (H6, S15-10).
+        $DB->set_field('local_crea_project', 'mgmtstate', 'suspended', ['id' => $id]);
+        $stored = $this->stored();
+        try {
+            activity_service::save_contributions($id, $this->rev(), $this->evidence[1]->uuid, ['m2' => 3000]);
+            $this->fail('A suspended project is consultation only');
+        } catch (access_denied $e) {
+            $this->assertSame($stored, $this->stored());
+        }
+        $DB->set_field('local_crea_project', 'mgmtstate', 'active', ['id' => $id]);
         $crea = $this->getDataGenerator()->get_plugin_generator('local_crea');
         $alien = $crea->create_module(['projectid' => $this->f->otherproject->id, 'title' => 'Módulo ajeno (ficticio)']);
         $other = $crea->create_activity(['moduleid' => $alien->id, 'moment' => 'demonstrate', 'title' => 'Ajena (ficticia)',
@@ -361,6 +371,71 @@ final class evaluation_matrix_test extends \advanced_testcase {
         $form->process_dynamic_submission();
         $this->assertSame(['m2' => 3000, 't1' => 500], activity_service::contributions((int)$this->evidence[1]->id));
         $this->assertTrue(evaluation_service::state($id)['ok']);
+    }
+
+    /**
+     * A later source retires the third essential objective (a correction of its transcription) while the
+     * started project keeps module 3: its column stays, marked; its contribution is kept, does not count and
+     * blocks the conformities as a difference; it cannot be raised, it can stay or be withdrawn with 0 (H1 of
+     * Codex S10–S15, S14-2, S15-6).
+     *
+     * Criterios: PA-C03-004B, PA-C02-003A.
+     *
+     * @covers \local_crea\local\design\evaluation_service::objectives
+     * @covers \local_crea\local\design\evaluation_service::state
+     * @covers \local_crea\local\design\activity_service::save_contributions
+     * @covers \local_crea\form\contributions_form
+     */
+    public function test_retired_essential_objective(): void {
+        global $DB;
+        $id = (int)$this->f->project->id;
+        // OE 2 reaches 30: with the retired objective out, the essentials would still sum 80 if it counted.
+        activity_service::save_contributions($id, $this->rev(), $this->evidence[1]->uuid, ['m2' => 3000, 't1' => 500]);
+        $this->assertTrue(evaluation_service::state($id)['ok']);
+        \local_crea\local\curricular\curricular_service::correct_transcription(
+            $id,
+            $this->rev(),
+            'essentials',
+            "Comprender los fundamentos del aprendizaje (ficticio).\nAplicar teorías del aprendizaje (ficticio).",
+            'Se retira el tercer objetivo esencial (ficticio).'
+        );
+        $this->assertCount(3, module_service::modules($id));
+
+        $state = evaluation_service::state($id);
+        $this->assertSame(['m1', 'm2', 'm3', 't1'], array_column($state['objectives'], 'uuid'));
+        $this->assertSame([false, false, true, false], array_column($state['objectives'], 'retired'));
+        $this->assertSame(['m3' => 2500, 't1' => 500], $state['rows'][3]['weights']);
+        $this->assertSame([5500, 2000, false], [$state['ess'], $state['tr'], $state['ok']]);
+        $this->assertSame(['retired', 'essless', 'total'], array_column($state['diffs'], 'code'));
+        $this->assertSame(3, $state['diffs'][0]['a']['objective']);
+        $this->assertNotEmpty(evaluation_service::conformity_blockers($id));
+
+        // Raising it is refused and changes nothing.
+        $before = $this->stored();
+        $acts = $DB->count_records('local_crea_act');
+        $this->assert_rule('weightretired', fn() => activity_service::save_contributions(
+            $id,
+            $this->rev(),
+            $this->evidence[2]->uuid,
+            ['m3' => 3000]
+        ));
+        $args = ['projectid' => $id, 'revision' => $this->rev(), 'module' => $this->module(2)->uuid,
+            'activity' => $this->evidence[2]->uuid, 'w0' => '0', 'w1' => '0', 'w2' => '30', 'w3' => '5'];
+        $form = new contributions_form(null, null, 'post', '', [], true, contributions_form::mock_ajax_submit($args), true);
+        $this->assertFalse($form->is_validated());
+        $this->assertSame($before, $this->stored());
+        $this->assertSame($acts, $DB->count_records('local_crea_act'));
+
+        // Keeping it while another column changes is allowed; withdrawing it with 0 clears the difference.
+        activity_service::save_contributions($id, $this->rev(), $this->evidence[2]->uuid, ['m3' => 2500, 't1' => 600]);
+        $this->assertSame(['m3' => 2500, 't1' => 600], activity_service::contributions((int)$this->evidence[2]->id));
+        $args['revision'] = $this->rev();
+        $args['w2'] = '0';
+        $form = new contributions_form(null, null, 'post', '', [], true, contributions_form::mock_ajax_submit($args), true);
+        $this->assertTrue($form->is_validated());
+        $form->process_dynamic_submission();
+        $this->assertSame(['t1' => 500], activity_service::contributions((int)$this->evidence[2]->id));
+        $this->assertNotContains('retired', array_column(evaluation_service::state($id)['diffs'], 'code'));
     }
 
     /**
