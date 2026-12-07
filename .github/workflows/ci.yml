@@ -95,7 +95,11 @@ jobs:
           echo "NVM_DIR=$HOME/.nvm" >> $GITHUB_ENV
 
       - name: Install moodle-plugin-ci
-        run: moodle-plugin-ci install --plugin ./plugin --db-host=127.0.0.1
+        run: |
+          # local_crea depends on local_syllabus, contract 1.3.0 (decisions S1-1 and S4-1).
+          # Pinned to the release that serves contract 1.3.0; raise it on purpose (control-calidad S4).
+          moodle-plugin-ci add-plugin --branch v1.1.0 tictologo/moodle-local_syllabus
+          moodle-plugin-ci install --plugin ./plugin --db-host=127.0.0.1
         env:
           DB: ${{ matrix.database }}
           MOODLE_BRANCH: ${{ matrix.moodle-branch }}

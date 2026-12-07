@@ -48,6 +48,8 @@ class provider implements
         'local_crea_act' => ['userid'],
         'local_crea_version' => ['presentedby'],
         'local_crea_file' => ['userid'],
+        'local_crea_commitment' => ['responsibleid', 'usermodified'],
+        'local_crea_dependency' => ['responsibleid', 'usermodified'],
     ];
 
     /**
@@ -110,6 +112,19 @@ class provider implements
             'status' => 'privacy:metadata:file:status',
             'timemodified' => 'privacy:metadata:timemodified',
         ], 'privacy:metadata:file');
+        $collection->add_database_table('local_crea_commitment', [
+            'responsibleid' => 'privacy:metadata:commitment:responsibleid',
+            'usermodified' => 'privacy:metadata:commitment:usermodified',
+            'datecurrent' => 'privacy:metadata:commitment:datecurrent',
+            'timemodified' => 'privacy:metadata:timemodified',
+        ], 'privacy:metadata:commitment');
+        $collection->add_database_table('local_crea_dependency', [
+            'responsibleid' => 'privacy:metadata:dependency:responsibleid',
+            'usermodified' => 'privacy:metadata:dependency:usermodified',
+            'statement' => 'privacy:metadata:dependency:statement',
+            'responsiblename' => 'privacy:metadata:dependency:responsiblename',
+            'timemodified' => 'privacy:metadata:timemodified',
+        ], 'privacy:metadata:dependency');
         $collection->add_subsystem_link('core_files', [], 'privacy:metadata:filearea');
         return $collection;
     }
@@ -243,6 +258,49 @@ class provider implements
                     'privacy:versions',
                     'local_crea'
                 )]), (object)['versions' => $data]);
+            }
+
+            $commitments = $DB->get_records_select(
+                'local_crea_commitment',
+                'responsibleid = :u1 OR usermodified = :u2',
+                ['u1' => $userid, 'u2' => $userid],
+                'id ASC'
+            );
+            $data = array_values(array_map(fn($c) => (object)[
+                'projectid' => (int)$c->projectid,
+                'kind' => $c->kind,
+                'dateoriginal' => $c->dateoriginal ? \core_privacy\local\request\transform::date($c->dateoriginal) : null,
+                'datecurrent' => $c->datecurrent ? \core_privacy\local\request\transform::date($c->datecurrent) : null,
+                'responsibleid' => (int)$c->responsibleid,
+                'status' => $c->status,
+                'timemodified' => \core_privacy\local\request\transform::datetime($c->timemodified),
+            ], $commitments));
+            if ($data) {
+                writer::with_context($context)->export_data(array_merge($base, [get_string(
+                    'privacy:commitments',
+                    'local_crea'
+                )]), (object)['commitments' => $data]);
+            }
+
+            $dependencies = $DB->get_records_select(
+                'local_crea_dependency',
+                'responsibleid = :u1 OR usermodified = :u2',
+                ['u1' => $userid, 'u2' => $userid],
+                'id ASC'
+            );
+            $data = array_values(array_map(fn($d) => (object)[
+                'projectid' => (int)$d->projectid,
+                'statement' => $d->statement,
+                'responsibleid' => (int)$d->responsibleid,
+                'resolvecondition' => $d->resolvecondition,
+                'status' => $d->status,
+                'timemodified' => \core_privacy\local\request\transform::datetime($d->timemodified),
+            ], $dependencies));
+            if ($data) {
+                writer::with_context($context)->export_data(array_merge($base, [get_string(
+                    'privacy:dependencies',
+                    'local_crea'
+                )]), (object)['dependencies' => $data]);
             }
 
             $files = $DB->get_records('local_crea_file', ['userid' => $userid], 'id ASC');

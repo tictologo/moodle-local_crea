@@ -74,7 +74,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $names = array_map(fn($i) => $i->get_name(), $items);
         foreach (
             ['local_crea_scope', 'local_crea_enablement', 'local_crea_project', 'local_crea_assignment',
-                'local_crea_act', 'local_crea_version', 'local_crea_file'] as $table
+                'local_crea_act', 'local_crea_version', 'local_crea_file', 'local_crea_commitment',
+                'local_crea_dependency'] as $table
         ) {
             $this->assertContains($table, $names);
         }
@@ -123,6 +124,44 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         // Marta assigned Elena: the assignment is exported to her as its author.
         $assignments = $writer->get_data([$base, get_string('privacy:assignments', 'local_crea')]);
         $this->assertSame((int)$this->f->users['nobody']->id, $assignments->assignments[0]->userid);
+    }
+
+    /**
+     * A responsible of a dependency, without any other role, finds it in the system context and
+     * receives it in the export; so does whoever wrote a commitment (S4).
+     *
+     * Criterios: PA-X-001A.
+     *
+     * @covers \local_crea\privacy\provider::export_user_data
+     * @covers \local_crea\privacy\provider::get_users_in_context
+     */
+    public function test_export_commitments_and_dependencies(): void {
+        global $DB;
+
+        $system = \context_system::instance();
+        $tomas = $this->getDataGenerator()->create_user(['firstname' => 'Tomás', 'lastname' => 'Lara (ficticio)']);
+        $pid = (int)$this->f->project->id;
+        $DB->insert_record('local_crea_dependency', (object)['projectid' => $pid, 'statement' => 'Recibir el syllabus (ficticio).',
+            'responsibleid' => $tomas->id, 'resolvecondition' => 'Syllabus aprobado.', 'status' => 'open',
+            'usermodified' => $this->f->users['leader']->id, 'timecreated' => time(), 'timemodified' => time()]);
+        $DB->insert_record('local_crea_commitment', (object)['projectid' => $pid, 'kind' => 'general',
+            'dateoriginal' => make_timestamp(2027, 3, 12), 'datecurrent' => make_timestamp(2027, 3, 12), 'status' => 'agreed',
+            'usermodified' => $this->f->users['leader']->id, 'timecreated' => time(), 'timemodified' => time()]);
+
+        $this->assertEquals([$system->id], provider::get_contexts_for_userid((int)$tomas->id)->get_contextids());
+        $userlist = new userlist($system, 'local_crea');
+        provider::get_users_in_context($userlist);
+        $this->assertContains((int)$tomas->id, $userlist->get_userids());
+
+        $base = get_string('pluginname', 'local_crea');
+        provider::export_user_data(new approved_contextlist($tomas, 'local_crea', [$system->id]));
+        $data = writer::with_context($system)->get_data([$base, get_string('privacy:dependencies', 'local_crea')]);
+        $this->assertSame('Syllabus aprobado.', $data->dependencies[0]->resolvecondition);
+
+        writer::reset();
+        provider::export_user_data(new approved_contextlist($this->f->users['leader'], 'local_crea', [$system->id]));
+        $data = writer::with_context($system)->get_data([$base, get_string('privacy:commitments', 'local_crea')]);
+        $this->assertSame('general', $data->commitments[0]->kind);
     }
 
     /**
