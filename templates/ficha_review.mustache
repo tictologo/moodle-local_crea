@@ -1,0 +1,58 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/ficha_review
+
+    «Validaciones y observaciones» of a module (P6 module_review, UI-C03-004, RF-C03-007): the proposal of
+    the version with its fixed copy, «Presentar propuesta», «Consultar consistencia», «Versiones y copias
+    fijas», the two conformities with «Decidir» for the person who gives each one, and the observations
+    (S17). Without JavaScript the consistency and the versions open in the page.
+
+    Example context (json):
+    {
+        "version": 1, "key": "u1", "st": "Sin presentar", "stcls": "", "summary": "1 lección · 0 h.",
+        "copy": {"v": 1, "name": "EJ_M1_Diseno_v1", "line": "huella 0123456789ab · presentada por Laura el 7/12/26", "old": false, "cur": 1},
+        "hascopy": true, "canpresent": true, "showpresent": true, "presentwhy": "",
+        "conf": [{"role": "disc", "l": "Disciplinar", "st": "Pendiente", "d": "Corresponde a Carlos.", "ic": "·", "icls": "na",
+        "btn": true, "enabled": false, "versionid": 0, "hint": "Sin propuesta.", "title": "Decisión disciplinar · Módulo 1"}],
+        "consist": [{"l": "Los tres momentos", "d": "", "ic": "✓", "icls": ""}], "consisturl": "https://example.com",
+        "showconsist": false, "versions": {"title": "Módulo", "cur": "v1", "curst": "", "rows": [], "hasrows": false},
+        "versionsurl": "https://example.com", "showversions": false, "consisttitle": "Consistencia · Módulo 1",
+        "versionstitle": "Versiones · Módulo 1", "presenttitle": "Presentar propuesta · Módulo 1"
+    }
+}}
+<div class="local-crea-mhead"><div><h3>{{#str}} ficha_m_review, local_crea {{/str}}</h3><p>{{#str}} ficha_m_review_sub, local_crea {{/str}}</p></div></div>
+<div class="local-crea-mhead"><h4 class="local-crea-fh3 mb-0">{{#str}} ficha_m_mediation_v, local_crea, {{version}} {{/str}}</h4><span class="local-crea-st {{stcls}}">{{st}}</span></div>
+<p>{{summary}}</p>
+{{#copy}}<p class="local-crea-copy"><span class="local-crea-tag">{{#str}} val_copy_tag, local_crea, {{v}} {{/str}}</span> <b>{{name}}</b> · {{line}}{{#old}}<br><span class="local-crea-small">{{#str}} val_copy_old, local_crea, {{cur}} {{/str}}</span>{{/old}}</p>{{/copy}}
+{{^hascopy}}<p class="local-crea-small">{{#str}} val_copy_none, local_crea {{/str}}</p>{{/hascopy}}
+<p class="local-crea-small">{{#str}} ficha_m_review_rule, local_crea {{/str}}</p>
+<div class="local-crea-acts mb-2">{{#showpresent}}{{#canpresent}}<button type="button" class="btn btn-primary" data-action="local_crea-present" data-module="{{key}}" data-title="{{presenttitle}}">{{#str}} val_present, local_crea {{/str}}</button>{{/canpresent}}{{^canpresent}}<button type="button" class="btn btn-secondary" disabled>{{#str}} val_present, local_crea {{/str}}</button>{{/canpresent}}{{/showpresent}}<a class="btn btn-secondary" href="{{consisturl}}" data-action="local_crea-region" data-target="local_crea-consist">{{#str}} val_consist, local_crea {{/str}}</a><a class="btn btn-secondary" href="{{versionsurl}}" data-action="local_crea-region" data-target="local_crea-versions">{{#str}} val_versions, local_crea {{/str}}</a></div>
+{{#presentwhy}}<p class="local-crea-vhint mb-3">{{presentwhy}}</p>{{/presentwhy}}
+<h4 class="local-crea-fh3">{{#str}} ficha_m_conformities, local_crea {{/str}}</h4>
+<ul class="local-crea-conf local-crea-conf2">{{#conf}}<li><span class="local-crea-ico {{icls}}" aria-hidden="true">{{ic}}</span><div class="local-crea-cbody"><b>{{l}}</b> · {{st}}<small>{{d}}</small>{{#hint}}<small class="local-crea-vhint">{{hint}}</small>{{/hint}}</div>{{#btn}}<button type="button" class="btn {{#enabled}}btn-primary{{/enabled}}{{^enabled}}btn-secondary{{/enabled}}" data-action="local_crea-decide" data-role="{{role}}" data-version="{{versionid}}" data-title="{{title}}"{{^enabled}} disabled{{/enabled}}>{{#str}} val_decide, local_crea {{/str}}</button>{{/btn}}</li>{{/conf}}</ul>
+<h4 class="local-crea-fh3">{{#str}} ficha_m_observations, local_crea {{/str}}</h4>
+<div class="local-crea-empty local-crea-empty-sm"><b>{{#str}} ficha_m_noobs, local_crea {{/str}}</b></div>
+<p class="local-crea-small mt-3">{{#str}} val_obs_cycle, local_crea {{/str}}</p>
+<section class="local-crea-region" id="local-crea-consist" data-region="local_crea-consist" data-title="{{consisttitle}}"{{^showconsist}} hidden{{/showconsist}}>
+    {{#showconsist}}<h4 class="local-crea-fh3">{{consisttitle}}</h4>{{/showconsist}}
+    {{> local_crea/validation_consist}}
+</section>
+<section class="local-crea-region" id="local-crea-versions" data-region="local_crea-versions" data-title="{{versionstitle}}"{{^showversions}} hidden{{/showversions}}>
+    {{#showversions}}<h4 class="local-crea-fh3">{{versionstitle}}</h4>{{/showversions}}
+    {{#versions}}{{> local_crea/validation_versions}}{{/versions}}
+</section>

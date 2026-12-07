@@ -2344,3 +2344,45 @@ ul.local-crea-diff {
 .local-crea-ptext {
     white-space: pre-line;
 }
+
+/* S16 · Validaciones por versión (P6, UI-C03-004). */
+.local-crea-copy {
+    background: #f6f9fa;
+    border: 1px solid #d9e2e7;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 14px;
+}
+
+.local-crea-copy .local-crea-tag {
+    background: #e6f2f2;
+    color: #0b4f55;
+}
+
+.local-crea-conf2 li {
+    align-items: center;
+    border-top: 1px solid #d9e2e7;
+}
+
+.local-crea-conf2 li:first-child {
+    border-top: 0;
+}
+
+.local-crea-cbody {
+    flex: 1 1 auto;
+}
+
+.local-crea-cbody .local-crea-vhint {
+    display: block;
+}
+
+.local-crea-vok {
+    display: block;
+    font-size: 13px;
+    color: #1d6b38;
+    margin-top: 6px;
+}
+
+.local-crea-region {
+    margin-top: 16px;
+}

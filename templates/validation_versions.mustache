@@ -1,0 +1,33 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/validation_versions
+
+    Versions and fixed copies of a module with the decisions on each one (P6 versions, RN-010, RN-027).
+
+    Example context (json):
+    {"cur": "v2", "curst": "presentada, en revisión", "hasrows": true, "rows": [{"v": 1, "name": "EJ_M1_Diseno_v1",
+     "hash": "0123456789ab", "at": "7/12/26", "by": "Laura", "decs": ["Disciplinar · Conforme · Carlos · 7/12/26"],
+     "hasdecs": true, "url": "https://example.com/f.json", "st": "Sustituida · antecedente", "cls": ""}]}
+}}
+{{#cur}}<p>{{#str}} val_v_current, local_crea {{/str}} <b>{{cur}}</b>{{#curst}} · {{curst}}{{/curst}}</p>{{/cur}}
+{{#hasrows}}<div class="table-responsive"><table class="table local-crea-stack">
+<thead><tr><th scope="col">{{#str}} val_v_version, local_crea {{/str}}</th><th scope="col">{{#str}} val_v_copy, local_crea {{/str}}</th><th scope="col">{{#str}} val_v_presented, local_crea {{/str}}</th><th scope="col">{{#str}} val_v_decisions, local_crea {{/str}}</th><th scope="col">{{#str}} val_v_situation, local_crea {{/str}}</th></tr></thead>
+<tbody>{{#rows}}<tr><td>v{{v}}</td><td>{{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}{{name}}{{/url}}<br><small>{{#str}} val_hash, local_crea, {{hash}} {{/str}}</small></td><td>{{at}}<br><small>{{by}}</small></td><td>{{#decs}}<div>{{.}}</div>{{/decs}}{{^hasdecs}}<span class="local-crea-small">{{#str}} val_v_nodecisions, local_crea {{/str}}</span>{{/hasdecs}}</td><td><span class="local-crea-st {{cls}}">{{st}}</span></td></tr>{{/rows}}</tbody>
+</table></div>{{/hasrows}}
+{{^hasrows}}<p class="local-crea-small">{{#str}} val_v_none, local_crea {{/str}}</p>{{/hasrows}}
+<p class="local-crea-small mb-0">{{#str}} val_v_note, local_crea {{/str}}</p>

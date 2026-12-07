@@ -1,0 +1,761 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_crea\local\validation;
+
+use local_crea\local\access\grant;
+use local_crea\local\access\rule_exception;
+use local_crea\local\curricular\curricular_service as cur;
+use local_crea\local\design\activity_service;
+use local_crea\local\design\evaluation_service;
+use local_crea\local\design\module_service;
+use local_crea\local\design\transversal_service;
+use local_crea\local\evidence\act_log;
+use local_crea\local\evidence\canonical_json;
+use local_crea\local\evidence\snapshot;
+use local_crea\local\project\project_guard;
+
+/**
+ * Presenting and validating the design by version (RF-C03-007, HU-C03-007, UI-C03-004, P6).
+ *
+ * The DI presents a module: its complete proposal is fixed as a canonical copy with a SHA-256 fingerprint
+ * (DT-2) and the expert and the designated supervisor decide on that copy, each with their own function
+ * (RN-003, RN-006). A component of the transversal design (presentation, assessment system, guide) and each
+ * general resource have no presentation in P6: the first conformity on a content fixes its copy (S16-2).
+ *
+ * Whether a conformity is current is calculated, never stored (T1): it is on the last version of its
+ * object, the object has not changed since, and nothing was returned after it. With both conformities
+ * current and no block, the version is approved by rule in the same transaction as the second conformity,
+ * and the characterised needs it includes are authorised keeping their identity. There is no third
+ * approval (P6). Reading, opening or letting a date pass never approves (RN-012).
+ *
+ * @package    local_crea
+ * @copyright  2026 Universidad Católica Luis Amigó
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class validation_service {
+    /** @var string[] Role of a conformity => action of the access policy. */
+    public const ROLES = ['disc' => 'validate_discipline', 'ped' => 'validate_pedagogy'];
+
+    /** @var string[] Components validated by version (P5, P6). */
+    public const COMPONENTS = ['presentation', 'evaluation', 'guide'];
+
+    /** @var string[] Consistency checks of a module before presenting it (P6 consist). */
+    public const CHECKS = ['hours', 'moments', 'pages', 'specs', 'needs', 'blocks'];
+
+    /** @var int Decisions the project list shows; older ones stay in the acts. */
+    public const DECISIONS_PAGE = 100;
+
+    /**
+     * The content a module version fixes (T1 step 1): its own data, its activities with pages and
+     * contributions, the needs it includes and the source and template it depends on. Nothing that only
+     * the approval changes (the status of a need) enters it, so approving never makes a copy obsolete.
+     *
+     * @param \stdClass $module Row of local_crea_module.
+     * @return array
+     */
+    public static function module_content(\stdClass $module): array {
+        global $DB;
+
+        $activities = [];
+        foreach (activity_service::MOMENTS as $moment) {
+            foreach (activity_service::activities((int)$module->id, $moment) as $a) {
+                $pages = [];
+                foreach (activity_service::pages((int)$a->id) as $page) {
+                    $pages[] = ['uuid' => $page->uuid, 'title' => (string)$page->title, 'intention' => (string)$page->intention,
+                        'theme' => (string)$page->theme];
+                }
+                $activities[] = ['uuid' => $a->uuid, 'moment' => $a->moment, 'modkind' => (string)$a->modkind,
+                    'title' => (string)$a->title, 'intention' => (string)$a->intention, 'hours' => (int)$a->hours,
+                    'orientation' => (string)$a->orientation, 'modality' => (string)$a->modality,
+                    'evaluative' => (string)$a->evaluative, 'criteria' => (string)$a->criteria, 'pages' => $pages,
+                    'contributions' => activity_service::contributions((int)$a->id)];
+            }
+        }
+        $adopted = cur::adopted((int)$module->projectid);
+        return [
+            'module' => ['uuid' => $module->uuid, 'objective' => (string)$module->objectiveuuid,
+                'title' => (string)$module->title, 'typology' => (string)$module->typology,
+                'hours' => $module->hours !== null ? (int)$module->hours : null],
+            'activities' => $activities,
+            'needs' => array_map([self::class, 'need_data'], self::module_needs((int)$module->id)),
+            'source' => $adopted ? ['version' => (int)$adopted->version, 'sha256' => (string)$adopted->sha256] : null,
+            'template' => (int)$DB->get_field('local_crea_project', 'templateid', ['id' => $module->projectid]),
+        ];
+    }
+
+    /**
+     * The content a component version fixes: what the component itself shows, read from its origin (P5).
+     * The presentation reads its pages, the route (titles and hours) and its resources; the assessment system
+     * the matrix; the guide the orientations.
+     *
+     * @param int $projectid
+     * @param string $kind One of {@see self::COMPONENTS}.
+     * @return array
+     */
+    public static function component_content(int $projectid, string $kind): array {
+        $route = transversal_service::route(module_service::read($projectid));
+        $content = ['component' => $kind];
+        if ($kind === 'presentation') {
+            $content['pages'] = transversal_service::pages($projectid);
+            // The student sees the resources of use «Presentación del curso» with the pages (Codex S10–S15, question 4).
+            $content['resources'] = array_map(
+                fn($n) => [$n->uuid, (string)$n->title, (string)$n->typology],
+                transversal_service::resources($projectid, 'presentation')
+            );
+        } else if ($kind === 'guide') {
+            $content['orientation'] = transversal_service::orientation($projectid);
+        } else {
+            $content['objectives'] = array_map(
+                fn($o) => ['uuid' => $o['uuid'], 'essential' => (bool)$o['essential']],
+                evaluation_service::objectives($projectid)
+            );
+        }
+        $content['route'] = [];
+        foreach ($route as $entry) {
+            $items = [];
+            foreach ($entry['moments'] as $moment => $activities) {
+                foreach ($activities as $a) {
+                    if ($kind === 'presentation') {
+                        $items[] = [$a->uuid, $moment, (string)$a->title, (int)$a->hours];
+                    } else if ($kind === 'guide') {
+                        $items[] = [$a->uuid, $moment, (string)$a->title, (string)$a->orientation];
+                    } else if ($moment !== 'explore') {
+                        $items[] = [$a->uuid, $moment, (string)$a->title, (string)$a->evaluative,
+                            activity_service::contributions((int)$a->id)];
+                    }
+                }
+            }
+            $content['route'][] = ['module' => $entry['module']['key'], 'items' => $items];
+        }
+        return $content;
+    }
+
+    /**
+     * The content a version of a general resource fixes (S16-3).
+     *
+     * @param \stdClass $need Row of local_crea_need.
+     * @return array
+     */
+    public static function need_content(\stdClass $need): array {
+        return self::need_data($need) + ['placement' => (string)$need->placement];
+    }
+
+    /**
+     * Fields of a need that a copy fixes: never its status, which the approval changes.
+     *
+     * @param \stdClass $need
+     * @return array
+     */
+    private static function need_data(\stdClass $need): array {
+        return ['uuid' => $need->uuid, 'title' => (string)$need->title, 'intention' => (string)$need->intention,
+            'typology' => (string)$need->typology, 'origin' => (string)$need->origin,
+            'characterization' => (string)$need->characterization];
+    }
+
+    /**
+     * Needs of production of a module, in the order they were incorporated.
+     *
+     * @param int $moduleid
+     * @return \stdClass[]
+     */
+    public static function module_needs(int $moduleid): array {
+        global $DB;
+        return array_values($DB->get_records('local_crea_need', ['moduleid' => $moduleid], 'timecreated, id'));
+    }
+
+    /**
+     * Situation of a versioned object as P6 shows it, calculated from its versions and acts.
+     *
+     * @param string $objecttype module, component or need.
+     * @param int $objectid 0 for a component that has no row yet.
+     * @param array $content The content as it is now.
+     * @return array version (current row or null), changed (the content differs from it), number (the version
+     *         the content is or would be), status (none, presented, approved or changed), conf (current
+     *         conformities: role => act), previous (role => the last conformity that is no longer current).
+     */
+    public static function state(string $objecttype, int $objectid, array $content): array {
+        global $DB;
+
+        $sha = hash('sha256', canonical_json::encode($content));
+        $version = $objectid > 0 ? snapshot::current($objecttype, $objectid) : null;
+        $changed = !$version || !hash_equals((string)$version->sha256, $sha);
+        $conf = [];
+        $previous = [];
+        if ($version) {
+            $acts = $DB->get_records_sql(
+                "SELECT a.*, v.version AS vnumber
+                   FROM {local_crea_act} a
+                   JOIN {local_crea_version} v ON v.id = a.objectid
+                  WHERE a.objecttype = 'version' AND a.action = 'conform'
+                    AND v.objecttype = :objecttype AND v.objectid = :objectid
+               ORDER BY a.id DESC",
+                ['objecttype' => $objecttype, 'objectid' => $objectid]
+            );
+            foreach ($acts as $act) {
+                $current = !$changed && (int)$act->objectid === (int)$version->id;
+                if ($current && !isset($conf[$act->result])) {
+                    $conf[$act->result] = $act;
+                } else if (!$current && !isset($previous[$act->result]) && !isset($conf[$act->result])) {
+                    $previous[$act->result] = $act;
+                }
+            }
+        }
+        if (!$version) {
+            $status = 'none';
+        } else if ($changed) {
+            $status = 'changed';
+        } else {
+            $status = $version->status === 'approved' ? 'approved' : 'presented';
+        }
+        // Always in the order of the roles: disciplinary, then pedagogical.
+        $order = fn(array $acts) => array_filter(array_merge(array_intersect_key(
+            array_fill_keys(array_keys(self::ROLES), null),
+            $acts
+        ), $acts));
+        $conf = $order($conf);
+        $previous = $order(array_diff_key($previous, $conf));
+        return [
+            'version' => $version,
+            'sha256' => $sha,
+            'changed' => $changed,
+            'number' => !$version ? 1 : ((int)$version->version + ($changed ? 1 : 0)),
+            'status' => $status,
+            'conf' => $conf,
+            'previous' => $previous,
+        ];
+    }
+
+    /**
+     * Situation of a module.
+     *
+     * @param \stdClass $module
+     * @return array See {@see self::state()}.
+     */
+    public static function module_state(\stdClass $module): array {
+        return self::state('module', (int)$module->id, self::module_content($module));
+    }
+
+    /**
+     * Situation of a component of the transversal design.
+     *
+     * @param int $projectid
+     * @param string $kind
+     * @return array See {@see self::state()}.
+     */
+    public static function component_state(int $projectid, string $kind): array {
+        return self::state('component', self::component_id($projectid, $kind), self::component_content($projectid, $kind));
+    }
+
+    /**
+     * Situation of a general resource.
+     *
+     * @param \stdClass $need
+     * @return array See {@see self::state()}.
+     */
+    public static function need_state(\stdClass $need): array {
+        return self::state('need', (int)$need->id, self::need_content($need));
+    }
+
+    /**
+     * Consistency of a module before presenting it (P6 consist, RF-C03-007): the route adds up to the hours of
+     * the module, the three moments are specified, each lesson has pages, every activity has title, intention
+     * and orientation, the needs are characterised and no blocking observation is open (observations arrive
+     * with S17).
+     *
+     * @param \stdClass $module
+     * @return array[] One per check of {@see self::CHECKS}: code, ok, detail (what is missing, or '').
+     */
+    public static function consistency(\stdClass $module): array {
+        $route = activity_service::route((int)$module->id);
+        $sum = array_sum($route);
+        $items = [];
+        $items[] = ['code' => 'hours', 'ok' => $module->hours !== null && $sum === (int)$module->hours,
+            'a' => ['sum' => $sum, 'hours' => $module->hours !== null ? (int)$module->hours : null], 'detail' => []];
+        $missing = [];
+        $nopages = [];
+        $incomplete = [];
+        $lessons = 0;
+        foreach (activity_service::MOMENTS as $moment) {
+            $activities = activity_service::activities((int)$module->id, $moment);
+            if (!$activities) {
+                $missing[] = $moment;
+            }
+            foreach ($activities as $a) {
+                if ($moment === 'explore') {
+                    $lessons++;
+                    if (!activity_service::pages((int)$a->id)) {
+                        $nopages[] = (string)$a->title;
+                    }
+                }
+                if (trim((string)$a->title) === '' || trim((string)$a->intention) === '' || trim((string)$a->orientation) === '') {
+                    $incomplete[] = [$moment, (string)$a->title];
+                }
+            }
+        }
+        $items[] = ['code' => 'moments', 'ok' => !$missing, 'detail' => $missing];
+        $items[] = ['code' => 'pages', 'ok' => $lessons > 0 && !$nopages, 'detail' => $nopages, 'a' => ['lessons' => $lessons]];
+        $items[] = ['code' => 'specs', 'ok' => !$incomplete, 'detail' => $incomplete];
+        $uncharacterised = [];
+        foreach (self::module_needs((int)$module->id) as $need) {
+            if ($need->origin === 'own' && trim((string)$need->characterization) === '') {
+                $uncharacterised[] = (string)$need->title;
+            }
+        }
+        $items[] = ['code' => 'needs', 'ok' => !$uncharacterised, 'detail' => $uncharacterised];
+        $blocks = self::blocks('module', (int)$module->id);
+        $items[] = ['code' => 'blocks', 'ok' => !$blocks, 'detail' => $blocks];
+        return $items;
+    }
+
+    /**
+     * Open blocking observations of an object (RN-011). Observations arrive with S17: until then there are none.
+     *
+     * @param string $objecttype
+     * @param int $objectid
+     * @return string[] Identifiers of the open blocks.
+     */
+    public static function blocks(string $objecttype, int $objectid): array {
+        return [];
+    }
+
+    /**
+     * The DI presents the current proposal of a module (RF-C03-007, PA-C03-007A): only a consistent one, and
+     * only if it changed since the last copy. The copy, the act «present» and the new version are written
+     * in one transaction; the version it replaces stays as an antecedent with its decisions.
+     *
+     * @param int $projectid
+     * @param int $expectedrevision
+     * @param string $moduleuuid
+     * @return \stdClass The new version.
+     */
+    public static function present_module(int $projectid, int $expectedrevision, string $moduleuuid): \stdClass {
+        return project_guard::write(
+            'present',
+            $projectid,
+            $expectedrevision,
+            function (\stdClass $project, grant $grant) use ($moduleuuid) {
+                global $DB;
+
+                $module = self::module((int)$project->id, $moduleuuid);
+                foreach (self::consistency($module) as $item) {
+                    if (!$item['ok']) {
+                        throw new rule_exception('presentinconsistent');
+                    }
+                }
+                $state = self::module_state($module);
+                if (!$state['changed']) {
+                    throw new rule_exception($state['status'] === 'approved' ? 'presentapproved' : 'presentunchanged');
+                }
+                $version = snapshot::present($grant, 'module', (int)$module->id, self::module_content($module));
+                $DB->set_field('local_crea_module', 'version', (int)$version->version, ['id' => $module->id]);
+                return $version;
+            }
+        );
+    }
+
+    /**
+     * The expert (disc) or the designated supervisor (ped) gives the conformity on the copy of a module they
+     * had open (RF-C03-007). Refused without a presentation, on a superseded or changed copy, twice for the
+     * same role and version, or with a block pending (PA-C03-007B). The second current conformity approves the
+     * version by rule in the same transaction.
+     *
+     * @param int $projectid
+     * @param int $expectedrevision
+     * @param int $versionid Version the validator had open.
+     * @param string $role disc or ped.
+     * @param string $note Optional note.
+     * @return array version (row after the act) and approved (array from {@see self::approve()} or null).
+     */
+    public static function conform_module(
+        int $projectid,
+        int $expectedrevision,
+        int $versionid,
+        string $role,
+        string $note = ''
+    ): array {
+        $action = self::action($role);
+        return project_guard::write(
+            $action,
+            $projectid,
+            $expectedrevision,
+            function (\stdClass $project, grant $grant) use ($versionid, $role, $note) {
+                global $DB;
+
+                $version = snapshot::require_current($grant, $versionid);
+                if ($version->objecttype !== 'module') {
+                    throw new \local_crea\local\access\access_denied();
+                }
+                $module = $DB->get_record('local_crea_module', ['id' => $version->objectid, 'projectid' => $project->id,
+                    'status' => 'active']);
+                if (!$module) {
+                    throw new \local_crea\local\access\access_denied();
+                }
+                $state = self::module_state($module);
+                self::check_decidable($state, $role, self::blocks('module', (int)$module->id));
+                return self::conform($grant, $version, $role, $note, ['module' => $module->uuid]);
+            }
+        );
+    }
+
+    /**
+     * The expert or the designated supervisor gives the conformity on a component of the transversal design
+     * (P5, P6 trans_validation). The component must be complete (PA-C03-005B) and its matrix consistent
+     * (PA-C03-004B). The first conformity on a content fixes its copy (S16-2).
+     *
+     * @param int $projectid
+     * @param int $expectedrevision
+     * @param string $kind One of {@see self::COMPONENTS}.
+     * @param string $role disc or ped.
+     * @param string $note
+     * @return array version and approved.
+     */
+    public static function conform_component(
+        int $projectid,
+        int $expectedrevision,
+        string $kind,
+        string $role,
+        string $note = ''
+    ): array {
+        if (!in_array($kind, self::COMPONENTS, true)) {
+            throw new rule_exception('componentunknown');
+        }
+        $action = self::action($role);
+        return project_guard::write(
+            $action,
+            $projectid,
+            $expectedrevision,
+            function (\stdClass $project, grant $grant) use ($kind, $role, $note) {
+                global $DB;
+
+                $projectid = (int)$project->id;
+                if (self::component_missing($projectid, $kind)) {
+                    throw new rule_exception('componentincomplete');
+                }
+                $id = self::component_id($projectid, $kind);
+                if (!$id) {
+                    // The assessment system has no own text: its identity is created with its first copy.
+                    $now = time();
+                    $id = (int)$DB->insert_record('local_crea_component', (object)['projectid' => $projectid,
+                        'uuid' => \core\uuid::generate(), 'kind' => $kind, 'content' => null, 'version' => 0,
+                        'timecreated' => $now, 'timemodified' => $now]);
+                }
+                $content = self::component_content($projectid, $kind);
+                $state = self::state('component', $id, $content);
+                self::check_fixable($state, $role, self::blocks('component', $id));
+                $version = $state['changed'] ? snapshot::present($grant, 'component', $id, $content) : $state['version'];
+                if ($state['changed']) {
+                    $DB->set_field('local_crea_component', 'version', (int)$version->version, ['id' => $id]);
+                }
+                return self::conform($grant, $version, $role, $note, ['component' => $kind]);
+            }
+        );
+    }
+
+    /**
+     * The expert or the designated supervisor gives the conformity on one general resource (P6 trans_gen).
+     * With both, it is ready for its authorisation in Production (C04): nothing is authorised here.
+     *
+     * @param int $projectid
+     * @param int $expectedrevision
+     * @param string $needuuid
+     * @param string $role
+     * @param string $note
+     * @return array version and approved.
+     */
+    public static function conform_need(
+        int $projectid,
+        int $expectedrevision,
+        string $needuuid,
+        string $role,
+        string $note = ''
+    ): array {
+        $action = self::action($role);
+        return project_guard::write(
+            $action,
+            $projectid,
+            $expectedrevision,
+            function (\stdClass $project, grant $grant) use ($needuuid, $role, $note) {
+                global $DB;
+
+                $need = $DB->get_record('local_crea_need', ['uuid' => $needuuid, 'projectid' => $project->id]);
+                if (!$need || $need->moduleid !== null) {
+                    throw new \local_crea\local\access\access_denied();
+                }
+                $content = self::need_content($need);
+                $state = self::state('need', (int)$need->id, $content);
+                self::check_fixable($state, $role, self::blocks('need', (int)$need->id));
+                $version = $state['changed'] ? snapshot::present($grant, 'need', (int)$need->id, $content) : $state['version'];
+                return self::conform($grant, $version, $role, $note, ['need' => $need->uuid]);
+            }
+        );
+    }
+
+    /**
+     * Versions of an object, newest first, with the decisions on each one.
+     *
+     * @param string $objecttype
+     * @param int $objectid
+     * @return array[] version (row), file (row of the copy or null), decisions (acts conform and approve on it,
+     *         oldest first; who presented or fixed it is the version's own presentedby and actid).
+     */
+    public static function versions(string $objecttype, int $objectid): array {
+        global $DB;
+
+        $versions = $DB->get_records(
+            'local_crea_version',
+            ['objecttype' => $objecttype, 'objectid' => $objectid],
+            'version DESC'
+        );
+        if (!$versions) {
+            return [];
+        }
+        [$in, $params] = $DB->get_in_or_equal(array_keys($versions), SQL_PARAMS_NAMED);
+        $acts = $DB->get_records_select('local_crea_act', "objecttype = 'version' AND objectid $in", $params, 'id ASC');
+        $files = $DB->get_records_select(
+            'local_crea_file',
+            "objecttype = 'version' AND purpose = 'snapshot' AND objectid $in",
+            $params,
+            'id ASC'
+        );
+        $out = [];
+        foreach ($versions as $version) {
+            $decisions = array_values(array_filter($acts, fn($a) => (int)$a->objectid === (int)$version->id));
+            $file = null;
+            foreach ($files as $row) {
+                if ((int)$row->objectid === (int)$version->id) {
+                    $file = $row;
+                }
+            }
+            $out[] = ['version' => $version, 'file' => $file, 'decisions' => $decisions];
+        }
+        return $out;
+    }
+
+    /**
+     * Decisions of validation of a project, newest first (P6 decisions): presentations, conformities and
+     * approvals by rule, each with its author, function, version and copy. Nothing is edited; a new decision
+     * is added.
+     *
+     * @param int $projectid
+     * @param int $limit
+     * @return \stdClass[] Acts with `version` (row of local_crea_version).
+     */
+    public static function decisions(int $projectid, int $limit = self::DECISIONS_PAGE): array {
+        global $DB;
+
+        $rows = $DB->get_records_sql(
+            "SELECT a.*, v.objecttype AS vtype, v.objectid AS vobject, v.version AS vnumber, v.sha256 AS vsha
+               FROM {local_crea_act} a
+               JOIN {local_crea_version} v ON v.projectid = a.projectid
+                AND ((a.objecttype = 'version' AND v.id = a.objectid)
+                     OR (a.action IN ('present', 'fix') AND v.actid = a.id))
+              WHERE a.projectid = :projectid AND a.action IN ('present', 'fix', 'conform', 'approve')
+           ORDER BY a.id DESC",
+            ['projectid' => $projectid],
+            0,
+            $limit
+        );
+        return array_values($rows);
+    }
+
+    /**
+     * Whether a component cannot be validated yet: what is missing in it (PA-C03-005B, PA-C03-006B) or the
+     * differences of its matrix (PA-C03-004B).
+     *
+     * @param int $projectid
+     * @param string $kind
+     * @return bool
+     */
+    public static function component_missing(int $projectid, string $kind): bool {
+        if ($kind === 'evaluation') {
+            return (bool)evaluation_service::conformity_blockers($projectid);
+        }
+        return (bool)transversal_service::missing($projectid, $kind);
+    }
+
+    /**
+     * Id of the row of a component, 0 while it has none.
+     *
+     * @param int $projectid
+     * @param string $kind
+     * @return int
+     */
+    public static function component_id(int $projectid, string $kind): int {
+        global $DB;
+        return (int)$DB->get_field('local_crea_component', 'id', ['projectid' => $projectid, 'kind' => $kind]);
+    }
+
+    /**
+     * Name of the fixed copy as P6 shows it: CODE_M1_Diseno_v2, CODE_Presentacion_v1...
+     *
+     * @param string $code Code of the project.
+     * @param string $object M1, Presentacion, Evaluacion, Guia or the start of the resource identity.
+     * @param int $number
+     * @return string
+     */
+    public static function copy_name(string $code, string $object, int $number): string {
+        return clean_param($code . '_' . $object . '_v' . $number, PARAM_FILE);
+    }
+
+    /**
+     * Refuse a decision on a module that cannot receive it (P6 decideGuard, PA-C03-007B).
+     *
+     * @param array $state
+     * @param string $role
+     * @param string[] $blocks
+     */
+    private static function check_decidable(array $state, string $role, array $blocks): void {
+        if (!$state['version']) {
+            throw new rule_exception('notpresented');
+        }
+        if ($state['changed']) {
+            throw new rule_exception('versionsuperseded');
+        }
+        if ($state['status'] === 'approved') {
+            throw new rule_exception('versionapproved');
+        }
+        if (isset($state['conf'][$role])) {
+            throw new rule_exception('conformitygiven');
+        }
+        if ($blocks) {
+            throw new rule_exception('blockpending');
+        }
+    }
+
+    /**
+     * Refuse a conformity on a component or a resource that cannot receive it.
+     *
+     * @param array $state
+     * @param string $role
+     * @param string[] $blocks
+     */
+    private static function check_fixable(array $state, string $role, array $blocks): void {
+        if (!$state['changed'] && isset($state['conf'][$role])) {
+            throw new rule_exception('conformitygiven');
+        }
+        if ($blocks) {
+            throw new rule_exception('blockpending');
+        }
+    }
+
+    /**
+     * Write the act «conform» on a version and approve it by rule when both conformities are current.
+     *
+     * @param grant $grant
+     * @param \stdClass $version
+     * @param string $role
+     * @param string $note
+     * @param array $object Identity of the object, for the payload.
+     * @return array version and approved.
+     */
+    private static function conform(grant $grant, \stdClass $version, string $role, string $note, array $object): array {
+        global $DB;
+
+        $note = trim(clean_param($note, PARAM_TEXT));
+        if (\core_text::strlen($note) > 2000) {
+            throw new rule_exception('notetoolong');
+        }
+        $actid = act_log::record($grant->act_fields() + [
+            'objecttype' => 'version',
+            'objectid' => (int)$version->id,
+            'objectversion' => (int)$version->version,
+            'action' => 'conform',
+            'result' => $role,
+            'reason' => $note,
+            'payload' => $object + ['type' => $version->objecttype, 'sha256' => $version->sha256],
+        ]);
+        $approved = self::approve($grant, $version, $actid);
+        return ['version' => $DB->get_record('local_crea_version', ['id' => $version->id], '*', MUST_EXIST),
+            'approved' => $approved, 'actid' => $actid];
+    }
+
+    /**
+     * Approval by rule (P6, T1): both conformities current on the version and no block. Written in the same
+     * transaction as the second conformity; the characterised needs of own production a module includes are
+     * authorised keeping their identity. There is no third signature.
+     *
+     * @param grant $grant
+     * @param \stdClass $version
+     * @param int $lastact The conformity just written.
+     * @return array|null needs authorised (UUIDs), or null when the version is not approved yet.
+     */
+    private static function approve(grant $grant, \stdClass $version, int $lastact): ?array {
+        global $DB;
+
+        $acts = $DB->get_records('local_crea_act', ['objecttype' => 'version', 'objectid' => $version->id,
+            'action' => 'conform'], 'id ASC');
+        $roles = [];
+        foreach ($acts as $act) {
+            $roles[$act->result] = (int)$act->id;
+        }
+        if (
+            array_diff(array_keys(self::ROLES), array_keys($roles))
+                || self::blocks((string)$version->objecttype, (int)$version->objectid)
+        ) {
+            return null;
+        }
+        $needs = [];
+        if ($version->objecttype === 'module') {
+            foreach (self::module_needs((int)$version->objectid) as $need) {
+                if ($need->origin === 'own' && $need->status === 'projected' && trim((string)$need->characterization) !== '') {
+                    $DB->set_field('local_crea_need', 'status', 'authorized', ['id' => $need->id]);
+                    $needs[] = $need->uuid;
+                }
+            }
+        }
+        act_log::record($grant->act_fields() + [
+            'objecttype' => 'version',
+            'objectid' => (int)$version->id,
+            'objectversion' => (int)$version->version,
+            'action' => 'approve',
+            'result' => 'rule',
+            'payload' => ['rule' => 'RF-C03-007', 'conformities' => array_values($roles), 'last' => $lastact,
+                'needs' => $needs, 'sha256' => $version->sha256],
+        ]);
+        $DB->set_field('local_crea_version', 'status', 'approved', ['id' => $version->id]);
+        return ['needs' => $needs];
+    }
+
+    /**
+     * Action of the access policy of a role.
+     *
+     * @param string $role
+     * @return string
+     */
+    private static function action(string $role): string {
+        if (!isset(self::ROLES[$role])) {
+            throw new rule_exception('roleunknown');
+        }
+        return self::ROLES[$role];
+    }
+
+    /**
+     * Active module of a project by its identity; another project's module is reported as missing.
+     *
+     * @param int $projectid
+     * @param string $uuid
+     * @return \stdClass
+     */
+    private static function module(int $projectid, string $uuid): \stdClass {
+        global $DB;
+        $module = $DB->get_record('local_crea_module', ['projectid' => $projectid, 'uuid' => $uuid, 'status' => 'active']);
+        if (!$module) {
+            throw new \local_crea\local\access\access_denied();
+        }
+        return $module;
+    }
+}

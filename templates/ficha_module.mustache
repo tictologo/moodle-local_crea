@@ -88,16 +88,7 @@
         <div class="local-crea-empty"><b>{{empty}}</b>{{emptytext}}</div>
         {{#note}}<p class="local-crea-small mt-3">{{note}}</p>{{/note}}
         {{/resources}}
-        {{#review}}
-        <div class="local-crea-mhead"><div><h3>{{#str}} ficha_m_review, local_crea {{/str}}</h3><p>{{#str}} ficha_m_review_sub, local_crea {{/str}}</p></div></div>
-        <div class="local-crea-mhead"><h4 class="local-crea-fh3 mb-0">{{#str}} ficha_m_mediation_v, local_crea, {{version}} {{/str}}</h4><span class="local-crea-st">{{#str}} ficha_m_notpresented, local_crea {{/str}}</span></div>
-        <p>{{summary}}</p>
-        <p class="local-crea-small">{{#str}} ficha_m_review_rule, local_crea {{/str}}</p>
-        <h4 class="local-crea-fh3">{{#str}} ficha_m_conformities, local_crea {{/str}}</h4>
-        <ul class="local-crea-conf">{{#conf}}<li><span class="local-crea-ico na" aria-hidden="true">·</span><div><b>{{label}}</b> · {{#str}} ficha_m_conf_pending, local_crea {{/str}}<small>{{detail}}</small></div></li>{{/conf}}</ul>
-        <h4 class="local-crea-fh3">{{#str}} ficha_m_observations, local_crea {{/str}}</h4>
-        <div class="local-crea-empty local-crea-empty-sm"><b>{{#str}} ficha_m_noobs, local_crea {{/str}}</b></div>
-        {{/review}}
+        {{#review}}{{> local_crea/ficha_review}}{{/review}}
         {{#guide}}{{> local_crea/ficha_guide}}{{/guide}}
     </div>
 </div>
