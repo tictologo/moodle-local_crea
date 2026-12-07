@@ -1,6 +1,6 @@
 # Hoja de ruta · CREA MVP 0.5.0
 
-Actualizada: 7 dic 2026, 10:15 (Bogotá). F1, F2 y F3 completadas (P1–P7 y T1 aprobados; S1–S3 fusionadas tras la revisión de seguridad de Codex). F4 · Centro de dirección en curso: S4 fusionada (PR 5); S5 fusionada (PR 6, 06:12); S6 fusionada (PR 7, 06:24); S7 fusionada ([PR 9](https://github.com/tictologo/moodle-local_crea/pull/9), a94a1ff, 07:08); la revisión de Antigravity al cerrar S7 está aplicada (informe en la [PR 12](https://github.com/tictologo/moodle-local_crea/pull/12), ajustes en la [PR 13](https://github.com/tictologo/moodle-local_crea/pull/13), 97cc564, 09:28). F5 · Fuente curricular y plantillas en curso: S8 fusionada ([PR 10](https://github.com/tictologo/moodle-local_crea/pull/10), 22a5d91, 07:44); D7 aprobada. S9 fusionada ([PR 11](https://github.com/tictologo/moodle-local_crea/pull/11), 0364add, 09:15) con los hallazgos de Codex corregidos (S9-8 a S9-17); revisión de Codex S4–S9 cerrada ([PR 14](https://github.com/tictologo/moodle-local_crea/pull/14), 30b2acc). S10 completada ([PR 16](https://github.com/tictologo/moodle-local_crea/pull/16), head b9a5912, pendiente de fusión con visto bueno de Alejandro); la revisión de Antigravity C02 y ficha frente a P3 está entregada para ejecutar.
+Actualizada: 7 dic 2026, 12:40 (Bogotá). F1, F2 y F3 completadas (P1–P7 y T1 aprobados; S1–S3 fusionadas tras la revisión de seguridad de Codex). F4 · Centro de dirección completada: S4 fusionada (PR 5); S5 fusionada (PR 6, 06:12); S6 fusionada (PR 7, 06:24); S7 fusionada ([PR 9](https://github.com/tictologo/moodle-local_crea/pull/9), a94a1ff, 07:08); la revisión de Antigravity al cerrar S7 está aplicada (informe en la [PR 12](https://github.com/tictologo/moodle-local_crea/pull/12), ajustes en la [PR 13](https://github.com/tictologo/moodle-local_crea/pull/13), 97cc564, 09:28). F5 · Fuente curricular y plantillas: S8 fusionada ([PR 10](https://github.com/tictologo/moodle-local_crea/pull/10), 22a5d91, 07:44); D7 aprobada. S9 fusionada ([PR 11](https://github.com/tictologo/moodle-local_crea/pull/11), 0364add, 09:15) con los hallazgos de Codex corregidos (S9-8 a S9-17); revisión de Codex S4–S9 cerrada ([PR 14](https://github.com/tictologo/moodle-local_crea/pull/14), 30b2acc). S10 fusionada ([PR 16](https://github.com/tictologo/moodle-local_crea/pull/16), 62ff184, 12:30) con los ajustes de la revisión de Antigravity C02 (informe en la [PR 17](https://github.com/tictologo/moodle-local_crea/pull/17), a629e44); F5 completada. F6 · Diseño instruccional en curso: S11 (ficha, selector y seis pestañas).
 
 Fuente de verdad del avance hacia la liberación 0.5.0 del 15 dic 2026. Plan aprobado: [CREA · Diagnóstico y plan de implementación](https://claude.ai/artifact/MH64oj8PvbaNdfnvLFRbCR). Desde S1 este archivo manda; el documento [CREA · Hoja de ruta y bitácora](https://claude.ai/artifact/AbmL6fdMonBpG9LJLrf3j4) queda como vista para Alejandro y se mantiene en sincronía.
 
@@ -23,9 +23,9 @@ Orden secuencial (P3): ninguna línea de código del plugin hasta aprobar los pr
 | F1 · Prototipos de interfaz | P1–P7 como artefactos navegables, fieles a V2.33 | 5–8 dic | Claude Code | Antigravity recorre P1–P6 por función | Alejandro, uno por uno | Puerta de interfaces: P1–P7 aprobados | Completada |
 | F2 · Diseño técnico | T1: datos, política de acceso, actos, instantáneas, eventos, API de Syllabus (documento, sin código) | 8 dic | Claude Code (Opus) | Codex (lectura del diseño) | Alejandro | Puerta de diseño | Completada |
 | F3 · Base segura (etapa 0) | S1–S3: esqueleto, CI 4.5+5.3, ámbitos, asignaciones, incompatibilidades, actos inmutables, versiones y archivos | 8–9 dic | Claude Code | Codex: seguridad S1–S3 | Claude fusiona con CI en verde | Toda petición pasa por la política; URL directa rechazada | Completada |
-| F4 · Centro de dirección (etapa 1) | S4–S7: iniciativa desde Syllabus, Proyectos e indicadores, Compromisos y calendario hábil, decisiones y suspensión | 9–10 dic | Claude Code | Codex S4–S9; Antigravity: Centro frente a P1 y P2 | Claude fusiona con CI en verde | Cifra y detalle coinciden con el mismo corte | En curso |
-| F5 · Fuente curricular y plantillas (etapa 2) | S8–S10: plantillas por versión, paquete Syllabus y registro manual, inicio de desarrollo | 11 dic | Claude Code | Codex S4–S9 y S10–S15; Antigravity: C02 y ficha | Claude fusiona con CI en verde | Ninguna adopción migra contenido en silencio | En curso |
-| F6 · Diseño instruccional (etapa 3) | S11–S19: ficha y pestañas, módulos, Explora/Comparte/Demuestra, matriz 80/20, presentación, validaciones, observaciones, cambio de estructura, avisos y recordatorios | 12–14 dic | Claude Code | Codex S10–S15 y aislado S16–S18 | Claude fusiona con CI en verde | Reordenar módulos no pierde objetivos, recursos ni observaciones | Pendiente |
+| F4 · Centro de dirección (etapa 1) | S4–S7: iniciativa desde Syllabus, Proyectos e indicadores, Compromisos y calendario hábil, decisiones y suspensión | 9–10 dic | Claude Code | Codex S4–S9; Antigravity: Centro frente a P1 y P2 | Claude fusiona con CI en verde | Cifra y detalle coinciden con el mismo corte | Completada |
+| F5 · Fuente curricular y plantillas (etapa 2) | S8–S10: plantillas por versión, paquete Syllabus y registro manual, inicio de desarrollo | 11 dic | Claude Code | Codex S4–S9 y S10–S15; Antigravity: C02 y ficha | Claude fusiona con CI en verde | Ninguna adopción migra contenido en silencio | Completada |
+| F6 · Diseño instruccional (etapa 3) | S11–S19: ficha y pestañas, módulos, Explora/Comparte/Demuestra, matriz 80/20, presentación, validaciones, observaciones, cambio de estructura, avisos y recordatorios | 12–14 dic | Claude Code | Codex S10–S15 y aislado S16–S18 | Claude fusiona con CI en verde | Reordenar módulos no pierde objetivos, recursos ni observaciones | En curso |
 | F7 · Calidad y liberación | S20–S22: accesibilidad, PA del MVP con evidencia, defectos, instalación limpia 4.5 y 5.3, guía, 0.5.0 | 15 dic | Claude Code | Codex: revisión final de seguridad; Antigravity: pasada final | Alejandro: aceptación del MVP | MVP aceptado | Pendiente |
 | F8 a F11 · Después del MVP (ver apartado) | C04 recursos y producción, C05 semilla, C06 validación y recepción EV, hasta «Recibido conforme por Experiencia Virtual» | Por planear | Claude Code | Codex y Antigravity | Alejandro | V1 completa | Por planear |
 
@@ -43,17 +43,17 @@ Si hay retraso, primero sale del MVP el cambio de estructura (S18) y luego el es
 | Lun 7 | P6 | Validaciones, observaciones, bloqueos y cambio de estructura (UI-C03-004) | F1 | Aprobado |
 | Mar 8 | P7 | Ajustes de prototipos y aprobación definitiva | F1 | Aprobado |
 | Mar 8 | T1 | Diseño técnico (documento, sin código) | F2 | Aprobado |
-| Dom 6 | S1 | Esqueleto, CI 4.5+5.3, CLAUDE.md, AGENTS.md, fichas de etapa, docs/ | F3 | Completada |
-| Dom 6 | S2 | Ámbitos, habilitaciones, asignaciones e incompatibilidades | F3 | Completada (PR 2) |
-| Mié 9 | S3 | Actos inmutables, versiones y archivos | F3 | Completada (PR 3) |
-| Mié 9 | S4 | Iniciativa y programación desde ítems admitidos de Syllabus | F4 | Completada (PR 5) |
+| Dom 6 | S1 | Esqueleto, CI 4.5+5.3, CLAUDE.md, AGENTS.md, fichas de etapa, docs/ | F3 | Completada (PR 1) |
+| Dom 6 | S2 | Ámbitos, habilitaciones, asignaciones e incompatibilidades | F3 | Completada (PR 2, fusionada en 748866b) |
+| Mié 9 | S3 | Actos inmutables, versiones y archivos | F3 | Completada (PR 3, fusionada en feda716) |
+| Mié 9 | S4 | Iniciativa y programación desde ítems admitidos de Syllabus | F4 | Completada (PR 5, fusionada en 85bbdc4) |
 | Jue 10 | S5 | Vista Proyectos e indicadores | F4 | Completada (PR 6, fusionada en 606fea7) |
 | Jue 10 | S6 | Compromisos, calendario hábil y reprogramación | F4 | Completada (PR 7, fusionada en b3ff829) |
 | Jue 10 | S7 | Disponibilidad, decisiones, suspensión y cancelación | F4 | Completada (PR 9, fusionada en a94a1ff) |
 | Vie 11 | S8 | Plantillas: familias, versiones, publicar y retirar | F5 | Completada (PR 10, fusionada en 22a5d91) |
 | Vie 11 | S9 | Fuente curricular: paquete Syllabus y registro manual | F5 | Completada (PR 11, fusionada en 0364add) |
-| Vie 11 | S10 | Corrección, nueva versión, otra plantilla e inicio de desarrollo | F5 | Completada (PR 16, pendiente de fusión) |
-| Sáb 12 | S11 | Ficha, selector y seis pestañas | F6 | Pendiente |
+| Vie 11 | S10 | Corrección, nueva versión, otra plantilla e inicio de desarrollo | F5 | Completada (PR 16, fusionada en 62ff184) |
+| Sáb 12 | S11 | Ficha, selector y seis pestañas | F6 | En curso |
 | Sáb 12 | S12 | Módulos y Explora | F6 | Pendiente |
 | Sáb 12 | S13 | Comparte y Demuestra | F6 | Pendiente |
 | Dom 13 | S14 | Matriz evaluativa 80/20 | F6 | Pendiente |
@@ -90,15 +90,15 @@ Si el MVP se atrasa, el cambio de estructura (RF-C03-009) y el escalamiento de r
 
 Regla de Alejandro (6 dic 2026): la sesión que cierra un punto entrega a Alejandro, en su último mensaje, las instrucciones listas para pegar al agente, y lo anota en el traspaso. Cada traspaso dice cuál es el próximo punto. Los informes vuelven a `docs/revisiones/<herramienta>/` y la sesión siguiente los lleva a correcciones o a `docs/decisiones.md`.
 
-| Al cerrar | Agente | Qué revisa |
-| --- | --- | --- |
-| S3 | Codex | Seguridad de la base S1–S3: política de acceso, asignaciones, actos, versiones y archivos |
-| S7 | Antigravity | Centro de dirección frente a P1 y P2, por función |
-| S9 | Codex | Centro de dirección y adaptador de Syllabus (S4–S9) |
-| S10 | Antigravity | Syllabus, plantillas y ficha frente a P3 |
-| S15 | Codex | Diseño instruccional (S10–S15) |
-| S18 | Codex | Validaciones, observaciones y cambio de estructura, aislado (S16–S18) |
-| F7 | Codex y Antigravity | Revisión final de seguridad y pasada final de interfaz |
+| Al cerrar | Agente | Qué revisa | Estado |
+| --- | --- | --- | --- |
+| S3 | Codex | Seguridad de la base S1–S3: política de acceso, asignaciones, actos, versiones y archivos | Cerrada (PR 4) |
+| S7 | Antigravity | Centro de dirección frente a P1 y P2, por función | Cerrada (PR 12 y 13) |
+| S9 | Codex | Centro de dirección y adaptador de Syllabus (S4–S9) | Cerrada (PR 14) |
+| S10 | Antigravity | Syllabus, plantillas y ficha frente a P3 | Cerrada (PR 17) |
+| S15 | Codex | Diseño instruccional (S10–S15) | Pendiente |
+| S18 | Codex | Validaciones, observaciones y cambio de estructura, aislado (S16–S18) | Pendiente |
+| F7 | Codex y Antigravity | Revisión final de seguridad y pasada final de interfaz | Pendiente |
 
 ## Puertas de calidad
 
@@ -119,6 +119,7 @@ Más reciente primero. Horas en Bogotá.
 
 | Fecha | Fase | Avance | Quién |
 | --- | --- | --- | --- |
+| 7 dic 2026, 12:40 | F5 | S10 fusionada: [PR 16](https://github.com/tictologo/moodle-local_crea/pull/16) en `main` (62ff184, squash, 12:30) con CI en verde en las cuatro celdas más `syllabus-contract` (head 9ca27c8) y visto bueno de Alejandro. Revisión de Antigravity C02 cerrada: informe fusionado ([PR 17](https://github.com/tictologo/moodle-local_crea/pull/17), a629e44) y sus 3 mayores y 3 menores aplicados en la PR 16 (S10-9). F5 completada; empieza F6 con S11. Próximo punto de revisión externa: Codex al cerrar S15. | Claude Code |
 | 7 dic 2026, 11:50 | F5 | Revisión de Antigravity al cerrar S10 (C02 y ficha frente a P3 y P2): informe en la [PR 17](https://github.com/tictologo/moodle-local_crea/pull/17) con 3 mayores y 3 menores. Por decisión de Alejandro (10:16) la PR 16 no se fusiona antes de aplicarlos; aplicados en la PR 16 (S10-9): actos de la familia como P3, sin desborde a 375 px, revisión nueva tras adopción incompleta, huella en el historial, diez secciones de P3, aviso de revisión desfasada en los modales y «Confirmar inicio» desactivado mientras falle una condición. Pruebas en local: 167 PHPUnit y 15 Behat sin JavaScript en verde. Próximo punto de revisión externa: Codex al cerrar S15. | Claude Code |
 | 7 dic 2026, 10:15 | F5 | S10 completada: [PR 16](https://github.com/tictologo/moodle-local_crea/pull/16) «corrección, nueva versión, otra plantilla e inicio de desarrollo», head b9a5912, abierta y pendiente de fusión con visto bueno de Alejandro. `curricular_service`: versión posterior del paquete con motivo y comparación, versión posterior manual, corrección de transcripción, documento nuevo, otra plantilla (`adopt_other_template`) y solicitud «El paquete no corresponde» (decisión `nomatch` que decide el líder del ámbito). `start_service`: seis condiciones de P2 leídas de su origen e inicio real por el DI, con botón «Revisar condiciones e iniciar» en Mis proyectos. Versión 2026120707 / 0.4.6 con paso de actualización (`local_crea_curricular.reason` y `scopenote`). PA cubiertas: PA-C01-003A/B, PA-C02-001B, PA-C02-003A y PA-C02-005A, citadas en `tests/`. Pruebas en local (Moodle 4.5, PostgreSQL 16): 167 PHPUnit y 15 escenarios Behat sin JavaScript en verde. `control-calidad`: 0 bloqueantes, 3 mayores y 11 menores, corregidos o aceptados (S10-8). Decisiones S10-1 a S10-8 en `docs/decisiones.md`. CI: `syllabus-contract` en verde en b9a5912; las cuatro celdas (4.5/8.1/PostgreSQL, 4.5/8.3/MariaDB, 5.3/8.4/PostgreSQL, 5.3/8.4/MariaDB) en curso al cerrar; la PR no se fusiona sin ellas en verde. Instrucciones para Antigravity (C02 y ficha frente a P3): [`docs/revisiones/antigravity/instrucciones-2026-12-07-s10-c02.md`](revisiones/antigravity/instrucciones-2026-12-07-s10-c02.md), con datos ficticios en `docs/revisiones/antigravity/datos-ficticios-s10.php`. Traspaso [`docs/traspasos/2026-12-07-S10.md`](traspasos/2026-12-07-S10.md). Próximo punto de revisión externa: Codex al cerrar S15 (S10–S15). | Claude Code |
 | 7 dic 2026, 09:40 | F4–F5 | Revisión de Codex S4–S9 entregada en la [PR 14](https://github.com/tictologo/moodle-local_crea/pull/14) (informe [`docs/revisiones/codex/2026-12-07-revision-s4-s9.md`](revisiones/codex/2026-12-07-revision-s4-s9.md)): 0 bloqueantes, 7 mayores y 4 menores. Por decisión de Alejandro (08:28) la PR 11 no se fusiona antes de corregirlos. Corregidos en la PR 11: asistente con revisión encadenada y `unchanged` (H1, H11, S9-8); alta manual idempotente con clave de operación y tabla `local_crea_operation`, 2026120706 (H2, S9-9); copia fija o plantilla alterada no se usa ni se adopta (H3, H4, S9-10); reautorización dentro del lock de calendario y disponibilidad (H7, S9-11); exportación de la procedencia de la disponibilidad (H9, S9-12); Syllabus nunca dentro de una transacción (H8, S9-13); fechas en America/Bogota (H6, S9-14); una sola lectura para cifras y detalle del Centro (H5, S9-15); usos de plantillas en una consulta y volumen del MVP (H10, S9-16); D4 y PA-C01-003 (S9-17). `control-calidad` de los ajustes: 0 bloqueantes, 1 mayor (fechas de solicitudes de proyectos suspendidos en Compromisos) y 6 menores, corregidos o registrados. Pruebas en local: 152 PHPUnit y 14 Behat sin JavaScript en verde. | Claude Code |
