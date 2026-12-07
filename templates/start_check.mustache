@@ -1,0 +1,43 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/start_check
+
+    Entry conditions of «Inicio de desarrollo» (P2 start_check, RF-C01-003): each one comes from its
+    origin, they are not boxes to tick.
+
+    Example context (json):
+    {
+        "conds": [{"label": "Asignaciones compatibles", "detail": "DI, experto y supervisor asignados.", "pass": true,
+            "fix": ""}],
+        "notes": ["Una fecha prevista pasada no inicia el proyecto por sí sola."]
+    }
+}}
+<p>{{#str}} start_intro, local_crea {{/str}}</p>
+<ul class="local-crea-check">
+    {{#conds}}
+    <li>
+        <span class="local-crea-ico{{^pass}} no{{/pass}}" aria-hidden="true">{{#pass}}✓{{/pass}}{{^pass}}✕{{/pass}}</span>
+        <div>
+            <b>{{label}}</b> <span class="sr-only visually-hidden">{{#pass}}{{#str}} start_pass, local_crea {{/str}}{{/pass}}{{^pass}}{{#str}} start_fail, local_crea {{/str}}{{/pass}}</span>
+            <small>{{detail}}</small>
+            {{#fix}}<small class="text-danger">{{fix}}</small>{{/fix}}
+        </div>
+    </li>
+    {{/conds}}
+</ul>
+{{#notes}}<p class="small text-muted mb-1">{{.}}</p>{{/notes}}

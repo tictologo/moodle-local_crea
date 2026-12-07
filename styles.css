@@ -701,3 +701,91 @@
         padding: 16px 0 0;
     }
 }
+
+/* S10 · Comparación de versiones curriculares y efectos (P3 version_compare). */
+.local-crea-fx {
+    list-style: none;
+    margin: 6px 0 12px;
+    padding: 0;
+}
+.local-crea-fx li {
+    padding: 6px 0 6px 26px;
+    position: relative;
+    border-top: 1px solid #dfe5e8;
+}
+.local-crea-fx li:first-child {
+    border-top: 0;
+}
+.local-crea-fx li::before {
+    position: absolute;
+    left: 4px;
+    top: 6px;
+    font-weight: 700;
+}
+.local-crea-fx .k::before {
+    content: "=";
+    color: #2e7d4f;
+}
+.local-crea-fx .r::before {
+    content: "!";
+    color: #a1660a;
+}
+.local-crea-fx .n::before {
+    content: "×";
+    color: #6a7c84;
+}
+.local-crea-diff ins {
+    background: #e3f4ea;
+    text-decoration: none;
+    padding: 0 2px;
+}
+.local-crea-diff del {
+    background: #fbe4e1;
+    padding: 0 2px;
+}
+.local-crea-diff tr {
+    background: #fffaf0;
+}
+.local-crea-comp {
+    border-left: 4px solid #c4d2d8;
+    background: #f6f8f9;
+    padding: 8px 12px;
+    border-radius: 0 8px 8px 0;
+}
+.local-crea-h3m {
+    font-size: 1.1rem;
+    margin: 16px 0 6px;
+}
+.local-crea-check {
+    list-style: none;
+    padding: 0;
+}
+.local-crea-check li {
+    display: flex;
+    gap: 10px;
+    padding: 8px 0;
+    border-top: 1px solid #dfe5e8;
+}
+.local-crea-check li:first-child {
+    border-top: 0;
+}
+.local-crea-check small {
+    display: block;
+    color: #5b6b72;
+}
+.local-crea-ico {
+    display: grid;
+    place-items: center;
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    font-weight: 700;
+    font-size: 14px;
+    background: #e5f4e4;
+    color: #2e7d4f;
+}
+.local-crea-ico.no {
+    background: #fbe4e1;
+    color: #b3261e;
+}

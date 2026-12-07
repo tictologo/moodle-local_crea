@@ -92,10 +92,29 @@ final class curricular_adopt_form extends \core_form\dynamic_form {
             $mform->setType($field, PARAM_INT);
         }
         $project = $this->project();
+        $adopted = cur::adopted((int)$project->id);
+        if ($adopted) {
+            $mform->addElement('hidden', 'later', 1);
+            $mform->setType('later', PARAM_INT);
+        }
         if ($project->origin === 'syllabus') {
             $copy = cur::latest_package($project, (int)$USER->id);
             if (!$copy) {
                 $this->alert('warning', get_string('cur_pkg_unavailable', 'local_crea'));
+            } else if ($adopted) {
+                // A later version of the package: compare, then adopt with reason and impact (RF-C02-003).
+                $this->compare($adopted, cur::model(null, $copy), (int)$adopted->packageversion, $copy->version);
+                if ((int)$this->optional_param('packageversion', 0, PARAM_INT) !== $copy->version) {
+                    $this->alert('warning', get_string('rule_packagestale', 'local_crea'));
+                }
+                $mform->addElement('textarea', 'reason', get_string('cur_newver_reason', 'local_crea'), ['rows' => 3]);
+                $mform->setType('reason', PARAM_TEXT);
+                $mform->addRule('reason', null, 'required', null, 'client');
+                $mform->addElement('static', 'reasonhelp', '', \html_writer::span(
+                    get_string('cur_newver_reasonhelp', 'local_crea'),
+                    'small text-muted'
+                ));
+                return;
             } else {
                 $model = cur::model(null, $copy);
                 $this->row('cur_row_package', get_string('cur_row_package_v', 'local_crea', (object)['code' => $copy->requestcode,
@@ -109,7 +128,7 @@ final class curricular_adopt_form extends \core_form\dynamic_form {
             }
             $check = get_string('cur_check_package', 'local_crea');
         } else {
-            $row = cur::current((int)$project->id);
+            $row = cur::draft((int)$project->id);
             $missing = cur::missing($row);
             if ($missing) {
                 $this->alert('danger', get_string('rule_sourceincomplete', 'local_crea', implode(', ', array_map(
@@ -125,10 +144,19 @@ final class curricular_adopt_form extends \core_form\dynamic_form {
                 );
                 $this->row('cur_row_version', (string)$row->docversion);
                 $this->row('cur_row_absent', $absent ? implode(', ', $absent) : get_string('cur_none', 'local_crea'));
+                if ($adopted && !$missing) {
+                    $this->row('cur_row_reason', (string)$row->reason);
+                    $this->compare($adopted, cur::model($row), (int)$adopted->version, (int)$row->version);
+                }
             }
             $check = get_string('cur_check_manual', 'local_crea');
         }
         $mform->addElement('advcheckbox', 'correspondence', '', $check);
+        if ($adopted) {
+            // A later version keeps the template; another one is adopted expressly (RF-C02-005).
+            $this->row('cur_row_template', get_string('cur_template_kept', 'local_crea'));
+            return;
+        }
 
         $templates = template_service::adoptable();
         if (!$templates) {
@@ -159,6 +187,34 @@ final class curricular_adopt_form extends \core_form\dynamic_form {
     }
 
     /**
+     * Comparison with the adopted version and its effects (P3 «version_compare»).
+     *
+     * @param \stdClass $adopted
+     * @param array $model Newer reading.
+     * @param int $old Version shown for the adopted one.
+     * @param int $new Version shown for the newer one.
+     */
+    private function compare(\stdClass $adopted, array $model, int $old, int $new): void {
+        global $OUTPUT;
+
+        $compare = cur::compare($adopted, $model);
+        $effects = [];
+        foreach ($compare['modules'] as $module) {
+            $effects[] = ['cls' => $module['changed'] ? 'r' : 'k',
+                'object' => get_string('cur_module', 'local_crea', $module['n']) . ($module['title'] !== ''
+                    ? ' · ' . $module['title'] : ''),
+                'text' => get_string($module['changed'] ? 'cur_fx_review' : 'cur_fx_keep', 'local_crea')];
+        }
+        $this->_form->addElement('html', $OUTPUT->render_from_template('local_crea/version_compare', [
+            'old' => $old,
+            'new' => $new,
+            'rows' => $compare['rows'],
+            'hasrows' => (bool)$compare['rows'],
+            'effects' => $effects,
+        ]));
+    }
+
+    /**
      * A read-only row.
      *
      * @param string $label
@@ -184,6 +240,7 @@ final class curricular_adopt_form extends \core_form\dynamic_form {
     public function set_data_for_dynamic_submission(): void {
         $templates = template_service::adoptable();
         $this->set_data([
+            'later' => cur::adopted($this->projectid()) ? 1 : 0,
             'projectid' => $this->projectid(),
             'packageversion' => (int)$this->optional_param('packageversion', 0, PARAM_INT),
             'revision' => (int)$this->project()->revision,
@@ -201,11 +258,16 @@ final class curricular_adopt_form extends \core_form\dynamic_form {
      */
     public function validation($data, $files): array {
         $errors = parent::validation($data, $files);
-        if (empty($data['correspondence'])) {
+        $later = (bool)cur::adopted($this->projectid());
+        $package = $this->project()->origin === 'syllabus';
+        if (empty($data['correspondence']) && !($later && $package)) {
             $errors['correspondence'] = get_string('rule_correspondencerequired', 'local_crea');
         }
-        if (empty($data['templateid'])) {
+        if (empty($data['templateid']) && !$later) {
             $errors['templategroup'] = get_string('rule_templatenotadoptable', 'local_crea');
+        }
+        if ($later && $package && trim((string)($data['reason'] ?? '')) === '') {
+            $errors['reason'] = get_string('rule_reasonrequired', 'local_crea');
         }
         return $errors;
     }
@@ -221,15 +283,16 @@ final class curricular_adopt_form extends \core_form\dynamic_form {
             cur::adopt_package(
                 (int)$data->projectid,
                 (int)$data->revision,
-                (int)$data->packageversion,
-                (int)$data->templateid,
-                !empty($data->correspondence)
+                (int)($data->packageversion ?? 0),
+                (int)($data->templateid ?? 0),
+                !empty($data->correspondence),
+                (string)($data->reason ?? '')
             );
         } else {
             cur::adopt_manual(
                 (int)$data->projectid,
                 (int)$data->revision,
-                (int)$data->templateid,
+                (int)($data->templateid ?? 0),
                 !empty($data->correspondence)
             );
         }

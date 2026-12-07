@@ -59,8 +59,11 @@ final class page {
     public static function require_js(\moodle_page $page): void {
         $title = json_encode(get_string('wizard_title', 'local_crea'));
         $form = json_encode(\local_crea\form\initiative_form::class);
+        $startform = json_encode(\local_crea\form\start_form::class);
+        $starttitle = json_encode(get_string('start_title', 'local_crea'));
+        $startbutton = json_encode(get_string('start_confirm', 'local_crea'));
         $page->requires->js_amd_inline(<<<JS
-require(['core_form/modalform', 'core/modal', 'core/notification'], function(ModalForm, Modal, Notification) {
+require(['core_form/modalform', 'core/modal', 'core/notification', 'core/toast'], function(ModalForm, Modal, Notification, Toast) {
     var root = document.querySelector('[data-region="local_crea-centre"]');
     if (!root) {
         return;
@@ -100,6 +103,21 @@ require(['core_form/modalform', 'core/modal', 'core/notification'], function(Mod
         });
         form.show();
     };
+    var openStart = function(button) {
+        // «Revisar condiciones e iniciar» (P2): the DI reviews the conditions and confirms (RF-C01-003).
+        var form = new ModalForm({
+            formClass: {$startform},
+            modalConfig: {title: {$starttitle}, large: true},
+            args: {projectid: button.dataset.projectid},
+            saveButtonText: {$startbutton},
+            returnFocus: button
+        });
+        form.addEventListener(form.events.FORM_SUBMITTED, function(e) {
+            Toast.add(e.detail.message);
+            window.location.href = e.detail.url;
+        });
+        form.show();
+    };
     var openStatic = function(button) {
         var source = document.getElementById(button.dataset.creaModal);
         if (!source) {
@@ -116,6 +134,12 @@ require(['core_form/modalform', 'core/modal', 'core/notification'], function(Mod
         if (wizard) {
             e.preventDefault();
             openWizard(wizard);
+            return;
+        }
+        var start = e.target.closest('[data-crea-start]');
+        if (start) {
+            e.preventDefault();
+            openStart(start);
             return;
         }
         var modal = e.target.closest('[data-crea-modal]');

@@ -126,5 +126,20 @@ function xmldb_local_crea_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120706, 'local', 'crea');
     }
 
+    if ($oldversion < 2026120707) {
+        // S10: reason and scope of a curricular version after the first (RF-C02-003, S10-1).
+        $table = new xmldb_table('local_crea_curricular');
+        $fields = [
+            new xmldb_field('reason', XMLDB_TYPE_TEXT, null, null, null, null, null, 'templateid'),
+            new xmldb_field('scopenote', XMLDB_TYPE_TEXT, null, null, null, null, null, 'reason'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026120707, 'local', 'crea');
+    }
+
     return true;
 }

@@ -115,7 +115,8 @@ final class decision_view {
             'by' => ($proposer ? fullname($proposer) : get_string('unknownuser')) . ' · '
                 . get_string('func_' . $func, 'local_crea'),
             'created' => commitments_view::date((int)$decision->timecreated),
-            'who' => self::decider_name((int)$decision->projectid),
+            'who' => $decision->kind === 'nomatch' ? get_string('dec_who_leader', 'local_crea')
+                : self::decider_name((int)$decision->projectid),
             'reason' => format_string($decision->reason, true, ['escape' => false]),
             'proposal' => format_string((string)($payload['proposal'] ?? ''), true, ['escape' => false]),
             'detail' => isset($payload['detail']) && $payload['detail'] !== ''

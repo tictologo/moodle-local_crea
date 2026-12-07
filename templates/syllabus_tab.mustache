@@ -23,10 +23,11 @@
     Example context (json):
     {
         "notices": [{"tone": "warning", "title": "Aviso", "text": "Texto", "who": "Decide: DI asignado · Persona A",
-        "hasbutton": true, "button": "Revisar y adoptar", "action": "local_crea-adopt"}],
+        "hasbutton": true, "buttons": [{"button": "Revisar y adoptar", "action": "local_crea-adopt", "cls": "btn-primary"}]}],
         "consult": "Consulta.",
         "cn": {"title": "Archivo curricular", "lines": ["Línea"], "history": [{"text": "Hecho", "who": "Persona", "date": "1 dic 2026"}],
-        "hashistory": true},
+        "hashistory": true, "hint": "", "hasacts": true, "acts": [{"label": "Actualizar la fuente curricular",
+        "action": "local_crea-update"}]},
         "projectid": 1, "packageversion": 1, "autoadopt": false, "hasdocument": false, "document": {}
     }
 }}
@@ -36,7 +37,7 @@
         <b>{{title}}</b>
         <p class="mb-1">{{text}}</p>
         {{#who}}<p class="small mb-1">{{who}}</p>{{/who}}
-        {{#hasbutton}}<button type="button" class="btn btn-primary" data-action="{{action}}">{{button}}</button>{{/hasbutton}}
+        {{#hasbutton}}<div class="local-crea-acts">{{#buttons}}<button type="button" class="btn {{cls}}" data-action="{{action}}">{{button}}</button>{{/buttons}}</div>{{/hasbutton}}
     </div>
     {{/notices}}
     {{#consult}}<p class="local-crea-note">{{consult}}</p>{{/consult}}
@@ -44,6 +45,8 @@
     <section class="local-crea-notice" aria-labelledby="local-crea-cnt">
         <h3 id="local-crea-cnt">{{title}}</h3>
         {{#lines}}<p>{{.}}</p>{{/lines}}
+        {{#hint}}<p class="mt-2"><b>{{hint}}</b></p>{{/hint}}
+        {{#hasacts}}<div class="local-crea-acts">{{#acts}}<button type="button" class="btn btn-secondary" data-action="{{action}}">{{label}}</button>{{/acts}}</div>{{/hasacts}}
         {{#hashistory}}
         <details class="mt-2">
             <summary>{{#str}} cur_history, local_crea {{/str}}</summary>

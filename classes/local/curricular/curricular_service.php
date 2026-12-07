@@ -110,6 +110,29 @@ final class curricular_service {
     }
 
     /**
+     * Version in preparation of a project: the first manual record, or a new document after an adoption
+     * (RF-C02-003). The adopted version rules until the draft is adopted.
+     *
+     * @param int $projectid
+     * @return \stdClass|null
+     */
+    public static function draft(int $projectid): ?\stdClass {
+        global $DB;
+
+        return $DB->get_record('local_crea_curricular', ['projectid' => $projectid, 'status' => 'draft']) ?: null;
+    }
+
+    /**
+     * Kinds of scope a new institutional document may declare (P3 «Alcance del cambio»).
+     */
+    public const DOCUMENT_SCOPES = ['module', 'modules', 'course'];
+
+    /**
+     * Components a new template version may send to review (P3 «Componentes que requieren revisión»).
+     */
+    public const TEMPLATE_SCOPES = ['presentation', 'guide', 'all'];
+
+    /**
      * Whether the stored snapshot of an adopted version still matches its fingerprint.
      *
      * @param \stdClass $row
@@ -223,11 +246,11 @@ final class curricular_service {
                 if ($project->origin !== 'manual') {
                     throw new rule_exception('notmanual');
                 }
-                if (self::adopted((int)$project->id)) {
-                    // A new document or a correction after adoption is RF-C02-003 (S10).
+                $row = self::draft((int)$project->id);
+                if (!$row && self::adopted((int)$project->id)) {
+                    // The adopted version is never rewritten: a new document opens a new version first (RF-C02-003).
                     throw new rule_exception('sourceadopted');
                 }
-                $row = self::current((int)$project->id);
                 $now = time();
                 $before = $row ? self::draft_state($row) : null;
                 if (!$row) {
@@ -272,9 +295,13 @@ final class curricular_service {
     /**
      * Adopt the manual record as the curricular source, with a published template version.
      *
+     * After a first adoption, the draft of a new document (RF-C02-003) is adopted as the next version: the
+     * project keeps its template, the previous version is superseded and kept with its file, and the act
+     * records the objectives that changed so that only what depends on them is reviewed (RN-011, RN-027).
+     *
      * @param int $projectid
      * @param int $expectedrevision
-     * @param int $templateid Published template version.
+     * @param int $templateid Published template version; ignored for a later version (the template stays).
      * @param bool $correspondence The DI checked the transcription against the approved document.
      * @return \stdClass The adopted version.
      */
@@ -292,10 +319,11 @@ final class curricular_service {
                 if ($project->origin !== 'manual') {
                     throw new rule_exception('notmanual');
                 }
-                if (self::adopted((int)$project->id)) {
+                $previous = self::adopted((int)$project->id);
+                $row = self::draft((int)$project->id);
+                if ($previous && !$row) {
                     throw new rule_exception('sourceadopted');
                 }
-                $row = self::current((int)$project->id);
                 $missing = self::missing($row);
                 if ($missing) {
                     // The draft is kept and the project stays in preparation (PA-C02-001B).
@@ -308,7 +336,7 @@ final class curricular_service {
                 if ($file->status !== 'draft' && $file->status !== 'cited') {
                     throw new rule_exception('sourceincomplete', get_string('cur_field_file', 'local_crea'));
                 }
-                $template = self::adoptable_template($templateid);
+                $template = $previous ? self::kept_template($project) : self::adoptable_template($templateid);
                 $fields = self::fields($row);
                 $now = time();
                 // The fingerprint covers the transcription and the identification of the approved document.
@@ -321,6 +349,7 @@ final class curricular_service {
                 $row->timeadopted = $now;
                 $row->usermodified = $grant->userid;
                 $row->timemodified = $now;
+                $impact = $previous ? self::supersede($previous, $row, self::model_of_fields($fields)) : null;
                 $DB->update_record('local_crea_curricular', $row);
                 $absent = array_keys(array_filter($fields, fn($f) => $f['absent']));
                 $actid = act_log::record($grant->act_fields() + [
@@ -329,15 +358,18 @@ final class curricular_service {
                     'objectversion' => (int)$row->version,
                     'action' => 'adopt_source',
                     'result' => 'adopted',
+                    'reason' => $previous ? (string)$row->reason : null,
                     'payload' => ['origin' => 'manual', 'sha256' => $row->sha256, 'docversion' => $row->docversion,
                         'docdate' => (int)$row->docdate, 'fileid' => (int)$row->fileid, 'absent' => $absent,
-                        'correspondence' => true],
+                        'correspondence' => true] + ($impact ?? []),
                 ]);
                 if ($file->status === 'draft') {
                     file_store::cite($grant, $actid, [(int)$file->id], ['curricular', (int)$row->id, (int)$row->version]);
                 }
                 self::insert_objectives($row, self::manual_objectives($fields));
-                self::fix_template($project, $grant, $template, $row);
+                if (!$previous) {
+                    self::fix_template($project, $grant, $template, $row);
+                }
                 return $row;
             }
         );
@@ -354,8 +386,9 @@ final class curricular_service {
      * @param int $expectedrevision
      * @param int $packageversion Version the DI reviewed; it must be the latest when Syllabus is read. A version
      *        fixed later, while this adoption runs, is reviewed and adopted expressly afterwards (S10).
-     * @param int $templateid Published template version.
-     * @param bool $correspondence The DI checked that the package corresponds to the course.
+     * @param int $templateid Published template version; ignored for a later version (the template stays).
+     * @param bool $correspondence The DI checked that the package corresponds to the course (first adoption).
+     * @param string $reason Reason and impact analysis, required to adopt a later version (RF-C02-003).
      * @return \stdClass The adopted version.
      */
     public static function adopt_package(
@@ -363,7 +396,8 @@ final class curricular_service {
         int $expectedrevision,
         int $packageversion,
         int $templateid,
-        bool $correspondence
+        bool $correspondence,
+        string $reason = ''
     ): \stdClass {
         global $DB, $USER;
 
@@ -372,7 +406,8 @@ final class curricular_service {
             throw new \coding_exception('curricular_service::adopt_package() cannot run inside another transaction');
         }
         $grant = access_service::authorize('adopt_source', $projectid);
-        if (!$correspondence) {
+        $reason = trim(clean_param($reason, PARAM_TEXT));
+        if (!self::adopted($projectid) && !$correspondence) {
             throw new rule_exception('correspondencerequired');
         }
         $project = $DB->get_record('local_crea_project', ['id' => $projectid], '*', MUST_EXIST);
@@ -410,16 +445,21 @@ final class curricular_service {
             'adopt_source',
             $projectid,
             $expectedrevision,
-            function (\stdClass $project, grant $grant) use ($copy, $bytes, $templateid, $requestitemid) {
+            function (\stdClass $project, grant $grant) use ($copy, $bytes, $templateid, $requestitemid, $reason) {
                 global $DB;
 
                 if ($project->origin !== 'syllabus' || (int)$project->requestitemid !== $requestitemid) {
                     throw new rule_exception('notsyllabus');
                 }
-                if (self::adopted((int)$project->id)) {
+                $previous = self::adopted((int)$project->id);
+                if ($previous && $copy->version <= (int)$previous->packageversion) {
+                    // The same or an older version is never adopted again: it would overwrite nothing new (PA-C02-003B).
                     throw new rule_exception('sourceadopted');
                 }
-                $template = self::adoptable_template($templateid);
+                if ($previous && $reason === '') {
+                    throw new rule_exception('reasonrequired');
+                }
+                $template = $previous ? self::kept_template($project) : self::adoptable_template($templateid);
                 $snapshot = canonical_json::encode($copy->to_array());
                 $now = time();
                 $max = (int)$DB->get_field_sql(
@@ -444,12 +484,18 @@ final class curricular_service {
                     'status' => 'adopted',
                     'correspondence' => 1,
                     'templateid' => (int)$template->id,
+                    'reason' => $previous ? $reason : null,
                     'adoptedby' => $grant->userid,
                     'timeadopted' => $now,
                     'usermodified' => $grant->userid,
                     'timecreated' => $now,
                     'timemodified' => $now,
                 ];
+                $impact = null;
+                if ($previous) {
+                    $row->scopenote = null;
+                    $impact = self::supersede($previous, $row, self::package_model($copy->to_array()), 'package');
+                }
                 $row->id = (int)$DB->insert_record('local_crea_curricular', $row);
                 $actid = act_log::record($grant->act_fields() + [
                     'objecttype' => 'curricular',
@@ -457,10 +503,11 @@ final class curricular_service {
                     'objectversion' => $row->version,
                     'action' => 'adopt_source',
                     'result' => 'adopted',
+                    'reason' => $previous ? $reason : null,
                     'payload' => ['origin' => 'syllabus', 'requestitemid' => $requestitemid,
                         'packageversion' => $copy->version, 'packagehash' => $copy->contenthash,
                         'syllabusrevid' => $copy->syllabusrevid, 'sha256' => $row->sha256,
-                        'files' => count($bytes), 'correspondence' => true],
+                        'files' => count($bytes), 'correspondence' => true] + ($impact ?? []),
                 ]);
                 foreach ($bytes as [$pinned, $content]) {
                     file_store::store_cited(
@@ -475,10 +522,464 @@ final class curricular_service {
                     );
                 }
                 self::insert_objectives($row, self::package_objectives($copy->to_array()));
-                self::fix_template($project, $grant, $template, $row);
+                if (!$previous) {
+                    self::fix_template($project, $grant, $template, $row);
+                }
                 return $row;
             }
         );
+    }
+
+    /**
+     * The DI corrects a transcription error of the adopted manual record (RF-C02-003, P3 «Corregir
+     * transcripción»). The approved document did not change: the correction is a new adopted version with the
+     * same file and identification, the previous one is superseded and kept, and the act keeps the before,
+     * the after, the reason and the objectives affected (T1 «Correcciones», RN-010, RN-011).
+     *
+     * @param int $projectid
+     * @param int $expectedrevision
+     * @param string $field Key of {@see self::FIELDS} that was transcribed (not absent).
+     * @param string $value Corrected text, as the document says it.
+     * @param string $reason
+     * @return \stdClass The new adopted version.
+     */
+    public static function correct_transcription(
+        int $projectid,
+        int $expectedrevision,
+        string $field,
+        string $value,
+        string $reason
+    ): \stdClass {
+        $reason = trim(clean_param($reason, PARAM_TEXT));
+        $value = trim(clean_param($value, PARAM_TEXT));
+        if (!isset(self::FIELDS[$field])) {
+            throw new rule_exception('fieldnotcorrectable');
+        }
+        if ($value === '' || $reason === '') {
+            throw new rule_exception('correctionincomplete');
+        }
+        if ($field === 'modulehours' && self::hours_lines($value) === null) {
+            throw new rule_exception('modulehoursinvalid');
+        }
+        return project_guard::write(
+            'adopt_source',
+            $projectid,
+            $expectedrevision,
+            function (\stdClass $project, grant $grant) use ($field, $value, $reason) {
+                global $DB;
+
+                if ($project->origin !== 'manual') {
+                    throw new rule_exception('notmanual');
+                }
+                $previous = self::adopted((int)$project->id);
+                if (!$previous) {
+                    throw new rule_exception('notadopted');
+                }
+                if (self::draft((int)$project->id)) {
+                    // A new document in preparation would be adopted over the correction: finish it first.
+                    throw new rule_exception('draftopen');
+                }
+                if (!self::intact($previous)) {
+                    throw new rule_exception('sourcedamaged');
+                }
+                $fields = self::fields($previous);
+                if ($fields[$field]['absent']) {
+                    throw new rule_exception('fieldnotcorrectable');
+                }
+                $before = $fields[$field]['value'];
+                if ($before === $value) {
+                    throw new rule_exception('unchanged');
+                }
+                $fields[$field]['value'] = $value;
+                $now = time();
+                $row = clone $previous;
+                unset($row->id);
+                $row->version = self::next_version((int)$project->id);
+                $row->snapshot = canonical_json::encode(['document' => self::document_of($previous), 'fields' => $fields]);
+                $row->sha256 = hash('sha256', $row->snapshot);
+                $row->status = 'adopted';
+                $row->reason = $reason;
+                $row->scopenote = canonical_json::encode(['kind' => 'correction', 'field' => $field]);
+                $row->adoptedby = $grant->userid;
+                $row->timeadopted = $now;
+                $row->usermodified = $grant->userid;
+                $row->timecreated = $now;
+                $row->timemodified = $now;
+                $impact = self::supersede($previous, $row, self::model_of_fields($fields), 'correction');
+                $row->id = (int)$DB->insert_record('local_crea_curricular', $row);
+                act_log::record($grant->act_fields() + [
+                    'objecttype' => 'curricular',
+                    'objectid' => (int)$row->id,
+                    'objectversion' => (int)$row->version,
+                    'action' => 'correct_source',
+                    'result' => 'adopted',
+                    'reason' => $reason,
+                    'payload' => ['field' => $field, 'before' => $before, 'after' => $value, 'sha256' => $row->sha256,
+                        'fileid' => (int)$row->fileid] + $impact,
+                ]);
+                self::insert_objectives($row, self::manual_objectives($fields));
+                return $row;
+            }
+        );
+    }
+
+    /**
+     * The DI incorporates a new institutional document (RF-C02-003, P3 «Incorporar documento nuevo»): a new
+     * version in preparation with its own file, version, date, scope and reason. The adopted version keeps
+     * ruling until the new one is transcribed and adopted ({@see self::adopt_manual()}); the transcription
+     * starts from the adopted one so that the DI corrects only what the document changes.
+     *
+     * @param int $projectid
+     * @param int $expectedrevision
+     * @param array $data docversion, docdate, scope ({@see self::DOCUMENT_SCOPES}), reason and draftitemid (the PDF).
+     * @return \stdClass The version in preparation.
+     */
+    public static function new_document(int $projectid, int $expectedrevision, array $data): \stdClass {
+        $docversion = \core_text::substr(trim(clean_param((string)($data['docversion'] ?? ''), PARAM_TEXT)), 0, 255);
+        $docdate = max(0, (int)($data['docdate'] ?? 0));
+        $scope = (string)($data['scope'] ?? '');
+        $reason = trim(clean_param((string)($data['reason'] ?? ''), PARAM_TEXT));
+        $draftitemid = (int)($data['draftitemid'] ?? 0);
+        if ($docversion === '' || $docdate <= 0 || $reason === '' || $draftitemid <= 0
+                || !in_array($scope, self::DOCUMENT_SCOPES, true)) {
+            throw new rule_exception('newdocumentincomplete');
+        }
+        return project_guard::write(
+            'adopt_source',
+            $projectid,
+            $expectedrevision,
+            function (\stdClass $project, grant $grant) use ($docversion, $docdate, $scope, $reason, $draftitemid) {
+                global $DB;
+
+                if ($project->origin !== 'manual') {
+                    throw new rule_exception('notmanual');
+                }
+                $adopted = self::adopted((int)$project->id);
+                if (!$adopted) {
+                    throw new rule_exception('notadopted');
+                }
+                if (self::draft((int)$project->id)) {
+                    throw new rule_exception('draftopen');
+                }
+                $now = time();
+                $fields = self::fields($adopted);
+                $row = (object)[
+                    'projectid' => (int)$project->id,
+                    'version' => self::next_version((int)$project->id),
+                    'origin' => 'manual',
+                    'requestitemid' => null,
+                    'docversion' => $docversion,
+                    'docdate' => $docdate,
+                    'link' => null,
+                    'fileid' => 0,
+                    'status' => 'draft',
+                    'snapshot' => canonical_json::encode(['fields' => $fields]),
+                    'reason' => $reason,
+                    'scopenote' => canonical_json::encode(['kind' => 'document', 'scope' => $scope]),
+                    'usermodified' => $grant->userid,
+                    'timecreated' => $now,
+                    'timemodified' => $now,
+                ];
+                $row->id = (int)$DB->insert_record('local_crea_curricular', $row);
+                $row->fileid = self::draft_file($grant, $row, $draftitemid);
+                if ($row->fileid <= 0) {
+                    throw new rule_exception('newdocumentincomplete');
+                }
+                $DB->set_field('local_crea_curricular', 'fileid', $row->fileid, ['id' => $row->id]);
+                act_log::record($grant->act_fields() + [
+                    'objecttype' => 'curricular',
+                    'objectid' => (int)$row->id,
+                    'objectversion' => (int)$row->version,
+                    'action' => 'source_document',
+                    'result' => 'draft',
+                    'reason' => $reason,
+                    'payload' => ['docversion' => $docversion, 'docdate' => $docdate, 'scope' => $scope,
+                        'fileid' => (int)$row->fileid, 'adopted' => (int)$adopted->version],
+                ]);
+                return $row;
+            }
+        );
+    }
+
+    /**
+     * The DI adopts another published template version expressly (RF-C02-005, P3 «Adoptar otra versión de
+     * plantilla»). Nothing migrates by itself: the act keeps the previous and the new version, the reason, the
+     * components to review and the DI; the curricular source and every content stay (RN-029).
+     *
+     * @param int $projectid
+     * @param int $expectedrevision
+     * @param int $templateid Published template version other than the current one.
+     * @param string $scope {@see self::TEMPLATE_SCOPES}
+     * @param string $reason
+     * @return int New revision.
+     */
+    public static function adopt_other_template(
+        int $projectid,
+        int $expectedrevision,
+        int $templateid,
+        string $scope,
+        string $reason
+    ): int {
+        $reason = trim(clean_param($reason, PARAM_TEXT));
+        if ($reason === '') {
+            throw new rule_exception('reasonrequired');
+        }
+        if (!in_array($scope, self::TEMPLATE_SCOPES, true)) {
+            throw new rule_exception('templatescope');
+        }
+        project_guard::write(
+            'adopt_template',
+            $projectid,
+            $expectedrevision,
+            function (\stdClass $project, grant $grant) use ($templateid, $scope, $reason) {
+                global $DB;
+
+                $current = (int)$project->templateid > 0
+                    ? $DB->get_record('local_crea_template', ['id' => $project->templateid]) : null;
+                if (!$current || !self::adopted((int)$project->id)) {
+                    // The first template is fixed with the curricular source (RF-C02-001).
+                    throw new rule_exception('notadopted');
+                }
+                if ((int)$current->id === $templateid) {
+                    throw new rule_exception('unchanged');
+                }
+                $template = self::adoptable_template($templateid);
+                $DB->set_field('local_crea_project', 'templateid', (int)$template->id, ['id' => $project->id]);
+                act_log::record($grant->act_fields() + [
+                    'objecttype' => 'template',
+                    'objectid' => (int)$template->id,
+                    'objectversion' => (int)$template->version,
+                    'action' => 'adopt_template',
+                    'result' => 'adopted',
+                    'reason' => $reason,
+                    'payload' => ['before' => (int)$current->id, 'beforeversion' => (int)$current->version,
+                        'beforefamily' => (string)$current->familyidnumber, 'after' => (int)$template->id,
+                        'family' => (string)$template->familyidnumber, 'version' => (int)$template->version,
+                        'sha256' => (string)$template->sha256, 'scope' => $scope],
+                ]);
+            }
+        );
+        return $expectedrevision + 1;
+    }
+
+    /**
+     * The DI reports that the Syllabus package does not correspond to the course (P3 «El paquete no
+     * corresponde»): a pending request to the leader of the scope, who reviews the link between the
+     * initiative and the admitted item (D5). Nothing is adopted and the project cannot start meanwhile.
+     *
+     * @param int $projectid
+     * @param int $expectedrevision
+     * @param string $reason What does not correspond.
+     * @return int Id of the request.
+     */
+    public static function report_mismatch(int $projectid, int $expectedrevision, string $reason): int {
+        $reason = trim(clean_param($reason, PARAM_TEXT));
+        if ($reason === '') {
+            throw new rule_exception('reasonrequired');
+        }
+        return project_guard::write(
+            'adopt_source',
+            $projectid,
+            $expectedrevision,
+            function (\stdClass $project, grant $grant) use ($reason) {
+                global $DB;
+
+                if ($project->origin !== 'syllabus') {
+                    throw new rule_exception('notsyllabus');
+                }
+                if (self::adopted((int)$project->id)) {
+                    throw new rule_exception('sourceadopted');
+                }
+                if (self::mismatch_pending((int)$project->id)) {
+                    throw new rule_exception('mismatchpending');
+                }
+                $now = time();
+                $id = (int)$DB->insert_record('local_crea_decision', (object)[
+                    'projectid' => (int)$project->id,
+                    'kind' => 'nomatch',
+                    'proposerid' => $grant->userid,
+                    'reason' => $reason,
+                    'targetdate' => 0,
+                    'status' => 'pending',
+                    'decidedby' => 0,
+                    'timedecided' => 0,
+                    'replacedby' => 0,
+                    'baserevision' => (int)$project->revision,
+                    'payload' => json_encode(['requestitemid' => (int)$project->requestitemid, 'files' => []]),
+                    'usermodified' => $grant->userid,
+                    'timecreated' => $now,
+                    'timemodified' => $now,
+                ]);
+                act_log::record($grant->act_fields() + [
+                    'objecttype' => 'decision',
+                    'objectid' => $id,
+                    'objectversion' => (int)$project->revision + 1,
+                    'action' => 'request',
+                    'result' => 'nomatch',
+                    'reason' => $reason,
+                    'payload' => ['kind' => 'nomatch', 'requestitemid' => (int)$project->requestitemid],
+                ]);
+                return $id;
+            }
+        );
+    }
+
+    /**
+     * Whether a report «El paquete no corresponde» waits for the leader.
+     *
+     * @param int $projectid
+     * @return bool
+     */
+    public static function mismatch_pending(int $projectid): bool {
+        global $DB;
+
+        return $DB->record_exists('local_crea_decision', ['projectid' => $projectid, 'kind' => 'nomatch',
+            'status' => 'pending']);
+    }
+
+    /**
+     * What changed between the adopted version and a newer reading (P3 «version_compare»).
+     *
+     * @param \stdClass $adopted
+     * @param array $model Newer reading ({@see self::model()}).
+     * @return array rows (element, before, after), modules (n, title, changed) and affected (uuids).
+     */
+    public static function compare(\stdClass $adopted, array $model): array {
+        $old = self::model($adopted);
+        $rows = [];
+        $label = fn(string $key, $a = null) => get_string($key, 'local_crea', $a);
+        foreach (['code', 'program', 'hours', 'credits', 'justification', 'general', 'methodology', 'evaluation'] as $key) {
+            if ((string)$old[$key] !== (string)$model[$key]) {
+                $rows[] = ['element' => $label('cur_field_' . $key), 'before' => (string)$old[$key],
+                    'after' => (string)$model[$key]];
+            }
+        }
+        foreach (['transversals', 'bibliography'] as $key) {
+            foreach (array_diff($old[$key], $model[$key]) as $line) {
+                $rows[] = ['element' => $label('cur_field_' . $key), 'before' => $line, 'after' => ''];
+            }
+            foreach (array_diff($model[$key], $old[$key]) as $line) {
+                $rows[] = ['element' => $label('cur_field_' . $key), 'before' => '', 'after' => $line];
+            }
+        }
+        $before = [];
+        foreach ($old['modules'] as $module) {
+            $before[$module['uuid']] = $module;
+        }
+        $modules = [];
+        $affected = [];
+        $seen = [];
+        foreach ($model['modules'] as $i => $module) {
+            $uuid = (string)$module['uuid'];
+            $seen[$uuid] = true;
+            $prev = $before[$uuid] ?? null;
+            $changed = false;
+            foreach (['statement' => 'cur_cmp_statement', 'title' => 'cur_cmp_title', 'cognitive' => 'cur_cmp_cognitive',
+                    'hours' => 'cur_cmp_hours'] as $key => $string) {
+                $a = $prev === null ? '' : (string)($prev[$key] ?? '');
+                $b = (string)($module[$key] ?? '');
+                if ($a !== $b) {
+                    $rows[] = ['element' => $label($string, $i + 1), 'before' => $a, 'after' => $b];
+                    $changed = true;
+                }
+            }
+            $a = $prev === null ? '' : implode(' · ', (array)$prev['themes']);
+            $b = implode(' · ', (array)$module['themes']);
+            if ($a !== $b) {
+                $rows[] = ['element' => $label('cur_cmp_themes', $i + 1), 'before' => $a, 'after' => $b];
+                $changed = true;
+            }
+            if ($changed) {
+                $affected[] = $uuid;
+            }
+            $modules[] = ['n' => $i + 1, 'title' => (string)($module['title'] ?? ''), 'changed' => $changed];
+        }
+        foreach ($old['modules'] as $i => $module) {
+            if (!isset($seen[$module['uuid']])) {
+                $rows[] = ['element' => $label('cur_cmp_statement', $i + 1), 'before' => (string)$module['statement'],
+                    'after' => ''];
+                $affected[] = (string)$module['uuid'];
+                $modules[] = ['n' => $i + 1, 'title' => (string)($module['title'] ?? ''), 'changed' => true,
+                    'removed' => true];
+            }
+        }
+        return ['rows' => $rows, 'modules' => $modules, 'affected' => $affected];
+    }
+
+    /**
+     * Published template versions newer than the one the project uses, of the same family (P3 hint).
+     *
+     * @param \stdClass $project
+     * @return \stdClass[]
+     */
+    public static function newer_templates(\stdClass $project): array {
+        global $DB;
+
+        $current = (int)$project->templateid > 0 ? $DB->get_record('local_crea_template', ['id' => $project->templateid]) : null;
+        if (!$current) {
+            return [];
+        }
+        return array_values(array_filter(
+            template_service::adoptable(),
+            fn($t) => $t->familyidnumber === $current->familyidnumber && (int)$t->version > (int)$current->version
+        ));
+    }
+
+    /**
+     * Next version number of the source of a project.
+     *
+     * @param int $projectid
+     * @return int
+     */
+    private static function next_version(int $projectid): int {
+        global $DB;
+
+        return (int)$DB->get_field_sql(
+            'SELECT MAX(version) FROM {local_crea_curricular} WHERE projectid = :projectid',
+            ['projectid' => $projectid]
+        ) + 1;
+    }
+
+    /**
+     * Supersede the adopted version by a new one: the old row, its file and its objectives stay as they were
+     * (only its status says it no longer rules) and the new row records what it changed (RN-010, RN-027).
+     *
+     * @param \stdClass $previous Adopted version.
+     * @param \stdClass $row New version (its scopenote is completed here).
+     * @param array $model Reading of the new version.
+     * @param string $kind package, correction or document.
+     * @return array Impact for the act: previous (id and version) and affected (objective uuids).
+     */
+    private static function supersede(\stdClass $previous, \stdClass $row, array $model, string $kind = 'document'): array {
+        global $DB;
+
+        $compare = self::compare($previous, $model);
+        $note = $row->scopenote ? (array)json_decode((string)$row->scopenote, true) : [];
+        $note += ['kind' => $kind];
+        $note['previous'] = (int)$previous->version;
+        $note['affected'] = $compare['affected'];
+        $row->scopenote = canonical_json::encode($note);
+        $DB->set_field('local_crea_curricular', 'status', 'superseded', ['id' => $previous->id]);
+        return ['previous' => ['id' => (int)$previous->id, 'version' => (int)$previous->version],
+            'affected' => $compare['affected']];
+    }
+
+    /**
+     * The template the project already uses: a later curricular version keeps it, even if it was withdrawn
+     * from new adoptions afterwards (RF-C02-005).
+     *
+     * @param \stdClass $project
+     * @return \stdClass
+     */
+    private static function kept_template(\stdClass $project): \stdClass {
+        global $DB;
+
+        $template = (int)$project->templateid > 0 ? $DB->get_record('local_crea_template', ['id' => $project->templateid])
+            : null;
+        if (!$template) {
+            throw new rule_exception('templatenotadoptable');
+        }
+        return $template;
     }
 
     /**
@@ -567,7 +1068,16 @@ final class curricular_service {
             $package = $copy !== null ? $copy->to_array() : (array)json_decode((string)$row->snapshot, true);
             return self::package_model($package);
         }
-        $fields = self::fields($row);
+        return self::model_of_fields(self::fields($row));
+    }
+
+    /**
+     * Reading of transcribed fields for the view and the comparison.
+     *
+     * @param array $fields
+     * @return array As {@see self::model()}.
+     */
+    private static function model_of_fields(array $fields): array {
         $value = fn($key) => $fields[$key]['absent'] ? '' : trim($fields[$key]['value']);
         $model = [
             'origin' => 'manual',
@@ -604,7 +1114,8 @@ final class curricular_service {
 
         return array_values($DB->get_records_select(
             'local_crea_act',
-            "projectid = :projectid AND action IN ('source_draft', 'adopt_source', 'adopt_template')",
+            "projectid = :projectid AND (action IN ('source_draft', 'source_document', 'correct_source', 'adopt_source',
+                'adopt_template') OR (action = 'request' AND result = 'nomatch'))",
             ['projectid' => $projectid],
             'timecreated ASC, id ASC'
         ));
