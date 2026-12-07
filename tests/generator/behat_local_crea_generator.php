@@ -1,0 +1,93 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Behat data generator for local_crea: fictitious scopes, enablements, projects, assignments,
+ * commitments and dependencies (rule 6 of CLAUDE.md). Scopes go by idnumber, projects by code.
+ *
+ * @package    local_crea
+ * @category   test
+ * @copyright  2026 Universidad Católica Luis Amigó
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class behat_local_crea_generator extends behat_generator_base {
+    /**
+     * Entities that scenarios can create.
+     *
+     * @return array
+     */
+    protected function get_creatable_entities(): array {
+        return [
+            'scopes' => [
+                'singular' => 'scope',
+                'datagenerator' => 'scope',
+                'required' => ['idnumber', 'name'],
+            ],
+            'enablements' => [
+                'singular' => 'enablement',
+                'datagenerator' => 'enablement',
+                'required' => ['user', 'scope', 'func'],
+                'switchids' => ['user' => 'userid', 'scope' => 'scopeid'],
+            ],
+            'projects' => [
+                'singular' => 'project',
+                'datagenerator' => 'project',
+                'required' => ['scope', 'code', 'title'],
+                'switchids' => ['scope' => 'scopeid'],
+            ],
+            'assignments' => [
+                'singular' => 'assignment',
+                'datagenerator' => 'assignment',
+                'required' => ['user', 'project', 'func'],
+                'switchids' => ['user' => 'userid', 'project' => 'projectid'],
+            ],
+            'commitments' => [
+                'singular' => 'commitment',
+                'datagenerator' => 'commitment',
+                'required' => ['project', 'kind', 'datecurrent'],
+                'switchids' => ['project' => 'projectid'],
+            ],
+            'dependencies' => [
+                'singular' => 'dependency',
+                'datagenerator' => 'dependency',
+                'required' => ['project', 'statement'],
+                'switchids' => ['project' => 'projectid'],
+            ],
+        ];
+    }
+
+    /**
+     * Scope id by idnumber.
+     *
+     * @param string $idnumber
+     * @return int
+     */
+    protected function get_scope_id(string $idnumber): int {
+        global $DB;
+        return (int)$DB->get_field('local_crea_scope', 'id', ['idnumber' => $idnumber], MUST_EXIST);
+    }
+
+    /**
+     * Project id by code.
+     *
+     * @param string $code
+     * @return int
+     */
+    protected function get_project_id(string $code): int {
+        global $DB;
+        return (int)$DB->get_field('local_crea_project', 'id', ['code' => $code], MUST_EXIST);
+    }
+}

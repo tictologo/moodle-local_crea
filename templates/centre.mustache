@@ -1,0 +1,118 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/centre
+
+    Centro de dirección, view Proyectos (P1, UI-C01-001).
+
+    Example context (json):
+    {
+        "scopeid": 1, "scopename": "Ámbito", "multiplescopes": false, "scopes": [],
+        "cut": "Indicadores del ámbito · Corte al 7 diciembre 2026 · America/Bogota",
+        "kpis": [{"key": "ini", "label": "Iniciativas por programar", "count": 1, "sub": "Registros sin programación confirmada",
+            "calc": "Origen", "url": "https://example.com", "on": false}],
+        "tabs": [{"key": "projects", "label": "Proyectos", "url": "https://example.com", "selected": true}],
+        "tabprojects": true, "tabcommitments": false, "tabassignments": false,
+        "filters": {"q": "", "situations": [], "priorities": [], "blocks": [], "kpi": ""},
+        "kpilabel": "", "kpiclearurl": "https://example.com", "clearurl": "https://example.com",
+        "count": "1 de 1 registros", "rows": [], "hasrows": false, "hasprojects": false,
+        "actionurl": "https://example.com/local/crea/index.php", "tab": "projects"
+    }
+}}
+<div class="local-crea" data-region="local_crea-centre">
+    <div class="local-crea-head">
+        <div>
+            <div class="local-crea-eyebrow">{{#str}} centre_eyebrow, local_crea {{/str}}</div>
+            <h2 class="local-crea-h1">{{#str}} centre_title, local_crea {{/str}}</h2>
+            <p class="text-muted mb-0">{{#str}} centre_intro, local_crea {{/str}}</p>
+        </div>
+        <button type="button" class="btn btn-primary" data-crea-wizard="1" data-projectid="0" data-scopeid="{{scopeid}}">{{#str}} centre_register, local_crea {{/str}}</button>
+    </div>
+    {{#multiplescopes}}
+    <form method="get" action="{{actionurl}}" class="local-crea-scopeform">
+        <label for="local-crea-scope">{{#str}} centre_scope, local_crea {{/str}}</label>
+        <select id="local-crea-scope" name="scope" class="custom-select form-select" data-crea-autosubmit="1">
+            {{#scopes}}<option value="{{id}}" {{#selected}}selected{{/selected}}>{{name}}</option>{{/scopes}}
+        </select>
+        <button type="submit" class="btn btn-secondary">{{#str}} centre_change, local_crea {{/str}}</button>
+    </form>
+    {{/multiplescopes}}
+    <div class="local-crea-kmeta">
+        <span>{{cut}}</span>
+        <button type="button" class="btn btn-link" data-crea-modal="local-crea-origin" data-title="{{#str}} kpi_origintitle, local_crea {{/str}}">{{#str}} kpi_origin, local_crea {{/str}}</button>
+    </div>
+    <div class="local-crea-kpis">
+        {{#kpis}}
+        <a class="local-crea-kpi {{#on}}on{{/on}}" href="{{url}}" aria-pressed="{{#on}}true{{/on}}{{^on}}false{{/on}}" data-kpi="{{key}}">
+            <span class="local-crea-kpi-l">{{label}}</span>
+            <span class="local-crea-kpi-n">{{count}}</span>
+            <span class="local-crea-kpi-s">{{sub}}</span>
+        </a>
+        {{/kpis}}
+    </div>
+    <div id="local-crea-origin" class="d-none">
+        <p class="text-muted">{{#str}} kpi_originintro, local_crea {{/str}} {{cut}}</p>
+        {{#kpis}}<h4 class="h6">{{label}}</h4><p>{{calc}}</p>{{/kpis}}
+        <p class="local-crea-note">{{#str}} kpi_originnote, local_crea {{/str}}</p>
+    </div>
+    <nav class="local-crea-tabs" aria-label="{{#str}} centre_tabs, local_crea {{/str}}">
+        {{#tabs}}<a class="local-crea-tab" href="{{url}}" {{#selected}}aria-current="page"{{/selected}}>{{label}}</a>{{/tabs}}
+    </nav>
+    <div class="local-crea-panel">
+    {{#tabprojects}}
+        <form method="get" action="{{actionurl}}" class="local-crea-filters" role="search">
+            <input type="hidden" name="scope" value="{{scopeid}}">
+            <input type="hidden" name="tab" value="{{tab}}">
+            {{#filters.kpi}}<input type="hidden" name="kpi" value="{{filters.kpi}}">{{/filters.kpi}}
+            <label>{{#str}} filter_q, local_crea {{/str}}
+                <input type="search" name="q" value="{{filters.q}}" class="form-control" placeholder="{{#str}} filter_q_placeholder, local_crea {{/str}}">
+            </label>
+            <label>{{#str}} filter_sit, local_crea {{/str}}
+                <select name="sit" class="custom-select form-select" data-crea-autosubmit="1">{{#filters.situations}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/filters.situations}}</select>
+            </label>
+            <label>{{#str}} filter_pri, local_crea {{/str}}
+                <select name="pri" class="custom-select form-select" data-crea-autosubmit="1">{{#filters.priorities}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/filters.priorities}}</select>
+            </label>
+            <label>{{#str}} filter_blk, local_crea {{/str}}
+                <select name="blk" class="custom-select form-select" data-crea-autosubmit="1">{{#filters.blocks}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/filters.blocks}}</select>
+            </label>
+            <button type="submit" class="btn btn-secondary">{{#str}} filter_apply, local_crea {{/str}}</button>
+            <a class="btn btn-link" href="{{clearurl}}">{{#str}} filter_clear, local_crea {{/str}}</a>
+        </form>
+        <p class="local-crea-count" aria-live="polite">{{count}} · {{#kpilabel}}{{#str}} centre_byindicator, local_crea, {{kpilabel}} {{/str}} <a href="{{kpiclearurl}}">{{#str}} centre_remove, local_crea {{/str}}</a>{{/kpilabel}}{{^kpilabel}}{{#str}} centre_byfilters, local_crea {{/str}}{{/kpilabel}}</p>
+        {{#hasrows}}
+            {{> local_crea/projects_table }}
+        {{/hasrows}}
+        {{^hasrows}}
+            <div class="local-crea-empty">
+            {{#hasprojects}}
+                <strong>{{#str}} centre_nomatch, local_crea {{/str}}</strong>{{#str}} centre_nomatch_help, local_crea {{/str}}
+            {{/hasprojects}}
+            {{^hasprojects}}
+                <strong>{{#str}} centre_noprojects, local_crea {{/str}}</strong>{{#str}} centre_noprojects_help, local_crea {{/str}}
+            {{/hasprojects}}
+            </div>
+        {{/hasrows}}
+    {{/tabprojects}}
+    {{#tabcommitments}}
+        <div class="local-crea-empty"><strong>{{#str}} centre_tab_commitments, local_crea {{/str}}</strong>{{#str}} centre_tablater, local_crea {{/str}}</div>
+    {{/tabcommitments}}
+    {{#tabassignments}}
+        <div class="local-crea-empty"><strong>{{#str}} centre_tab_assignments, local_crea {{/str}}</strong>{{#str}} centre_tablater, local_crea {{/str}}</div>
+    {{/tabassignments}}
+    </div>
+</div>

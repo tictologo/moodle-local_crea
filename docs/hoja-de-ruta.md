@@ -1,6 +1,6 @@
 # Hoja de ruta · CREA MVP 0.5.0
 
-Actualizada: 7 dic 2026, 04:00 (Bogotá). F1, F2 y F3 completadas (P1–P7 y T1 aprobados; S1–S3 fusionadas tras la revisión de seguridad de Codex). F4 · Centro de dirección en curso: S4 completada con la PR 5 abierta, pendiente de fusión.
+Actualizada: 7 dic 2026, 05:30 (Bogotá). F1, F2 y F3 completadas (P1–P7 y T1 aprobados; S1–S3 fusionadas tras la revisión de seguridad de Codex). F4 · Centro de dirección en curso: S4 fusionada (PR 5); S5 y S6 en curso en paralelo.
 
 Fuente de verdad del avance hacia la liberación 0.5.0 del 15 dic 2026. Plan aprobado: [CREA · Diagnóstico y plan de implementación](https://claude.ai/artifact/MH64oj8PvbaNdfnvLFRbCR). Desde S1 este archivo manda; el documento [CREA · Hoja de ruta y bitácora](https://claude.ai/artifact/AbmL6fdMonBpG9LJLrf3j4) queda como vista para Alejandro y se mantiene en sincronía.
 
@@ -46,8 +46,8 @@ Si hay retraso, primero sale del MVP el cambio de estructura (S18) y luego el es
 | Dom 6 | S1 | Esqueleto, CI 4.5+5.3, CLAUDE.md, AGENTS.md, fichas de etapa, docs/ | F3 | Completada |
 | Dom 6 | S2 | Ámbitos, habilitaciones, asignaciones e incompatibilidades | F3 | Completada (PR 2) |
 | Mié 9 | S3 | Actos inmutables, versiones y archivos | F3 | Completada (PR 3) |
-| Mié 9 | S4 | Iniciativa y programación desde ítems admitidos de Syllabus | F4 | Completada (PR 5 abierta) |
-| Jue 10 | S5 | Vista Proyectos e indicadores | F4 | Pendiente |
+| Mié 9 | S4 | Iniciativa y programación desde ítems admitidos de Syllabus | F4 | Completada (PR 5) |
+| Jue 10 | S5 | Vista Proyectos e indicadores | F4 | En curso |
 | Jue 10 | S6 | Compromisos, calendario hábil y reprogramación | F4 | Pendiente |
 | Jue 10 | S7 | Disponibilidad, decisiones, suspensión y cancelación | F4 | Pendiente |
 | Vie 11 | S8 | Plantillas: familias, versiones, publicar y retirar | F5 | Pendiente |
@@ -119,6 +119,7 @@ Más reciente primero. Horas en Bogotá.
 
 | Fecha | Fase | Avance | Quién |
 | --- | --- | --- | --- |
+| 7 dic 2026, 05:25 | F4 | [PR 5](https://github.com/tictologo/moodle-local_crea/pull/5) fusionada en `main` (85bbdc4) con CI en verde y confirmación de Alejandro. S5 (Proyectos e indicadores) y S6 (Compromisos y calendario) arrancan en paralelo: S6 crea `local_crea_decision` y `local_crea_holiday`; quien fusione segundo toma versión mayor y pone su paso de actualización después. | Claude Code |
 | 7 dic 2026, 04:00 | F4 | S4 completada: [PR 5](https://github.com/tictologo/moodle-local_crea/pull/5) «iniciativa y programación desde ítems admitidos de Syllabus», head b640fb9, abierta y pendiente de fusión. Dependencia de `local_syllabus` fijada en v1.1.0 (contrato 1.3.0) y adaptador en `classes/local/syllabus/`; sincronización idempotente con tarea, ad hoc y CLI (`cli/reconcile_syllabus.php`); ítems sin ámbito único quedan en la lista del administrador; usuario de servicio configurable en ajustes (`local_crea/serviceuser`); `project_service` registra, guarda y programa con mínimos (PA-C01-002B conserva el borrador); hooks de acceso y estado con prioridad 0 tras el proveedor simulado; tablas `commitment` y `dependency`; actualización 2026120700 / 0.4.0; privacidad completa. Pruebas: 79 PHPUnit en local (Moodle 4.5 + PostgreSQL 16 con Syllabus instalado, reportado por la sesión). PA cubiertas: PA-C01-001A/B, PA-C01-002A/B y negativas PA-X-001B y PA-X-002B. CI en verde en el head b640fb9 en las cuatro celdas (4.5/8.1/PostgreSQL, 4.5/8.3/MariaDB, 5.3/8.4/PostgreSQL, 5.3/8.4/MariaDB) más `syllabus-contract`. Revisión `control-calidad`: 0 bloqueantes, 0 mayores, 10 menores; corregidos en S4-11 y el resto aceptado o aplazado. Decisiones S4-1 a S4-11 en `docs/decisiones.md`. Hallazgo: Syllabus rechaza usuarios `nologin` en `get_admissions`/`get_admitted`; la cuenta de servicio debe pasar a autenticación manual con contraseña aleatoria (acción pedida a Alejandro, S4-2). El asistente «Registrar iniciativa» de P1 pasa a S5 con la vista Proyectos (S4-9). Traspaso: `docs/traspasos/2026-12-07-S4.md`. | Claude Code |
 | 6 dic 2026, 15:10 | F3 | Revisión de Codex S1–S3 ([PR 4](https://github.com/tictologo/moodle-local_crea/pull/4)): 1 bloqueante y 6 mayores, corregidos en la PR 3 con pruebas (S3-10 a S3-13). Alejandro resolvió DT-6: se conserva toda la información (S3-14). Fusión autorizada por Alejandro con CI en verde. | Claude Code |
 | 6 dic 2026, 14:55 | F3 | [PR 3](https://github.com/tictologo/moodle-local_crea/pull/3) fusionada en `main` (feda716) con CI en verde y confirmación de Alejandro, después de la revisión de Codex S1–S3 (PR 4). F3 · Base segura completada: toda petición pasa por la política y una URL directa sin autoridad se rechaza. | Claude Code |

@@ -1,0 +1,131 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_crea\output;
+
+/**
+ * Shared parts of the CREA pages: navigation by function and the page script.
+ *
+ * The script uses only Moodle modules (core_form/modalform, core/modal): the wizard «Registrar
+ * iniciativa», the read-only modals (origin of the indicators, blocks, Gestión del proyecto) and the
+ * filters that apply on change. Without JavaScript the filters still work with their button.
+ *
+ * @package    local_crea
+ * @copyright  2026 Universidad Católica Luis Amigó
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class page {
+    /**
+     * Navigation of CREA by function (P1): Inicio for everyone enabled, Centro de dirección for leaders.
+     *
+     * @param bool $leader
+     * @param string $current mine or centre.
+     * @return string HTML.
+     */
+    public static function nav(bool $leader, string $current): string {
+        $items = ['mine' => new \moodle_url('/local/crea/index.php', ['view' => 'mine'])];
+        if ($leader) {
+            $items['centre'] = new \moodle_url('/local/crea/index.php');
+        }
+        $html = '';
+        foreach ($items as $key => $url) {
+            $attributes = ['class' => 'local-crea-soft'] + ($key === $current ? ['aria-current' => 'page'] : []);
+            $html .= \html_writer::link($url, get_string('nav_' . $key, 'local_crea'), $attributes);
+        }
+        $attributes = ['class' => 'local-crea-pnav', 'aria-label' => get_string('pluginname', 'local_crea')];
+        return \html_writer::tag('nav', $html, $attributes);
+    }
+
+    /**
+     * Require the page script once.
+     *
+     * @param \moodle_page $page
+     */
+    public static function require_js(\moodle_page $page): void {
+        $title = json_encode(get_string('wizard_title', 'local_crea'));
+        $form = json_encode(\local_crea\form\initiative_form::class);
+        $page->requires->js_amd_inline(<<<JS
+require(['core_form/modalform', 'core/modal', 'core/notification'], function(ModalForm, Modal, Notification) {
+    var root = document.querySelector('[data-region="local_crea-centre"]');
+    if (!root) {
+        return;
+    }
+    var openWizard = function(button) {
+        var args = {scopeid: button.dataset.scopeid, projectid: button.dataset.projectid || 0};
+        var form = new ModalForm({
+            formClass: {$form},
+            moduleName: 'core/modal',
+            modalConfig: {title: {$title}, large: true},
+            args: args,
+            returnFocus: button
+        });
+        form.addEventListener('click', function(e) {
+            var target = e.target.closest('[data-wizaction]');
+            var hidden = form.getFormNode() ? form.getFormNode().querySelector('input[name="wizaction"]') : null;
+            if (target && hidden) {
+                hidden.value = target.dataset.wizaction;
+            }
+        }, true);
+        form.addEventListener(form.events.FORM_SUBMITTED, function(e) {
+            var result = e.detail;
+            if (result.result === 'missing') {
+                // Programming was rejected: the draft is saved; show step 4 with what is missing.
+                e.preventDefault();
+                form.config.args = {scopeid: result.scopeid, projectid: result.projectid, step: 4,
+                    missing: result.missing.join(',')};
+                var body = form.getBody(new URLSearchParams(form.config.args).toString());
+                form.modal.setBodyContent(body);
+                body.then(function() {
+                    form.enableButtons();
+                    return null;
+                }).catch(Notification.exception);
+                return;
+            }
+            window.location.href = result.url;
+        });
+        form.show();
+    };
+    var openStatic = function(button) {
+        var source = document.getElementById(button.dataset.creaModal);
+        if (!source) {
+            return;
+        }
+        Modal.create({title: button.dataset.title, body: source.innerHTML, large: true, show: true,
+            removeOnClose: true, returnElement: button}).catch(Notification.exception);
+    };
+    root.addEventListener('click', function(e) {
+        var wizard = e.target.closest('[data-crea-wizard]');
+        if (wizard) {
+            e.preventDefault();
+            openWizard(wizard);
+            return;
+        }
+        var modal = e.target.closest('[data-crea-modal]');
+        if (modal) {
+            e.preventDefault();
+            openStatic(modal);
+        }
+    });
+    root.addEventListener('change', function(e) {
+        if (e.target.matches('[data-crea-autosubmit]')) {
+            e.target.form.submit();
+        }
+    });
+});
+JS
+        );
+    }
+}

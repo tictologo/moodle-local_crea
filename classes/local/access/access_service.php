@@ -51,6 +51,8 @@ final class access_service {
             'states' => ['active', 'suspended', 'cancelled'], 'stages' => null, 'validator' => false],
         // Scope acts of the leader (D5, D6).
         'register' => ['by' => [inc::LEADER], 'level' => 'scope'],
+        // Read the portfolio and indicators of the scope in the Centro de dirección (RF-C01-005, RF-C01-006).
+        'portfolio' => ['by' => [inc::LEADER], 'level' => 'scope'],
         'template_publish' => ['by' => [inc::LEADER], 'level' => 'scope'],
         'template_withdraw' => ['by' => [inc::LEADER], 'level' => 'scope'],
         'calendar' => ['by' => [inc::LEADER], 'level' => 'scope'],
