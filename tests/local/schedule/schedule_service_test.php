@@ -394,10 +394,8 @@ final class schedule_service_test extends \advanced_testcase {
             $this->assertSame('rule_nonworking', $e->errorcode);
         }
         schedule_service::set_operational($pid, $this->revision(), $id, '', $moved, 'El experto confirmó el día (ficticio).', true);
-        $actions = $DB->get_fieldset_select(
-            'local_crea_act',
-            'action',
-            "objecttype = 'commitment' AND objectid = :id",
+        $actions = $DB->get_fieldset_sql(
+            "SELECT action FROM {local_crea_act} WHERE objecttype = 'commitment' AND objectid = :id ORDER BY id ASC",
             ['id' => $id]
         );
         $this->assertSame(['operational_set', 'reschedule', 'confirm_date'], array_values($actions));
