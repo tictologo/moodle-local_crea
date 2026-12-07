@@ -17,22 +17,26 @@
 {{!
     @template local_crea/project_gestion
 
-    Hidden content of «Gestión del proyecto» (P1) with the actions of P2 the viewer may take and, as in the
-    footer of P2, «Abrir proyecto →» (openurl of the row).
+    «Gestión del proyecto» as in P2 (tpl-project_summary, V2.33): data, Prioridad y condiciones, Próxima
+    atención, Asignaciones, Solicitudes del proyecto, Historial de decisiones and the footer actions the
+    viewer may take. Rendered by the fragment project_gestion; every action opens its own form.
 
     Example context (json):
     {
-        "modalid": "local-crea-gestion-1", "purpose": "Propósito", "unit": "Unidad · Solicitante",
+        "purpose": "Propósito", "unit": "Unidad · Solicitante",
         "scopenote": "Alcance", "di": "Persona A", "expert": "Persona B", "supervisor": "Persona C",
         "combined": false, "requested": "Sin fecha", "general": "18 diciembre 2026", "original": "18 diciembre 2026",
         "start": "1 octubre 2026", "realstart": "1 octubre 2026", "syllabus": "Pendiente de recibir",
         "priorityreason": "Motivo", "assessment": "Valoración", "hours": "48", "next": "Siguiente", "blocks": [],
-        "projectid": 1, "projecttitle": "Proyecto", "canassign": true, "canreschedule": false, "caninstitutional": false,
-        "canrequestinst": false, "hasactions": true, "openurl": "https://example.com/local/crea/project.php?id=1"
+        "roles": [{"func": "di", "funcname": "Diseñador instruccional", "person": "Persona A", "combined": false,
+            "declared": "No declarado", "by": "Persona L", "canassign": true, "button": "Reasignar"}],
+        "cantassign": "", "decisions": [], "hasdecisions": false, "items": [], "hasitems": false,
+        "projectid": 1, "projecttitle": "Proyecto", "canreschedule": false, "caninstitutional": false,
+        "canrequestinst": false, "canrequest": false, "openurl": "https://example.com/local/crea/project.php?id=1"
     }
 }}
-<div id="{{modalid}}" class="d-none">
-    <p>{{purpose}}</p>
+<div class="local-crea-gestion" data-region="local_crea-gestion" data-projectid="{{projectid}}">
+    {{#purpose}}<p>{{purpose}}</p>{{/purpose}}
     <dl class="local-crea-grid2">
         <div><dt>{{#str}} gestion_unit, local_crea {{/str}}</dt><dd>{{unit}}</dd></div>
         <div><dt>{{#str}} gestion_scope, local_crea {{/str}}</dt><dd>{{scopenote}}</dd></div>
@@ -44,21 +48,72 @@
         <div><dt>{{#str}} gestion_start, local_crea {{/str}}</dt><dd>{{start}} / {{realstart}}</dd></div>
         <div><dt>{{#str}} gestion_syllabus, local_crea {{/str}}</dt><dd>{{syllabus}}</dd></div>
     </dl>
-    <hr>
-    <h3 class="h6">{{#str}} gestion_priority, local_crea {{/str}}</h3>
-    <p>{{priorityreason}}</p>
-    {{#assessment}}<p class="text-muted">{{assessment}}</p>{{/assessment}}
-    <p class="text-muted">{{#str}} gestion_hours, local_crea, {{hours}} {{/str}}</p>
-    <hr>
-    <h3 class="h6">{{#str}} col_next, local_crea {{/str}}</h3>
-    <p>{{next}}</p>
-    {{#blocks}}<p><span class="local-crea-pill local-crea-pill-amber">{{kindlabel}}</span> {{object}} · {{#str}} gestion_resolves, local_crea, {{who}} {{/str}}</p>{{/blocks}}
-    <div class="d-flex flex-wrap mt-3" style="gap: 8px;">
-        <button type="button" class="btn btn-outline-secondary" data-action="local_crea-consult" data-projectid="{{projectid}}" data-title="{{projecttitle}}">{{#str}} gestion_history, local_crea {{/str}}</button>
-        {{#canassign}}<button type="button" class="btn btn-secondary" data-action="local_crea-assign" data-projectid="{{projectid}}">{{#str}} assign_button, local_crea {{/str}}</button>{{/canassign}}
+    <section class="local-crea-gsec">
+        <h3 class="h6">{{#str}} gestion_priority, local_crea {{/str}}</h3>
+        <p class="mb-1">{{priorityreason}}</p>
+        {{#assessment}}<p class="small text-muted mb-1">{{assessment}}</p>{{/assessment}}
+        <p class="small text-muted mb-0">{{#str}} gestion_hours, local_crea, {{hours}} {{/str}}</p>
+    </section>
+    <section class="local-crea-gsec">
+        <h3 class="h6">{{#str}} col_next, local_crea {{/str}}</h3>
+        <p class="mb-1">{{next}}</p>
+        {{#blocks}}<p class="mb-1"><span class="local-crea-pill local-crea-pill-amber">{{kindlabel}}</span> {{object}} · {{#str}} gestion_resolves, local_crea, {{who}} {{/str}}</p>{{/blocks}}
+    </section>
+    <section class="local-crea-gsec">
+        <h3 class="h6">{{#str}} gestion_assignments, local_crea {{/str}}</h3>
+        <p class="small text-muted">{{#str}} gestion_assignintro, local_crea {{/str}}</p>
+        {{#roles}}
+        <div class="local-crea-asgrow">
+            <div>
+                <p class="local-crea-eyebrow mb-0">{{funcname}}</p>
+                <strong>{{person}}</strong>{{#combined}} <span class="local-crea-pill local-crea-pill-teal">{{#str}} gestion_combinedpill, local_crea {{/str}}</span>{{/combined}}
+                {{#declared}}<small class="d-block text-muted">{{#str}} gestion_declared, local_crea, {{declared}} {{/str}}{{#by}} · {{#str}} gestion_assignedby, local_crea, {{by}} {{/str}}{{/by}}</small>{{/declared}}
+            </div>
+            {{#canassign}}<button type="button" class="btn btn-secondary" data-action="local_crea-assign" data-projectid="{{projectid}}" data-func="{{func}}">{{button}}</button>{{/canassign}}
+        </div>
+        {{/roles}}
+        {{#cantassign}}<p class="small text-muted mb-0 mt-2">{{cantassign}}</p>{{/cantassign}}
+    </section>
+    <section class="local-crea-gsec">
+        <h3 class="h6">{{#str}} gestion_requests, local_crea {{/str}}</h3>
+        {{#decisions}}
+        <div class="local-crea-decrow">
+            <span class="local-crea-pill {{#ispending}}local-crea-pill-amber{{/ispending}}{{^ispending}}{{pill}}{{/ispending}}">{{code}}</span>
+            <div class="local-crea-decrow-t">
+                <strong>{{title}}</strong>
+                <div class="small">{{#str}} dec_asks, local_crea, {{by}} {{/str}} · {{created}} · {{#str}} dec_decides, local_crea, {{who}} {{/str}}</div>
+                {{#resolved}}<div class="small"><span class="local-crea-pill {{pill}}">{{status}}</span> {{decidedby}} · {{decidedat}}</div>{{/resolved}}
+            </div>
+            {{#candecide}}
+            <button type="button" class="btn btn-primary" data-action="{{action}}" data-projectid="{{projectid}}" data-decisionid="{{id}}">{{#str}} dec_review, local_crea {{/str}}</button>
+            {{/candecide}}
+            {{^candecide}}
+            <details class="local-crea-decdetails">
+                <summary class="btn btn-secondary">{{#str}} gestion_consult, local_crea {{/str}}</summary>
+                {{> local_crea/decision_card }}
+                {{#ispending}}<p class="alert alert-warning mb-0">{{#str}} dec_onlysupervisor, local_crea, {{who}} {{/str}}</p>{{/ispending}}
+            </details>
+            {{/candecide}}
+        </div>
+        {{/decisions}}
+        {{^hasdecisions}}<p class="text-muted mb-0">{{#str}} gestion_norequests, local_crea {{/str}}</p>{{/hasdecisions}}
+    </section>
+    <section class="local-crea-gsec">
+        <h3 class="h6" id="local-crea-gestion-history-{{projectid}}">{{#str}} gestion_historytitle, local_crea {{/str}}</h3>
+        {{#hasitems}}
+        <ul class="crea-tl list-unstyled mb-0" aria-labelledby="local-crea-gestion-history-{{projectid}}">
+            {{#items}}
+            <li class="mb-2{{#pending}} crea-pend text-warning{{/pending}}">{{text}}{{#hasfiles}}<span class="d-block small">{{#str}} history_evidence, local_crea {{/str}}: {{#files}}<a href="{{url}}">{{name}}</a> {{/files}}</span>{{/hasfiles}}<small class="d-block text-muted">{{who}} · {{date}}</small></li>
+            {{/items}}
+        </ul>
+        {{/hasitems}}
+        {{^hasitems}}<p class="text-muted mb-0">{{#str}} history_empty, local_crea {{/str}}</p>{{/hasitems}}
+    </section>
+    <div class="local-crea-gfoot d-flex flex-wrap mt-3" style="gap: 8px;">
+        {{#openurl}}<a class="btn btn-outline-primary" href="{{openurl}}">{{#str}} centre_open, local_crea {{/str}}</a>{{/openurl}}
         {{#canreschedule}}<button type="button" class="btn btn-secondary" data-action="local_crea-reschedule" data-projectid="{{projectid}}">{{#str}} schedule_reschedulebutton, local_crea {{/str}}</button>{{/canreschedule}}
         {{#caninstitutional}}<button type="button" class="btn btn-secondary" data-action="local_crea-institutional" data-projectid="{{projectid}}">{{#str}} inst_button, local_crea {{/str}}</button>{{/caninstitutional}}
+        {{#canrequest}}<button type="button" class="btn btn-secondary" data-action="local_crea-request" data-projectid="{{projectid}}">{{#str}} schedule_requestbutton, local_crea {{/str}}</button>{{/canrequest}}
         {{#canrequestinst}}<button type="button" class="btn btn-secondary" data-action="local_crea-requestinst" data-projectid="{{projectid}}">{{#str}} instreq_button, local_crea {{/str}}</button>{{/canrequestinst}}
-        {{#openurl}}<a class="btn btn-primary" href="{{openurl}}">{{#str}} centre_open, local_crea {{/str}}</a>{{/openurl}}
     </div>
 </div>

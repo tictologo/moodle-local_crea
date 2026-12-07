@@ -341,4 +341,46 @@ final class decision_forms_test extends \advanced_testcase {
         $html = $OUTPUT->render_from_template('local_crea/project_history', $history);
         $this->assertStringContainsString('evidencia.pdf</a>', $html);
     }
+
+    /**
+     * «Gestión del proyecto» complete as in P2 (S7-14): Asignaciones with «Reasignar» only for the
+     * leader, Solicitudes with «Revisar decisión» only for whoever decides, the history inline, and
+     * nothing for a leader of another scope.
+     *
+     * Criterios: PA-C01-004A, PA-C01-009A.
+     *
+     * @covers \local_crea\output\project_gestion::export_for_template
+     */
+    public function test_project_gestion_as_p2(): void {
+        global $OUTPUT;
+        $pid = (int)$this->f->project->id;
+        $this->setUser($this->f->users['di']);
+        $id = \local_crea\local\decision\decision_service::request($pid, 0, 'suspend', 'Esperar un insumo (ficticio).');
+
+        $this->setUser($this->f->users['leader']);
+        $leader = (new \local_crea\output\project_gestion($pid, (int)$this->f->users['leader']->id))
+            ->export_for_template($OUTPUT);
+        $this->assertSame(['di', 'expert', 'supervisor'], array_column($leader['roles'], 'func'));
+        $this->assertSame([true, true, true], array_column($leader['roles'], 'canassign'));
+        $this->assertSame('', $leader['cantassign']);
+        $this->assertCount(1, $leader['decisions']);
+        $this->assertFalse($leader['decisions'][0]['candecide'], 'The leader reads; the supervisor decides (D5)');
+        $this->assertTrue($leader['hasitems']);
+        $html = $OUTPUT->render_from_template('local_crea/project_gestion', $leader);
+        $this->assertStringContainsString('data-action="local_crea-assign" data-projectid="' . $pid . '" data-func="expert"', $html);
+        $this->assertStringContainsString(get_string('gestion_requests', 'local_crea'), $html);
+        $this->assertStringContainsString(get_string('gestion_historytitle', 'local_crea'), $html);
+
+        $this->setUser($this->f->users['supervisor']);
+        $sup = (new \local_crea\output\project_gestion($pid, (int)$this->f->users['supervisor']->id))
+            ->export_for_template($OUTPUT);
+        $this->assertTrue($sup['decisions'][0]['candecide']);
+        $this->assertSame($id, $sup['decisions'][0]['id']);
+        $this->assertSame([false, false, false], array_column($sup['roles'], 'canassign'));
+        $this->assertSame(get_string('gestion_assign_onlyleader', 'local_crea'), $sup['cantassign']);
+
+        $this->setUser($this->f->users['otherleader']);
+        $this->expectException(access_denied::class);
+        new \local_crea\output\project_gestion($pid, (int)$this->f->users['otherleader']->id);
+    }
 }

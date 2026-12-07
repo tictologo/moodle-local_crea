@@ -62,3 +62,21 @@ function local_crea_output_fragment_project_history(array $args): string {
     }
     return $OUTPUT->render_from_template('local_crea/project_history', $history->export_for_template($OUTPUT));
 }
+
+/**
+ * Fragment «Gestión del proyecto» (P2, UI-C01-002): only through the access policy.
+ *
+ * @param array $args projectid.
+ * @return string
+ */
+function local_crea_output_fragment_project_gestion(array $args): string {
+    global $OUTPUT, $USER;
+
+    $projectid = clean_param($args['projectid'] ?? 0, PARAM_INT);
+    try {
+        $gestion = new \local_crea\output\project_gestion((int)$projectid, (int)$USER->id);
+    } catch (\local_crea\local\access\access_denied $e) {
+        return $OUTPUT->notification(get_string('accessdenied', 'local_crea'), \core\output\notification::NOTIFY_WARNING);
+    }
+    return $OUTPUT->render_from_template('local_crea/project_gestion', $gestion->export_for_template($OUTPUT));
+}

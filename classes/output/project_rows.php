@@ -41,9 +41,16 @@ final class project_rows {
      * @param \stdClass $cut
      * @param string $mode leader (Centro) or mine.
      * @param \moodle_url $returnurl Where «Abrir proyecto» comes back to, with the filters.
+     * @param bool $withgestion Whether to build the data of «Gestión del proyecto» (only its fragment needs it).
      * @return array[]
      */
-    public static function export(array $projects, \stdClass $cut, string $mode, \moodle_url $returnurl): array {
+    public static function export(
+        array $projects,
+        \stdClass $cut,
+        string $mode,
+        \moodle_url $returnurl,
+        bool $withgestion = false
+    ): array {
         $ids = array_map('intval', array_keys($projects));
         $people = portfolio::people($ids);
         $blocks = portfolio::blocks($ids);
@@ -65,7 +72,8 @@ final class project_rows {
                 $general[$id] ?? null,
                 $requested[$id] ?? null,
                 $start[$id] ?? null,
-                $pending[$id] ?? 0
+                $pending[$id] ?? 0,
+                $withgestion
             );
         }
         return $rows;
@@ -84,6 +92,7 @@ final class project_rows {
      * @param \stdClass|null $requested
      * @param \stdClass|null $start
      * @param int $pending Pending formal requests.
+     * @param bool $withgestion
      * @return array
      */
     private static function row(
@@ -96,7 +105,8 @@ final class project_rows {
         ?\stdClass $general,
         ?\stdClass $requested,
         ?\stdClass $start,
-        int $pending
+        int $pending,
+        bool $withgestion
     ): array {
         $id = (int)$p->id;
         $situation = portfolio::situation($p);
@@ -176,7 +186,7 @@ final class project_rows {
             'canmanage' => $mode !== 'ev' && !$initiative,
             'scopeid' => (int)$p->scopeid,
             'openurl' => $initiative ? null : $open->out(false),
-            'gestion' => $mode !== 'ev' && !$initiative ? self::gestion(
+            'gestion' => $withgestion && $mode !== 'ev' && !$initiative ? self::gestion(
                 $p,
                 $cut,
                 $people,
@@ -191,7 +201,7 @@ final class project_rows {
     }
 
     /**
-     * Content of «Gestión del proyecto» (P1, read only; its actions come with P2 in S6 and S7).
+     * Summary and footer of «Gestión del proyecto» (P1, P2); `project_gestion` adds the sections.
      *
      * @param \stdClass $p
      * @param \stdClass $cut
@@ -262,9 +272,11 @@ final class project_rows {
             'canreschedule' => access_service::can('authorize_general_date', $id),
             'caninstitutional' => (bool)\local_crea\form\institutional_form::available($id),
             'canrequestinst' => access_service::can('request_institutional', $id),
+            'canrequest' => access_service::can('request_general_date', $id)
+                && !\local_crea\local\schedule\schedule_service::pending_general($id),
         ];
         $actions['hasactions'] = $actions['canassign'] || $actions['canreschedule'] || $actions['caninstitutional']
-            || $actions['canrequestinst'];
+            || $actions['canrequestinst'] || $actions['canrequest'];
         return $actions;
     }
 

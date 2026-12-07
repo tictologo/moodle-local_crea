@@ -178,6 +178,17 @@ final class assign_form extends schedule_form {
     }
 
     /**
+     * Open on the function chosen in Asignaciones of «Gestión del proyecto» (P2: «Reasignar» / «Designar otro»).
+     */
+    public function set_data_for_dynamic_submission(): void {
+        parent::set_data_for_dynamic_submission();
+        $func = (string)$this->optional_param('func', '', PARAM_ALPHA);
+        if (in_array($func, self::FUNCS, true)) {
+            $this->set_data(['func' => $func]);
+        }
+    }
+
+    /**
      * No date in this form.
      *
      * @param array $data

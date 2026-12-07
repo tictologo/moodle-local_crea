@@ -322,7 +322,7 @@ function(Modal, Fragment, ModalForm, Toast, Notification, Str) {
     var openForm = function(button) {
         var spec = forms[button.dataset.action];
         var args = {};
-        ['projectid', 'decisionid', 'scopeid', 'userid'].forEach(function(key) {
+        ['projectid', 'decisionid', 'scopeid', 'userid', 'func'].forEach(function(key) {
             if (button.dataset[key]) {
                 args[key] = button.dataset[key];
             }
@@ -365,13 +365,14 @@ function(Modal, Fragment, ModalForm, Toast, Notification, Str) {
             openForm(button);
             return;
         }
-        if (button.dataset.action === 'local_crea-consult') {
+        var fragments = {'local_crea-consult': 'project_history', 'local_crea-gestion': 'project_gestion'};
+        if (fragments[button.dataset.action]) {
             e.preventDefault();
             var title = document.createElement('span');
             title.textContent = button.dataset.title || '';
             Modal.create({
                 title: title.outerHTML,
-                body: Fragment.loadFragment('local_crea', 'project_history', {$contextid},
+                body: Fragment.loadFragment('local_crea', fragments[button.dataset.action], {$contextid},
                     {projectid: button.dataset.projectid}),
                 large: true,
                 show: true,
