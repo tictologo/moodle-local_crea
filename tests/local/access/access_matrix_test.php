@@ -45,6 +45,7 @@ final class access_matrix_test extends \advanced_testcase {
         return [
             'consult' => ['consult', 'project', $all],
             'register' => ['register', 'scope', ['leader']],
+            'portfolio' => ['portfolio', 'scope', ['leader']],
             'template_publish' => ['template_publish', 'scope', ['leader']],
             'template_withdraw' => ['template_withdraw', 'scope', ['leader']],
             'calendar' => ['calendar', 'scope', ['leader']],

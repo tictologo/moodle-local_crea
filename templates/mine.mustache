@@ -1,0 +1,45 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/mine
+
+    Inicio of each function (P1): Mis proyectos, Proyectos que superviso, Encargos.
+
+    Example context (json):
+    {
+        "sections": [{"key": "mine", "title": "Mis proyectos", "intro": "Proyectos donde tienes asignación vigente.", "rows": []}],
+        "hassections": true, "leader": false
+    }
+}}
+<div class="local-crea" data-region="local_crea-centre">
+    {{#sections}}
+    <div class="local-crea-head">
+        <div>
+            <h2 class="local-crea-h1">{{title}}</h2>
+            <p class="text-muted mb-0">{{intro}}</p>
+        </div>
+    </div>
+    <div class="local-crea-panel">
+        {{> local_crea/projects_table }}
+    </div>
+    {{/sections}}
+    {{^hassections}}
+    <div class="local-crea-empty">
+        <strong>{{#str}} mine_none, local_crea {{/str}}</strong>{{#str}} mine_none_help, local_crea {{/str}}
+    </div>
+    {{/hassections}}
+</div>

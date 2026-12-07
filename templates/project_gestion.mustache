@@ -1,0 +1,54 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/project_gestion
+
+    Hidden content of «Gestión del proyecto» (P1), read only. Its actions arrive with P2.
+
+    Example context (json):
+    {
+        "modalid": "local-crea-gestion-1", "purpose": "Propósito", "unit": "Unidad · Solicitante",
+        "scopenote": "Alcance", "di": "Persona A", "expert": "Persona B", "supervisor": "Persona C",
+        "combined": false, "requested": "Sin fecha", "general": "18 diciembre 2026", "original": "18 diciembre 2026",
+        "start": "1 octubre 2026", "realstart": "1 octubre 2026", "syllabus": "Pendiente de recibir",
+        "priorityreason": "Motivo", "assessment": "Valoración", "hours": "48", "next": "Siguiente", "blocks": []
+    }
+}}
+<div id="{{modalid}}" class="d-none">
+    <p>{{purpose}}</p>
+    <dl class="local-crea-grid2">
+        <div><dt>{{#str}} gestion_unit, local_crea {{/str}}</dt><dd>{{unit}}</dd></div>
+        <div><dt>{{#str}} gestion_scope, local_crea {{/str}}</dt><dd>{{scopenote}}</dd></div>
+        <div><dt>{{#str}} gestion_di, local_crea {{/str}}</dt><dd>{{di}}</dd></div>
+        <div><dt>{{#str}} gestion_expert, local_crea {{/str}}</dt><dd>{{expert}}</dd></div>
+        <div><dt>{{#str}} gestion_supervisor, local_crea {{/str}}</dt><dd>{{supervisor}}{{#combined}} · {{#str}} gestion_combined, local_crea {{/str}}{{/combined}}</dd></div>
+        <div><dt>{{#str}} gestion_requested, local_crea {{/str}}</dt><dd>{{requested}}</dd></div>
+        <div><dt>{{#str}} gestion_general, local_crea {{/str}}</dt><dd>{{general}}{{#original}} <span class="local-crea-sub">{{#str}} gestion_original, local_crea, {{original}} {{/str}}</span>{{/original}}</dd></div>
+        <div><dt>{{#str}} gestion_start, local_crea {{/str}}</dt><dd>{{start}} / {{realstart}}</dd></div>
+        <div><dt>{{#str}} gestion_syllabus, local_crea {{/str}}</dt><dd>{{syllabus}}</dd></div>
+    </dl>
+    <hr>
+    <h3 class="h6">{{#str}} gestion_priority, local_crea {{/str}}</h3>
+    <p>{{priorityreason}}</p>
+    {{#assessment}}<p class="text-muted">{{assessment}}</p>{{/assessment}}
+    <p class="text-muted">{{#str}} gestion_hours, local_crea, {{hours}} {{/str}}</p>
+    <hr>
+    <h3 class="h6">{{#str}} col_next, local_crea {{/str}}</h3>
+    <p>{{next}}</p>
+    {{#blocks}}<p><span class="local-crea-pill local-crea-pill-amber">{{kindlabel}}</span> {{object}} · {{#str}} gestion_resolves, local_crea, {{who}} {{/str}}</p>{{/blocks}}
+    <p class="local-crea-note">{{#str}} gestion_actionslater, local_crea {{/str}}</p>
+</div>

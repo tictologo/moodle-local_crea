@@ -1,0 +1,117 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/projects_table
+
+    Projects table of P1 (UI-C01-001): project, situation and priority, people, general commitment,
+    next attention with its blocks, and actions. Hidden blocks hold the content of the modals.
+
+    Example context (json):
+    {
+        "rows": [{"id": 1, "code": "EJ-001", "title": "Curso de ejemplo", "unit": "Unidad", "initiative": false,
+            "situation": "En desarrollo", "pill": "", "prevstatus": "", "priority": "Alta", "di": "Persona A",
+            "expert": "Persona B", "supervisor": "Persona C", "combined": false, "hasgeneral": true,
+            "general": "18 diciembre 2026", "requested": "Sin fecha", "overdue": false, "duetoday": false,
+            "commitmentnote": "Inicio previsto: 1 octubre 2026", "next": "DI: coordinar el trabajo del proyecto",
+            "blocks": [], "hasblocks": false, "leader": true, "canprogram": false, "canmanage": true, "scopeid": 1,
+            "openurl": "https://example.com/local/crea/project.php?id=1", "gestion": null}]
+    }
+}}
+<div class="local-crea-tw table-responsive">
+<table class="table local-crea-table local-crea-stack">
+    <thead>
+        <tr>
+            <th scope="col">{{#str}} col_project, local_crea {{/str}}</th>
+            <th scope="col">{{#str}} col_situation, local_crea {{/str}}</th>
+            <th scope="col">{{#str}} col_people, local_crea {{/str}}</th>
+            <th scope="col">{{#str}} col_general, local_crea {{/str}}</th>
+            <th scope="col">{{#str}} col_next, local_crea {{/str}}</th>
+            <th scope="col">{{#str}} col_action, local_crea {{/str}}</th>
+        </tr>
+    </thead>
+    <tbody>
+    {{#rows}}
+        <tr data-projectid="{{id}}">
+            <td data-label="{{#str}} col_project, local_crea {{/str}}">
+                {{#openurl}}<a class="local-crea-pname" href="{{openurl}}">{{title}}</a>{{/openurl}}
+                {{^openurl}}<span class="local-crea-pname">{{title}}</span>{{/openurl}}
+                <span class="local-crea-sub">{{code}}{{#unit}} · {{unit}}{{/unit}}</span>
+            </td>
+            <td data-label="{{#str}} col_situation, local_crea {{/str}}">
+                <span class="local-crea-pill {{#pill}}local-crea-pill-{{pill}}{{/pill}}">{{situation}}</span>
+                {{#prevstatus}}<span class="local-crea-sub">{{#str}} centre_prevstatus, local_crea, {{prevstatus}} {{/str}}</span>{{/prevstatus}}
+                <span class="local-crea-sub">{{#str}} centre_priority, local_crea, {{priority}} {{/str}}</span>
+            </td>
+            <td data-label="{{#str}} col_people, local_crea {{/str}}">
+                {{#initiative}}
+                    {{#di}}{{di}}{{/di}}{{^di}}{{#str}} centre_dipending, local_crea {{/str}}{{/di}}
+                    <span class="local-crea-sub">{{#str}} centre_expert, local_crea {{/str}}: {{#expert}}{{expert}}{{/expert}}{{^expert}}{{#str}} tobeassigned, local_crea {{/str}}{{/expert}}</span>
+                {{/initiative}}
+                {{^initiative}}
+                    {{#di}}{{di}}{{/di}}{{^di}}{{#str}} centre_dipending, local_crea {{/str}}{{/di}}
+                    <span class="local-crea-sub">{{#str}} centre_expert, local_crea {{/str}}: {{#expert}}{{expert}}{{/expert}}{{^expert}}{{#str}} tobeassigned, local_crea {{/str}}{{/expert}}</span>
+                    <span class="local-crea-sub">{{#str}} centre_supervisor, local_crea {{/str}}: {{#supervisor}}{{supervisor}}{{/supervisor}}{{^supervisor}}{{#str}} tobedesignated, local_crea {{/str}}{{/supervisor}}{{#combined}} {{#str}} centre_alsoexpert, local_crea {{/str}}{{/combined}}</span>
+                {{/initiative}}
+            </td>
+            <td data-label="{{#str}} col_general, local_crea {{/str}}">
+                {{#hasgeneral}}
+                    {{general}}
+                    {{#overdue}}<br><span class="local-crea-pill local-crea-pill-red">{{#str}} centre_overdue, local_crea {{/str}}</span>{{/overdue}}
+                    {{#duetoday}}<br><span class="local-crea-pill local-crea-pill-amber">{{#str}} centre_duetoday, local_crea {{/str}}</span>{{/duetoday}}
+                    {{#commitmentnote}}<span class="local-crea-sub">{{commitmentnote}}</span>{{/commitmentnote}}
+                {{/hasgeneral}}
+                {{^hasgeneral}}
+                    {{#str}} centre_toagree, local_crea {{/str}}
+                    <span class="local-crea-sub">{{#str}} centre_requested, local_crea, {{requested}} {{/str}}</span>
+                {{/hasgeneral}}
+            </td>
+            <td data-label="{{#str}} col_next, local_crea {{/str}}">
+                {{next}}
+                {{#blocks}}
+                    <br><button type="button" class="local-crea-chip" data-crea-modal="{{modalid}}" data-title="{{kindlabel}} · {{object}}">{{kindlabel}} · {{object}}</button>
+                    <div id="{{modalid}}" class="d-none">
+                        <p><strong>{{project}}</strong> · {{code}}</p>
+                        <dl class="local-crea-grid2">
+                            <div><dt>{{#str}} block_who, local_crea {{/str}}</dt><dd>{{who}}</dd></div>
+                            <div><dt>{{#str}} block_condition, local_crea {{/str}}</dt><dd>{{condition}}</dd></div>
+                            <div><dt>{{#str}} block_scope, local_crea {{/str}}</dt><dd>{{scopenote}}</dd></div>
+                        </dl>
+                    </div>
+                {{/blocks}}
+            </td>
+            <td data-label="{{#str}} col_action, local_crea {{/str}}">
+                <div class="local-crea-acts">
+                    {{#canprogram}}
+                        <button type="button" class="btn btn-outline-secondary" data-crea-wizard="1" data-projectid="{{id}}" data-scopeid="{{scopeid}}">{{#str}} centre_program, local_crea {{/str}}</button>
+                    {{/canprogram}}
+                    {{#canmanage}}
+                        <button type="button" class="btn btn-outline-secondary" data-crea-modal="{{gestion.modalid}}" data-title="{{title}}">{{#str}} centre_manage, local_crea {{/str}}</button>
+                    {{/canmanage}}
+                    {{#openurl}}
+                        <a class="btn btn-outline-primary" href="{{openurl}}">{{#str}} centre_open, local_crea {{/str}}</a>
+                    {{/openurl}}
+                </div>
+                {{#initiative}}<span class="local-crea-sub">{{#str}} centre_spacewhenprogrammed, local_crea {{/str}}</span>{{/initiative}}
+                {{#gestion}}
+                    {{> local_crea/project_gestion }}
+                {{/gestion}}
+            </td>
+        </tr>
+    {{/rows}}
+    </tbody>
+</table>
+</div>
