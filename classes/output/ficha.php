@@ -1314,7 +1314,12 @@ require(['core/notification', 'core_form/modalform', 'core/toast', 'core/modal']
         });
         form.addEventListener(form.events.FORM_SUBMITTED, function(ev) {
             Toast.add(ev.detail.message);
+            var before = window.location.href.split('#')[0];
             window.location.href = ev.detail.url;
+            // Coming back to the same page with only another anchor does not load it again.
+            if (ev.detail.url.split('#')[0] === before) {
+                window.location.reload();
+            }
         });
         form.show();
     };

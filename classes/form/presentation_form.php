@@ -60,7 +60,6 @@ final class presentation_form extends transversal_modal_form {
         }
         $mform->addElement('textarea', 'text', get_string('pres_text', 'local_crea'), ['rows' => 6]);
         $mform->setType('text', PARAM_TEXT);
-        $mform->addRule('text', null, 'required', null, 'client');
         $this->note($this->pagekey() === transversal_service::ROUTE_PAGE ? 'pres_text_route_help' : 'pres_text_help');
     }
 
