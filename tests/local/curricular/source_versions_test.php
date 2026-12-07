@@ -120,8 +120,11 @@ final class source_versions_test extends \advanced_testcase {
      */
     private function acts(string $action): array {
         global $DB;
-        return array_values($DB->get_records('local_crea_act', ['projectid' => $this->f->project->id, 'action' => $action],
-            'id ASC'));
+        return array_values($DB->get_records(
+            'local_crea_act',
+            ['projectid' => $this->f->project->id, 'action' => $action],
+            'id ASC'
+        ));
     }
 
     /**
@@ -173,11 +176,19 @@ final class source_versions_test extends \advanced_testcase {
         global $DB;
         $DB->update_record('local_crea_project', (object)['id' => $this->f->project->id, 'origin' => 'syllabus',
             'requestitemid' => 4501, 'requestcode' => 'SOL-FICT-4501', 'status' => 'programmed']);
-        $this->gateway->fix_package(4501, ['objectives' => $this->package_objectives(false)],
-            ['Lectura_ficticia.pdf' => '%PDF-1.4 lectura v1']);
+        $this->gateway->fix_package(
+            4501,
+            ['objectives' => $this->package_objectives(false)],
+            ['Lectura_ficticia.pdf' => '%PDF-1.4 lectura v1']
+        );
         $this->setUser($this->f->users['di']);
-        return curricular_service::adopt_package((int)$this->f->project->id, $this->revision(), 1, (int)$this->template->id,
-            true);
+        return curricular_service::adopt_package(
+            (int)$this->f->project->id,
+            $this->revision(),
+            1,
+            (int)$this->template->id,
+            true
+        );
     }
 
     /**
@@ -219,18 +230,33 @@ final class source_versions_test extends \advanced_testcase {
         $v1 = $this->package_v1();
         $projectid = (int)$this->f->project->id;
         $v1files = $DB->get_records('local_crea_file', ['objecttype' => 'curricular', 'objectid' => $v1->id]);
-        $this->gateway->fix_package(4501, ['objectives' => $this->package_objectives(true)],
-            ['Lectura_ficticia.pdf' => '%PDF-1.4 lectura v2']);
+        $this->gateway->fix_package(
+            4501,
+            ['objectives' => $this->package_objectives(true)],
+            ['Lectura_ficticia.pdf' => '%PDF-1.4 lectura v2']
+        );
 
         $latest = curricular_service::latest_package($this->f->project(), (int)$this->f->users['di']->id);
         $compare = curricular_service::compare($v1, curricular_service::model(null, $latest));
         $this->assertSame(['fict-obj-3'], $compare['affected']);
         $this->assertSame([false, false, true], array_column($compare['modules'], 'changed'));
 
-        $this->assertSame('reasonrequired', $this->rule(fn() => curricular_service::adopt_package($projectid,
-            $this->revision(), 2, 0, false, '  ')));
-        $v2 = curricular_service::adopt_package($projectid, $this->revision(), 2, 0, false,
-            'El comité ajustó el módulo 3 (ficticio).');
+        $this->assertSame('reasonrequired', $this->rule(fn() => curricular_service::adopt_package(
+            $projectid,
+            $this->revision(),
+            2,
+            0,
+            false,
+            '  '
+        )));
+        $v2 = curricular_service::adopt_package(
+            $projectid,
+            $this->revision(),
+            2,
+            0,
+            false,
+            'El comité ajustó el módulo 3 (ficticio).'
+        );
         $this->assertSame(2, (int)$v2->version);
         $this->assertSame(2, (int)$v2->packageversion);
         $this->assertSame('adopted', $v2->status);
@@ -247,8 +273,10 @@ final class source_versions_test extends \advanced_testcase {
             $this->assertEquals($file, $DB->get_record('local_crea_file', ['id' => $file->id]));
         }
         $this->assertCount(4, curricular_service::objectives((int)$v1->id));
-        $this->assertSame(['fict-obj-1', 'fict-obj-2', 'fict-obj-3', 'fict-obj-t1'],
-            array_column(curricular_service::objectives((int)$v2->id), 'uuid'));
+        $this->assertSame(
+            ['fict-obj-1', 'fict-obj-2', 'fict-obj-3', 'fict-obj-t1'],
+            array_column(curricular_service::objectives((int)$v2->id), 'uuid')
+        );
         $this->assertEquals($v2->id, curricular_service::adopted($projectid)->id);
 
         // The act keeps the reason and the impact; the template stays and no conformity is carried.
@@ -276,10 +304,21 @@ final class source_versions_test extends \advanced_testcase {
         $v1 = $this->package_v1();
         $projectid = (int)$this->f->project->id;
         $before = $DB->count_records('local_crea_curricular');
-        $this->assertSame('sourceadopted', $this->rule(fn() => curricular_service::adopt_package($projectid,
-            $this->revision(), 1, 0, false, 'Otra vez (ficticio).')));
-        $this->assertSame('notmanual', $this->rule(fn() => curricular_service::correct_transcription($projectid,
-            $this->revision(), 'code', 'X', 'Motivo ficticio.')));
+        $this->assertSame('sourceadopted', $this->rule(fn() => curricular_service::adopt_package(
+            $projectid,
+            $this->revision(),
+            1,
+            0,
+            false,
+            'Otra vez (ficticio).'
+        )));
+        $this->assertSame('notmanual', $this->rule(fn() => curricular_service::correct_transcription(
+            $projectid,
+            $this->revision(),
+            'code',
+            'X',
+            'Motivo ficticio.'
+        )));
         $this->assertSame($before, $DB->count_records('local_crea_curricular'));
         $this->assertSame('adopted', $DB->get_field('local_crea_curricular', 'status', ['id' => $v1->id]));
 
@@ -287,18 +326,36 @@ final class source_versions_test extends \advanced_testcase {
         $DB->delete_records('local_crea_curricular');
         $DB->update_record('local_crea_project', (object)['id' => $projectid, 'origin' => 'manual', 'requestitemid' => null]);
         $m1 = $this->manual_v1();
-        $this->assertSame('sourceadopted', $this->rule(fn() => curricular_service::save_draft($projectid, $this->revision(),
-            ['draftitemid' => $this->draft_pdf('Reemplazo_ficticio.pdf')])));
-        $this->assertSame('newdocumentincomplete', $this->rule(fn() => curricular_service::new_document($projectid,
-            $this->revision(), ['docversion' => 'v2', 'docdate' => time(), 'scope' => 'module', 'reason' => ''])));
-        $this->assertSame('ok', $this->rule(fn() => curricular_service::new_document($projectid, $this->revision(),
+        $this->assertSame('sourceadopted', $this->rule(fn() => curricular_service::save_draft(
+            $projectid,
+            $this->revision(),
+            ['draftitemid' => $this->draft_pdf('Reemplazo_ficticio.pdf')]
+        )));
+        $this->assertSame('newdocumentincomplete', $this->rule(fn() => curricular_service::new_document(
+            $projectid,
+            $this->revision(),
+            ['docversion' => 'v2', 'docdate' => time(), 'scope' => 'module', 'reason' => '']
+        )));
+        $this->assertSame('ok', $this->rule(fn() => curricular_service::new_document(
+            $projectid,
+            $this->revision(),
             ['docversion' => 'Acuerdo 12 de 2026 (ficticio)', 'docdate' => make_timestamp(2026, 9, 1), 'scope' => 'module',
-            'reason' => 'Nuevo acuerdo (ficticio).', 'draftitemid' => $this->draft_pdf('Syllabus_ficticio_v2.pdf')])));
-        $this->assertSame('draftopen', $this->rule(fn() => curricular_service::new_document($projectid, $this->revision(),
+            'reason' => 'Nuevo acuerdo (ficticio).',
+            'draftitemid' => $this->draft_pdf('Syllabus_ficticio_v2.pdf')]
+        )));
+        $this->assertSame('draftopen', $this->rule(fn() => curricular_service::new_document(
+            $projectid,
+            $this->revision(),
             ['docversion' => 'v3', 'docdate' => time(), 'scope' => 'course', 'reason' => 'Otro (ficticio).',
-            'draftitemid' => $this->draft_pdf('Syllabus_ficticio_v3.pdf')])));
-        $this->assertSame('draftopen', $this->rule(fn() => curricular_service::correct_transcription($projectid,
-            $this->revision(), 'code', 'EDU-1102', 'Motivo ficticio.')));
+            'draftitemid' => $this->draft_pdf('Syllabus_ficticio_v3.pdf')]
+        )));
+        $this->assertSame('draftopen', $this->rule(fn() => curricular_service::correct_transcription(
+            $projectid,
+            $this->revision(),
+            'code',
+            'EDU-1102',
+            'Motivo ficticio.'
+        )));
         $this->assertSame($m1->snapshot, $DB->get_field('local_crea_curricular', 'snapshot', ['id' => $m1->id]));
         $this->assertSame('cited', $DB->get_field('local_crea_file', 'status', ['id' => $m1->fileid]));
     }
@@ -315,12 +372,27 @@ final class source_versions_test extends \advanced_testcase {
         global $DB;
         $v1 = $this->manual_v1();
         $projectid = (int)$this->f->project->id;
-        $this->assertSame('fieldnotcorrectable', $this->rule(fn() => curricular_service::correct_transcription($projectid,
-            $this->revision(), 'transversals', 'Algo', 'Motivo ficticio.')));
-        $this->assertSame('unchanged', $this->rule(fn() => curricular_service::correct_transcription($projectid,
-            $this->revision(), 'code', 'EDU-1101', 'Motivo ficticio.')));
-        $this->assertSame('correctionincomplete', $this->rule(fn() => curricular_service::correct_transcription($projectid,
-            $this->revision(), 'code', 'EDU-1102', '')));
+        $this->assertSame('fieldnotcorrectable', $this->rule(fn() => curricular_service::correct_transcription(
+            $projectid,
+            $this->revision(),
+            'transversals',
+            'Algo',
+            'Motivo ficticio.'
+        )));
+        $this->assertSame('unchanged', $this->rule(fn() => curricular_service::correct_transcription(
+            $projectid,
+            $this->revision(),
+            'code',
+            'EDU-1101',
+            'Motivo ficticio.'
+        )));
+        $this->assertSame('correctionincomplete', $this->rule(fn() => curricular_service::correct_transcription(
+            $projectid,
+            $this->revision(),
+            'code',
+            'EDU-1102',
+            ''
+        )));
         $this->setUser($this->f->users['expert']);
         try {
             curricular_service::correct_transcription($projectid, $this->revision(), 'code', 'EDU-1102', 'Motivo.');
@@ -330,8 +402,13 @@ final class source_versions_test extends \advanced_testcase {
         }
 
         $this->setUser($this->f->users['di']);
-        $v2 = curricular_service::correct_transcription($projectid, $this->revision(), 'essentials',
-            "Objetivo esencial ficticio 1.\nObjetivo esencial ficticio 2, corregido.", 'Error al transcribir (ficticio).');
+        $v2 = curricular_service::correct_transcription(
+            $projectid,
+            $this->revision(),
+            'essentials',
+            "Objetivo esencial ficticio 1.\nObjetivo esencial ficticio 2, corregido.",
+            'Error al transcribir (ficticio).'
+        );
         $this->assertSame(2, (int)$v2->version);
         $this->assertSame((int)$v1->fileid, (int)$v2->fileid);
         $this->assertTrue(curricular_service::intact($DB->get_record('local_crea_curricular', ['id' => $v2->id])));
@@ -403,15 +480,32 @@ final class source_versions_test extends \advanced_testcase {
         $v2 = $this->crea()->create_template(['version' => 2, 'status' => 'published']);
         $v3 = $this->crea()->create_template(['version' => 3, 'status' => 'withdrawn']);
         $this->assertEquals($this->template->id, $this->f->project()->templateid);
-        $this->assertSame([(int)$v2->id], array_map(fn($t) => (int)$t->id,
-            curricular_service::newer_templates($this->f->project())));
+        $this->assertSame([(int)$v2->id], array_map(
+            fn($t) => (int)$t->id,
+            curricular_service::newer_templates($this->f->project())
+        ));
 
-        $this->assertSame('templatenotadoptable', $this->rule(fn() => curricular_service::adopt_other_template($projectid,
-            $this->revision(), (int)$v3->id, 'presentation', 'Motivo ficticio.')));
-        $this->assertSame('unchanged', $this->rule(fn() => curricular_service::adopt_other_template($projectid,
-            $this->revision(), (int)$this->template->id, 'presentation', 'Motivo ficticio.')));
-        $this->assertSame('reasonrequired', $this->rule(fn() => curricular_service::adopt_other_template($projectid,
-            $this->revision(), (int)$v2->id, 'presentation', ' ')));
+        $this->assertSame('templatenotadoptable', $this->rule(fn() => curricular_service::adopt_other_template(
+            $projectid,
+            $this->revision(),
+            (int)$v3->id,
+            'presentation',
+            'Motivo ficticio.'
+        )));
+        $this->assertSame('unchanged', $this->rule(fn() => curricular_service::adopt_other_template(
+            $projectid,
+            $this->revision(),
+            (int)$this->template->id,
+            'presentation',
+            'Motivo ficticio.'
+        )));
+        $this->assertSame('reasonrequired', $this->rule(fn() => curricular_service::adopt_other_template(
+            $projectid,
+            $this->revision(),
+            (int)$v2->id,
+            'presentation',
+            ' '
+        )));
         $this->setUser($this->f->users['leader']);
         try {
             curricular_service::adopt_other_template($projectid, $this->revision(), (int)$v2->id, 'presentation', 'Motivo.');
@@ -422,8 +516,13 @@ final class source_versions_test extends \advanced_testcase {
         $this->assertEquals($this->template->id, $this->f->project()->templateid);
 
         $this->setUser($this->f->users['di']);
-        curricular_service::adopt_other_template($projectid, $this->revision(), (int)$v2->id, 'presentation',
-            'La v2 mejora la presentación (ficticio).');
+        curricular_service::adopt_other_template(
+            $projectid,
+            $this->revision(),
+            (int)$v2->id,
+            'presentation',
+            'La v2 mejora la presentación (ficticio).'
+        );
         $this->assertEquals($v2->id, $this->f->project()->templateid);
         $acts = $this->acts('adopt_template');
         $this->assertCount(2, $acts);
@@ -451,12 +550,18 @@ final class source_versions_test extends \advanced_testcase {
             'requestitemid' => 4502, 'status' => 'programmed']);
         $this->gateway->fix_package(4502);
         $this->setUser($this->f->users['di']);
-        $this->assertSame('reasonrequired', $this->rule(fn() => curricular_service::report_mismatch($projectid,
-            $this->revision(), '')));
+        $this->assertSame('reasonrequired', $this->rule(fn() => curricular_service::report_mismatch(
+            $projectid,
+            $this->revision(),
+            ''
+        )));
         $id = curricular_service::report_mismatch($projectid, $this->revision(), 'El código no coincide (ficticio).');
         $this->assertTrue(curricular_service::mismatch_pending($projectid));
-        $this->assertSame('mismatchpending', $this->rule(fn() => curricular_service::report_mismatch($projectid,
-            $this->revision(), 'Otra vez.')));
+        $this->assertSame('mismatchpending', $this->rule(fn() => curricular_service::report_mismatch(
+            $projectid,
+            $this->revision(),
+            'Otra vez.'
+        )));
         $decision = $DB->get_record('local_crea_decision', ['id' => $id]);
         $this->assertSame('program', decision_service::deciding_action($decision));
 
@@ -506,34 +611,45 @@ final class source_versions_test extends \advanced_testcase {
         $this->assertSame([], $actions($view->export()));
 
         $this->setUser($this->f->users['di']);
-        $update = new curricular_update_form(null, null, 'post', '', [], true, curricular_update_form::mock_ajax_submit(['projectid' => $projectid,
-            'kind' => 'fix', 'field' => 'code', 'revision' => $this->revision()]), true);
+        $update = $this->form(curricular_update_form::class, ['projectid' => $projectid,
+            'kind' => 'fix', 'field' => 'code', 'revision' => $this->revision()]);
         $this->assertTrue($update->is_validated());
         $this->assertSame(['next' => 'fix', 'field' => 'code'], $update->process_dynamic_submission());
 
-        $fix = new curricular_fix_form(null, null, 'post', '', [], true, curricular_fix_form::mock_ajax_submit(['projectid' => $projectid, 'field' => 'code',
-            'revision' => $this->revision(), 'value' => 'EDU-1101', 'reason' => 'Motivo ficticio.']), true);
+        $fix = $this->form(curricular_fix_form::class, ['projectid' => $projectid, 'field' => 'code',
+            'revision' => $this->revision(), 'value' => 'EDU-1101', 'reason' => 'Motivo ficticio.']);
         $this->assertFalse($fix->is_validated());
-        $fix = new curricular_fix_form(null, null, 'post', '', [], true, curricular_fix_form::mock_ajax_submit(['projectid' => $projectid, 'field' => 'code',
-            'revision' => $this->revision(), 'value' => 'EDU-1102', 'reason' => 'Motivo ficticio.']), true);
+        $fix = $this->form(curricular_fix_form::class, ['projectid' => $projectid, 'field' => 'code',
+            'revision' => $this->revision(), 'value' => 'EDU-1102', 'reason' => 'Motivo ficticio.']);
         $this->assertTrue($fix->is_validated());
         $fix->process_dynamic_submission();
         $this->assertSame(2, (int)curricular_service::adopted($projectid)->version);
 
-        $newdoc = new curricular_newdoc_form(null, null, 'post', '', [], true, curricular_newdoc_form::mock_ajax_submit(['projectid' => $projectid,
+        $newdoc = $this->form(curricular_newdoc_form::class, ['projectid' => $projectid,
             'revision' => $this->revision(), 'docversion' => '', 'reason' => '', 'scope' => 'module',
-            'document' => file_get_unused_draft_itemid()]), true);
+            'document' => file_get_unused_draft_itemid()]);
         $this->assertFalse($newdoc->is_validated());
 
-        $tpl = new curricular_template_form(null, null, 'post', '', [], true, curricular_template_form::mock_ajax_submit(['projectid' => $projectid,
-            'revision' => $this->revision(), 'reason' => '', 'scope' => 'presentation']), true);
+        $tpl = $this->form(curricular_template_form::class, ['projectid' => $projectid,
+            'revision' => $this->revision(), 'reason' => '', 'scope' => 'presentation']);
         $this->assertFalse($tpl->is_validated());
 
         $this->expectException(access_denied::class);
         $this->setUser($this->f->users['leader']);
         $nomatch = new curricular_nomatch_form(null, null, 'post', '', [], true, ['projectid' => $projectid], true);
         $nomatch->set_data_for_dynamic_submission();
-        $this->callProtectedMethodCheck($nomatch);
+        $this->check_access($nomatch);
+    }
+
+    /**
+     * A dynamic form submitted with the given data.
+     *
+     * @param string $class
+     * @param array $data
+     * @return \core_form\dynamic_form
+     */
+    private function form(string $class, array $data): \core_form\dynamic_form {
+        return new $class(null, null, 'post', '', [], true, $class::mock_ajax_submit($data), true);
     }
 
     /**
@@ -541,7 +657,7 @@ final class source_versions_test extends \advanced_testcase {
      *
      * @param \core_form\dynamic_form $form
      */
-    private function callProtectedMethodCheck(\core_form\dynamic_form $form): void {
+    private function check_access(\core_form\dynamic_form $form): void {
         $method = new \ReflectionMethod($form, 'check_access_for_dynamic_submission');
         $method->invoke($form);
     }

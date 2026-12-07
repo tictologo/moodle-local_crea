@@ -134,8 +134,10 @@ final class syllabus_view {
             } else if (!$adopted) {
                 $notices[] = $this->notice('warning', 'cur_notstarted', 'cur_pkg_unavailable', null, $who);
             } else {
-                if ($this->package && $this->package->version > (int)$adopted->packageversion
-                        && $project->mgmtstate === 'active' && in_array($project->status, ['programmed', 'development'], true)) {
+                if (
+                    $this->package && $this->package->version > (int)$adopted->packageversion
+                        && $project->mgmtstate === 'active' && in_array($project->status, ['programmed', 'development'], true)
+                ) {
                     $notices[] = $this->notice(
                         'info',
                         'cur_newver',
@@ -248,8 +250,10 @@ final class syllabus_view {
         $active = $project->mgmtstate === 'active' && in_array($project->status, ['programmed', 'development'], true);
         $newer = $active ? cur::newer_templates($project) : [];
         if ($newer) {
-            $hint = get_string(count($newer) > 1 ? 'cur_tpl_newer_many' : 'cur_tpl_newer_one', 'local_crea', implode(', ',
-                array_map(fn($t) => 'v' . (int)$t->version, $newer)));
+            $hint = get_string(count($newer) > 1 ? 'cur_tpl_newer_many' : 'cur_tpl_newer_one', 'local_crea', implode(
+                ', ',
+                array_map(fn($t) => 'v' . (int)$t->version, $newer)
+            ));
             if ($adopted && access_service::can('adopt_template', (int)$project->id)) {
                 $acts[] = ['label' => get_string('cur_tpl_adopt', 'local_crea'), 'action' => 'local_crea-template'];
             }

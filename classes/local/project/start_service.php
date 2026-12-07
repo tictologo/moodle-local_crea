@@ -89,8 +89,10 @@ final class start_service {
         ))];
 
         $impediments = [];
-        foreach ($DB->get_records('local_crea_dependency', ['projectid' => $projectid, 'status' => 'open',
-                'impediment' => 1], 'id ASC') as $dependency) {
+        foreach (
+            $DB->get_records('local_crea_dependency', ['projectid' => $projectid, 'status' => 'open',
+                'impediment' => 1], 'id ASC') as $dependency
+        ) {
             $impediments[] = format_string($dependency->statement, true, ['escape' => false]);
         }
         if (cur::mismatch_pending($projectid)) {

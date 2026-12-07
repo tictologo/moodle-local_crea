@@ -633,6 +633,7 @@ $string['privacy:metadata:commitment:title'] = 'A qué se compromete una fecha o
 $string['privacy:metadata:commitment:usermodified'] = 'La última persona que cambió el compromiso.';
 $string['privacy:metadata:curricular'] = 'Fuente curricular de cada proyecto por versión: copia fija del paquete de Syllabus o registro manual del documento aprobado.';
 $string['privacy:metadata:curricular:adoptedby'] = 'DI que adoptó la versión.';
+$string['privacy:metadata:curricular:reason'] = 'Motivo que dio el DI para una versión curricular posterior (corrección, documento nuevo o paquete nuevo).';
 $string['privacy:metadata:curricular:usermodified'] = 'Última persona que guardó el borrador o la versión.';
 $string['privacy:metadata:decision'] = 'Solicitudes y decisiones sobre un proyecto, como mover el compromiso general.';
 $string['privacy:metadata:decision:conditions'] = 'El motivo y las condiciones de la decisión.';

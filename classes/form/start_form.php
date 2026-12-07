@@ -13,6 +13,7 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
 namespace local_crea\form;
 
 use local_crea\local\access\access_service;
@@ -64,8 +65,11 @@ final class start_form extends source_modal_form {
             ];
         }
         $start = project_service::commitments((int)$project->id)['startplanned'] ?? null;
-        $planned = $start && (int)$start->datecurrent ? userdate((int)$start->datecurrent,
-            get_string('strftimedate', 'langconfig'), cal::TIMEZONE) : get_string('nodate', 'local_crea');
+        $planned = $start && (int)$start->datecurrent ? userdate(
+            (int)$start->datecurrent,
+            get_string('strftimedate', 'langconfig'),
+            cal::TIMEZONE
+        ) : get_string('nodate', 'local_crea');
         $mform->addElement('html', $OUTPUT->render_from_template('local_crea/start_check', [
             'conds' => $conds,
             'notes' => [get_string('start_note_planned', 'local_crea', $planned), get_string('start_note_record', 'local_crea')],

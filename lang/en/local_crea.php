@@ -633,6 +633,7 @@ $string['privacy:metadata:commitment:title'] = 'What an operational date commits
 $string['privacy:metadata:commitment:usermodified'] = 'The last person who changed the commitment.';
 $string['privacy:metadata:curricular'] = 'Curricular source of each project by version: fixed copy of the Syllabus package or manual record of the approved document.';
 $string['privacy:metadata:curricular:adoptedby'] = 'ID who adopted the version.';
+$string['privacy:metadata:curricular:reason'] = 'Reason the DI gave for a later curricular version (correction, new document or new package).';
 $string['privacy:metadata:curricular:usermodified'] = 'Last person who saved the draft or the version.';
 $string['privacy:metadata:decision'] = 'Requests and decisions on a project, such as moving the general commitment.';
 $string['privacy:metadata:decision:conditions'] = 'The reason and conditions of the decision.';

@@ -640,8 +640,10 @@ final class curricular_service {
         $scope = (string)($data['scope'] ?? '');
         $reason = trim(clean_param((string)($data['reason'] ?? ''), PARAM_TEXT));
         $draftitemid = (int)($data['draftitemid'] ?? 0);
-        if ($docversion === '' || $docdate <= 0 || $reason === '' || $draftitemid <= 0
-                || !in_array($scope, self::DOCUMENT_SCOPES, true)) {
+        if (
+            $docversion === '' || $docdate <= 0 || $reason === '' || $draftitemid <= 0
+                || !in_array($scope, self::DOCUMENT_SCOPES, true)
+        ) {
             throw new rule_exception('newdocumentincomplete');
         }
         return project_guard::write(
@@ -874,8 +876,10 @@ final class curricular_service {
             $seen[$uuid] = true;
             $prev = $before[$uuid] ?? null;
             $changed = false;
-            foreach (['statement' => 'cur_cmp_statement', 'title' => 'cur_cmp_title', 'cognitive' => 'cur_cmp_cognitive',
-                    'hours' => 'cur_cmp_hours'] as $key => $string) {
+            foreach (
+                ['statement' => 'cur_cmp_statement', 'title' => 'cur_cmp_title', 'cognitive' => 'cur_cmp_cognitive',
+                    'hours' => 'cur_cmp_hours'] as $key => $string
+            ) {
                 $a = $prev === null ? '' : (string)($prev[$key] ?? '');
                 $b = (string)($module[$key] ?? '');
                 if ($a !== $b) {

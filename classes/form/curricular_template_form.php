@@ -13,6 +13,7 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
 namespace local_crea\form;
 
 use local_crea\local\access\access_service;
@@ -70,8 +71,13 @@ final class curricular_template_form extends source_modal_form {
         if (!$options) {
             $this->alert('warning', get_string('cur_tpl_noother', 'local_crea'));
         } else {
-            $mform->addGroup($options, 'templategroup', get_string('cur_template', 'local_crea'),
-                \html_writer::empty_tag('br'), false);
+            $mform->addGroup(
+                $options,
+                'templategroup',
+                get_string('cur_template', 'local_crea'),
+                \html_writer::empty_tag('br'),
+                false
+            );
             $mform->setType('templateid', PARAM_INT);
         }
         $withdrawn = $DB->get_records('local_crea_template', ['status' => 'withdrawn'], 'familyidnumber, version');
@@ -128,8 +134,13 @@ final class curricular_template_form extends source_modal_form {
      */
     public function process_dynamic_submission() {
         $data = $this->get_data();
-        cur::adopt_other_template((int)$data->projectid, (int)$data->revision, (int)$data->templateid,
-            (string)$data->scope, (string)$data->reason);
+        cur::adopt_other_template(
+            (int)$data->projectid,
+            (int)$data->revision,
+            (int)$data->templateid,
+            (string)$data->scope,
+            (string)$data->reason
+        );
         return $this->done('cur_tpl_done');
     }
 }
