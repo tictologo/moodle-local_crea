@@ -191,8 +191,9 @@ final class project_history implements \renderable, \templatable {
         foreach ($acts as $act) {
             // The pending request of the general date is shown once, as the pending line below
             // (Antigravity S7, hallazgo 7.1).
-            if ($pending && $act->action === 'request' && $act->objecttype === 'decision'
-                    && (int)$act->objectid === (int)$pending->id) {
+            $ispending = $pending && $act->action === 'request' && $act->objecttype === 'decision'
+                && (int)$act->objectid === (int)$pending->id;
+            if ($ispending) {
                 continue;
             }
             $text = $this->text($act);

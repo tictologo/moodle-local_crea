@@ -318,7 +318,8 @@ final class decision_forms_test extends \advanced_testcase {
      * @covers \local_crea\output\project_history::export_for_template
      */
     public function test_history_once_and_with_evidence(): void {
-        global $OUTPUT;
+        global $PAGE;
+        $output = $PAGE->get_renderer('core');
         $pid = (int)$this->f->project->id;
         $this->setUser($this->f->users['di']);
         $target = cal::timestamp_of(cal::add_working_days(cal::today(), 25));
@@ -328,17 +329,23 @@ final class decision_forms_test extends \advanced_testcase {
             'contextid' => \context_user::instance($this->f->users['di']->id)->id, 'component' => 'user',
             'filearea' => 'draft', 'itemid' => $draftitemid, 'filepath' => '/', 'filename' => 'evidencia.pdf',
         ], '%PDF-1.4 ficticio');
-        \local_crea\local\decision\decision_service::request($pid, 1, 'suspend', 'Esperar un insumo (ficticio).', '',
-            $draftitemid);
+        \local_crea\local\decision\decision_service::request(
+            $pid,
+            1,
+            'suspend',
+            'Esperar un insumo (ficticio).',
+            '',
+            $draftitemid
+        );
 
-        $history = (new project_history($pid, (int)$this->f->users['supervisor']->id))->export_for_template($OUTPUT);
+        $history = (new project_history($pid, (int)$this->f->users['supervisor']->id))->export_for_template($output);
         $general = array_filter($history['items'], fn($i) => str_contains($i['text'], 'Más tiempo (ficticio).'));
         $this->assertCount(1, $general, 'The pending request appears once');
         $this->assertTrue(reset($general)['pending']);
         $suspend = array_values(array_filter($history['items'], fn($i) => $i['hasfiles']));
         $this->assertCount(1, $suspend);
         $this->assertSame('evidencia.pdf', $suspend[0]['files'][0]['name']);
-        $html = $OUTPUT->render_from_template('local_crea/project_history', $history);
+        $html = $output->render_from_template('local_crea/project_history', $history);
         $this->assertStringContainsString('evidencia.pdf</a>', $html);
     }
 
@@ -352,28 +359,30 @@ final class decision_forms_test extends \advanced_testcase {
      * @covers \local_crea\output\project_gestion::export_for_template
      */
     public function test_project_gestion_as_p2(): void {
-        global $OUTPUT;
+        global $PAGE;
+        $output = $PAGE->get_renderer('core');
         $pid = (int)$this->f->project->id;
         $this->setUser($this->f->users['di']);
         $id = \local_crea\local\decision\decision_service::request($pid, 0, 'suspend', 'Esperar un insumo (ficticio).');
 
         $this->setUser($this->f->users['leader']);
         $leader = (new \local_crea\output\project_gestion($pid, (int)$this->f->users['leader']->id))
-            ->export_for_template($OUTPUT);
+            ->export_for_template($output);
         $this->assertSame(['di', 'expert', 'supervisor'], array_column($leader['roles'], 'func'));
         $this->assertSame([true, true, true], array_column($leader['roles'], 'canassign'));
         $this->assertSame('', $leader['cantassign']);
         $this->assertCount(1, $leader['decisions']);
         $this->assertFalse($leader['decisions'][0]['candecide'], 'The leader reads; the supervisor decides (D5)');
         $this->assertTrue($leader['hasitems']);
-        $html = $OUTPUT->render_from_template('local_crea/project_gestion', $leader);
-        $this->assertStringContainsString('data-action="local_crea-assign" data-projectid="' . $pid . '" data-func="expert"', $html);
+        $html = $output->render_from_template('local_crea/project_gestion', $leader);
+        $button = 'data-action="local_crea-assign" data-projectid="' . $pid . '" data-func="expert"';
+        $this->assertStringContainsString($button, $html);
         $this->assertStringContainsString(get_string('gestion_requests', 'local_crea'), $html);
         $this->assertStringContainsString(get_string('gestion_historytitle', 'local_crea'), $html);
 
         $this->setUser($this->f->users['supervisor']);
         $sup = (new \local_crea\output\project_gestion($pid, (int)$this->f->users['supervisor']->id))
-            ->export_for_template($OUTPUT);
+            ->export_for_template($output);
         $this->assertTrue($sup['decisions'][0]['candecide']);
         $this->assertSame($id, $sup['decisions'][0]['id']);
         $this->assertSame([false, false, false], array_column($sup['roles'], 'canassign'));
