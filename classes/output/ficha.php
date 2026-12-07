@@ -524,7 +524,10 @@ final class ficha {
         foreach ($this->modules as $m) {
             $numbers[$m['key']] = $m['n'];
         }
-        $acts = transversal::changes($projectid, $kind);
+        // One more than the page tells whether older changes exist (S15-9).
+        $acts = transversal::changes($projectid, $kind, transversal::LOG_PAGE + 1);
+        $more = count($acts) > transversal::LOG_PAGE;
+        $acts = array_slice($acts, 0, transversal::LOG_PAGE);
         $uuids = array_unique(array_filter(array_map(fn($a) => (string)($a->data['uuid'] ?? ''), $acts)));
         $activities = [];
         if ($uuids) {
@@ -555,7 +558,8 @@ final class ficha {
             $log[] = ['what' => $what, 'by' => $user ? fullname($user) : '',
                 'at' => userdate((int)$act->timecreated, get_string('strftimedatetimeshort', 'langconfig'))];
         }
-        return ['vals' => $vals, 'log' => $log, 'haslog' => (bool)$log, 'nlog' => count($log)];
+        return ['vals' => $vals, 'log' => $log, 'haslog' => (bool)$log, 'nlog' => count($log),
+            'more' => $more ? get_string('eval_log_more', 'local_crea', count($log)) : ''];
     }
 
     /**
@@ -571,7 +575,8 @@ final class ficha {
         $state = evaluation::state((int)$this->project->id);
         $cols = [];
         foreach ($state['objectives'] as $objective) {
-            $cols[] = ['key' => self::column_key($objective), 'title' => $objective['statement']];
+            $cols[] = ['key' => self::column_key($objective), 'title' => $objective['retired']
+                ? get_string('eval_col_retired', 'local_crea', $objective['statement']) : $objective['statement']];
         }
         $rows = [];
         foreach ($state['rows'] as $row) {
@@ -653,7 +658,10 @@ final class ficha {
             $numbers[$m['key']] = $m['n'];
         }
         $log = [];
-        foreach (evaluation::changes((int)$this->project->id) as $act) {
+        $acts = evaluation::changes((int)$this->project->id, evaluation::LOG_PAGE + 1);
+        $more = count($acts) > evaluation::LOG_PAGE;
+        $users = [];
+        foreach (array_slice($acts, 0, evaluation::LOG_PAGE) as $act) {
             $data = $act->data;
             $before = (array)($data['contributionsbefore'] ?? []);
             $after = (array)$data['contributionsafter'];
@@ -670,7 +678,7 @@ final class ficha {
             $title = isset($data['title']) ? (string)$data['title']
                 : $DB->get_field('local_crea_activity', 'title', ['uuid' => (string)($data['uuid'] ?? '')]);
             $moment = ($data['moment'] ?? '') === 'demonstrate' ? 'show' : (string)($data['moment'] ?? 'share');
-            $user = \core_user::get_user((int)$act->userid);
+            $user = $users[(int)$act->userid] ??= \core_user::get_user((int)$act->userid);
             $log[] = [
                 'what' => get_string('eval_log_change', 'local_crea', (object)[
                     'n' => $numbers[$data['module'] ?? ''] ?? '?',
@@ -683,7 +691,8 @@ final class ficha {
                 'at' => userdate((int)$act->timecreated, get_string('strftimedatetimeshort', 'langconfig')),
             ];
         }
-        return ['vals' => $vals, 'log' => $log, 'haslog' => (bool)$log, 'nlog' => count($log)];
+        return ['vals' => $vals, 'log' => $log, 'haslog' => (bool)$log, 'nlog' => count($log),
+            'more' => $more ? get_string('eval_log_more', 'local_crea', count($log)) : ''];
     }
 
     /**

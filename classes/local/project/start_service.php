@@ -154,7 +154,7 @@ final class start_service {
             ]);
             $adopted = cur::adopted((int)$project->id);
             // Each essential objective of the adopted source becomes a module with its own identity (S11-1).
-            $modules = module_service::materialize((int)$project->id);
+            $modules = module_service::materialize($grant);
             act_log::record($grant->act_fields() + [
                 'objecttype' => 'project',
                 'objectid' => (int)$project->id,

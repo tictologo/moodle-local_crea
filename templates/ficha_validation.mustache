@@ -22,7 +22,7 @@
 
     Example context (json):
     {"vals": [{"label": "Validar disciplinar", "hint": "Corresponde a Ana · Experto.", "review": false}],
-     "log": [{"what": "Página «¿De qué se trata?» completada.", "by": "Sara", "at": "7/12/26, 10:00"}], "haslog": true, "nlog": 1}
+     "log": [{"what": "Página «¿De qué se trata?» completada.", "by": "Sara", "at": "7/12/26, 10:00"}], "haslog": true, "nlog": 1, "more": ""}
 }}
 <div class="local-crea-valid" aria-labelledby="local-crea-valh"><h5 id="local-crea-valh">{{#str}} eval_validation, local_crea {{/str}}</h5><div class="local-crea-vgrid">{{#vals}}<div><button type="button" class="btn btn-secondary" disabled>{{label}}</button><div class="local-crea-vhint">{{hint}}{{#review}}<br><a class="local-crea-lnk" href="#local-crea-missing">{{#str}} eval_review, local_crea {{/str}}</a>{{/review}}</div></div>{{/vals}}</div>
-{{#haslog}}<details class="local-crea-sub mt-3"><summary>{{#str}} eval_log, local_crea {{/str}} <small>{{nlog}}</small></summary><div class="local-crea-subin"><ul class="local-crea-log">{{#log}}<li>{{what}} <small>· {{by}} · {{at}}</small></li>{{/log}}</ul></div></details>{{/haslog}}</div>
+{{#haslog}}<details class="local-crea-sub mt-3"><summary>{{#str}} eval_log, local_crea {{/str}} <small>{{nlog}}</small></summary><div class="local-crea-subin"><ul class="local-crea-log">{{#log}}<li>{{what}} <small>· {{by}} · {{at}}</small></li>{{/log}}</ul>{{#more}}<p class="small text-muted mb-0">{{more}}</p>{{/more}}</div></details>{{/haslog}}</div>

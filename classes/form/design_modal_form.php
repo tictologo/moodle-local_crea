@@ -229,11 +229,15 @@ abstract class design_modal_form extends source_modal_form {
      * Errors of the fields of the matrix (P5 checkW): numbers, not negative, at most 100, and nothing for an
      * activity that is not summative (RN-016). Nothing is corrected.
      *
+     * A column whose essential objective left the adopted source only accepts its current value or less
+     * (S15-6).
+     *
      * @param array $data
      * @param string $evaluative
+     * @param int[] $current Contributions the activity has now, objective UUID => hundredths.
      * @return array Field => message.
      */
-    protected function weight_errors(array $data, string $evaluative): array {
+    protected function weight_errors(array $data, string $evaluative, array $current = []): array {
         $errors = [];
         $weights = $this->weights_from($data);
         $i = 0;
@@ -244,6 +248,12 @@ abstract class design_modal_form extends source_modal_form {
                     : 'rule_weightinvalid', 'local_crea');
             }
             $i++;
+        }
+        foreach (array_values($this->objectives()) as $j => $objective) {
+            $value = $weights[$objective['uuid']] ?? null;
+            if (!isset($errors['w' . $j]) && $objective['retired'] && $value > ($current[$objective['uuid']] ?? 0)) {
+                $errors['w' . $j] = get_string('rule_weightretired', 'local_crea');
+            }
         }
         if (!$errors && $evaluative !== 'summative' && array_filter($weights)) {
             $first = array_search(true, array_map(fn($v) => $v > 0, array_values($weights)), true);

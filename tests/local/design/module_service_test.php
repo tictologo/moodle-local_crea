@@ -83,8 +83,13 @@ final class module_service_test extends \advanced_testcase {
         $this->assertSame(['Conductismo', 'Cognitivismo'], $read[0]['themes']);
         $this->assertStringContainsString('fundamentos del aprendizaje', $read[0]['statement']);
 
-        // A second call keeps the same identities.
-        module_service::materialize($id);
+        // Outside the guarded start nothing is created again, and the identities stay (S15-8).
+        try {
+            module_service::materialize(new \local_crea\local\access\grant('start_development', 'di', 2, 1, $id, null, null));
+            $this->fail('A grant that is not the one of a write in progress cannot create modules');
+        } catch (\coding_exception $e) {
+            $this->assertStringContainsString('start_development', $e->getMessage());
+        }
         $this->assertSame(array_column($modules, 'uuid'), array_column(module_service::modules($id), 'uuid'));
 
         $act = $DB->get_record('local_crea_act', ['projectid' => $id, 'action' => 'start_development'], '*', MUST_EXIST);
@@ -115,9 +120,19 @@ final class module_service_test extends \advanced_testcase {
      * @covers \local_crea\local\design\module_service::materialize_started
      */
     public function test_materialize_started(): void {
-        global $DB;
+        global $CFG, $DB;
         $id = (int)$this->f->project->id;
         $this->f->adopt();
+        $DB->set_field('local_crea_project', 'status', 'development', ['id' => $id]);
+        // Only the upgrade may call it: no other writer runs then (S15-8).
+        try {
+            module_service::materialize_started();
+            $this->fail('Outside the upgrade it must refuse');
+        } catch (\coding_exception $e) {
+            $this->assertSame(0, $DB->count_records('local_crea_module', ['projectid' => $id]));
+        }
+        $DB->set_field('local_crea_project', 'status', 'programmed', ['id' => $id]);
+        $CFG->upgraderunning = time();
         module_service::materialize_started();
         $this->assertSame(0, $DB->count_records('local_crea_module', ['projectid' => $id]));
         $DB->set_field('local_crea_project', 'status', 'development', ['id' => $id]);

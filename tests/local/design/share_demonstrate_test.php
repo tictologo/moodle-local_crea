@@ -231,14 +231,17 @@ final class share_demonstrate_test extends \advanced_testcase {
             $assign->uuid,
             self::data(['modkind' => 'assign', 'evaluative' => 'summative', 'weight' => 10001])
         ));
-        $this->assert_rule('weightinvalid', fn() => activity_service::save_activity(
-            $id,
-            $this->rev(),
-            $uuid,
-            'demonstrate',
-            $assign->uuid,
-            self::data(['modkind' => 'assign', 'evaluative' => 'summative', 'weight' => -1])
-        ));
+        // The legacy entry «weight» refuses before converting: a fraction is never truncated (H2, S15-7).
+        foreach ([-1, 12.9, -0.9, 'abc', 10000.9, '12.5', ''] as $weight) {
+            $this->assert_rule('weightinvalid', fn() => activity_service::save_activity(
+                $id,
+                $this->rev(),
+                $uuid,
+                'demonstrate',
+                $assign->uuid,
+                self::data(['modkind' => 'assign', 'evaluative' => 'summative', 'weight' => $weight])
+            ));
+        }
         $this->assert_rule('activityinvalid', fn() => activity_service::save_activity(
             $id,
             $this->rev(),

@@ -70,6 +70,61 @@ final class act_log {
         return (int)$DB->insert_record('local_crea_act', $act);
     }
 
+    /** @var int Acts read per batch when a record of a component filters them (S15-9). */
+    public const SCAN_BATCH = 200;
+
+    /**
+     * The newest acts of a project that a record of a component keeps, newest first. The acts are read in
+     * batches until $limit of them are kept or the history ends, so unrelated acts never push the pertinent
+     * ones out of the page (S15-9). Nothing is deleted: the full history stays in the acts.
+     *
+     * @param int $projectid
+     * @param string[] $objecttypes
+     * @param string[] $actions
+     * @param callable $keep fn(\stdClass $act, array $data): mixed; null drops the act, anything else is
+     *        stored in $act->change, with the decoded payload in $act->data.
+     * @param int $limit Most acts to return.
+     * @return \stdClass[]
+     */
+    public static function scan(int $projectid, array $objecttypes, array $actions, callable $keep, int $limit): array {
+        global $DB;
+        [$typesql, $typeparams] = $DB->get_in_or_equal($objecttypes, SQL_PARAMS_NAMED, 'ot');
+        [$actsql, $actparams] = $DB->get_in_or_equal($actions, SQL_PARAMS_NAMED, 'ac');
+        $params = $typeparams + $actparams + ['projectid' => $projectid];
+        $select = "projectid = :projectid AND objecttype $typesql AND action $actsql";
+        $out = [];
+        $from = 0;
+        while (count($out) < $limit) {
+            $acts = $DB->get_records_select(
+                'local_crea_act',
+                $select,
+                $params,
+                'timecreated DESC, id DESC',
+                '*',
+                $from,
+                self::SCAN_BATCH
+            );
+            foreach ($acts as $act) {
+                $data = json_decode((string)$act->payload, true) ?: [];
+                $change = $keep($act, $data);
+                if ($change === null) {
+                    continue;
+                }
+                $act->data = $data;
+                $act->change = $change;
+                $out[] = $act;
+                if (count($out) >= $limit) {
+                    break;
+                }
+            }
+            if (count($acts) < self::SCAN_BATCH) {
+                break;
+            }
+            $from += self::SCAN_BATCH;
+        }
+        return $out;
+    }
+
     /**
      * Compute the fingerprint of an act row.
      *

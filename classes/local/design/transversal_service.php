@@ -46,8 +46,8 @@ final class transversal_service {
     /** @var string The page whose list of activities is read from the modules. */
     public const ROUTE_PAGE = 'route';
 
-    /** @var int Acts read for the record of a component: the most recent (volume of the MVP, S9-16). */
-    private const LOG_READ = 200;
+    /** @var int Pertinent changes a record of a component shows: the most recent ones (S15-9). */
+    public const LOG_PAGE = 50;
 
     /** @var string[] Typologies of a general resource (P5). */
     public const TYPOLOGIES = ['video', 'infographic', 'document', 'podcast', 'interactive'];
@@ -276,50 +276,32 @@ final class transversal_service {
      *
      * @param int $projectid
      * @param string $kind presentation or guide.
+     * @param int $limit Most changes to return; unrelated acts never take their place (S15-9).
      * @return \stdClass[] Acts, most recent first, each with `data` (payload) and `change` (route, own or orientation).
      */
-    public static function changes(int $projectid, string $kind): array {
-        global $DB;
+    public static function changes(int $projectid, string $kind, int $limit = self::LOG_PAGE): array {
         $own = $kind === 'presentation' ? 'edit_presentation' : 'edit_guide';
-        [$insql, $params] = $DB->get_in_or_equal(
-            [$own, 'add_activity', 'edit_activity', 'edit_orientation'],
-            SQL_PARAMS_NAMED
-        );
-        $acts = $DB->get_records_select(
-            'local_crea_act',
-            "projectid = :projectid AND objecttype IN ('module', 'component') AND action $insql",
-            $params + ['projectid' => $projectid],
-            'timecreated DESC, id DESC',
-            '*',
-            0,
-            self::LOG_READ
-        );
-        $out = [];
-        foreach ($acts as $act) {
-            $data = json_decode((string)$act->payload, true) ?: [];
+        $keep = function (\stdClass $act, array $data) use ($own, $kind): ?string {
             $before = (array)($data['before'] ?? []);
             $after = (array)($data['after'] ?? []);
             if ($act->action === $own) {
-                $change = 'own';
-            } else if ($kind === 'presentation' && $act->action !== 'edit_orientation') {
+                return 'own';
+            }
+            if ($kind === 'presentation') {
                 // The route reads title and hours: any other field leaves the presentation as it was.
                 $route = fn(array $f) => [(string)($f['title'] ?? ''), (int)($f['hours'] ?? 0)];
-                $change = $act->action === 'add_activity' || $route($before) !== $route($after) ? 'route' : null;
-            } else if ($kind === 'guide') {
-                $direct = $act->action === 'edit_orientation';
-                $old = $direct ? (string)($data['before'] ?? '') : (string)($before['orientation'] ?? '');
-                $new = $direct ? (string)($data['after'] ?? '') : (string)($after['orientation'] ?? '');
-                $change = $old !== $new ? 'orientation' : null;
-            } else {
-                $change = null;
+                return $act->action === 'add_activity' || $route($before) !== $route($after) ? 'route' : null;
             }
-            if ($change !== null) {
-                $act->data = $data;
-                $act->change = $change;
-                $out[] = $act;
-            }
-        }
-        return $out;
+            $direct = $act->action === 'edit_orientation';
+            $old = $direct ? (string)($data['before'] ?? '') : (string)($before['orientation'] ?? '');
+            $new = $direct ? (string)($data['after'] ?? '') : (string)($after['orientation'] ?? '');
+            return $old !== $new ? 'orientation' : null;
+        };
+        // Only the acts a component depends on are read: the guide reads orientations, the presentation
+        // reads the route.
+        $actions = $kind === 'presentation' ? [$own, 'add_activity', 'edit_activity']
+            : [$own, 'add_activity', 'edit_activity', 'edit_orientation'];
+        return act_log::scan($projectid, ['module', 'component'], $actions, $keep, $limit);
     }
 
     /**

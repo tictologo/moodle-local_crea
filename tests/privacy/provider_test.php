@@ -127,6 +127,25 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     }
 
     /**
+     * The acts of the design are exported to their author with their payload (H6 of Codex S10–S15).
+     *
+     * @covers \local_crea\privacy\provider::export_user_data
+     */
+    public function test_export_design_act(): void {
+        $system = \context_system::instance();
+        $sara = $this->f->users['di'];
+        \local_crea\local\evidence\act_log::record(['projectid' => (int)$this->f->project->id, 'objecttype' => 'component',
+            'objectid' => 1, 'action' => 'edit_presentation', 'func' => 'di', 'userid' => (int)$sara->id,
+            'payload' => ['key' => 'about', 'before' => '', 'after' => 'Texto ficticio.']]);
+        provider::export_user_data(new approved_contextlist($sara, 'local_crea', [$system->id]));
+        $writer = writer::with_context($system);
+        $acts = $writer->get_data([get_string('pluginname', 'local_crea'), get_string('privacy:acts', 'local_crea')])->acts;
+        $design = array_values(array_filter($acts, fn($a) => $a->action === 'edit_presentation'));
+        $this->assertCount(1, $design);
+        $this->assertStringContainsString('Texto ficticio.', json_encode($design[0]));
+    }
+
+    /**
      * A responsible of a dependency, without any other role, finds it in the system context and
      * receives it in the export; so does whoever wrote a commitment (S4).
      *

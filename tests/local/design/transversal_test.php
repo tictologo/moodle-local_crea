@@ -379,4 +379,84 @@ final class transversal_test extends \advanced_testcase {
         $this->assertSame($before[1], $DB->get_records('local_crea_need'));
         $this->assertSame($acts + 1, $DB->count_records('local_crea_act'));
     }
+
+    /**
+     * Suspension, loss of the DI assignment between opening and sending, and a double send: nothing is written
+     * in any of the three services, and a single act per accepted change. Many recent unrelated acts never
+     * push the pertinent change out of the record of the presentation (H4 and H6 of Codex S10–S15, S15-9).
+     *
+     * Criterios: PA-C03-005B, PA-C03-006B, PA-C03-006A.
+     *
+     * @covers \local_crea\local\design\transversal_service::save_page
+     * @covers \local_crea\local\design\transversal_service::save_orientation
+     * @covers \local_crea\local\design\transversal_service::add_resource
+     * @covers \local_crea\local\design\transversal_service::changes
+     * @covers \local_crea\local\evidence\act_log::scan
+     * @covers \local_crea\form\presentation_form
+     */
+    public function test_suspended_revoked_double_and_record_window(): void {
+        global $DB;
+        $id = (int)$this->f->project->id;
+        $this->setUser($this->f->users['di']);
+        $snapshot = fn() => [$DB->get_records('local_crea_component'), $DB->get_records('local_crea_need'),
+            $DB->count_records('local_crea_act'), $this->rev()];
+        $resource = ['title' => 'Video ficticio', 'intention' => 'Presentar (ficticio).', 'typology' => 'video',
+            'origin' => 'own', 'placement' => 'course'];
+
+        // The DI opens the form; the assignment ends before sending.
+        $form = new presentation_form(null, null, 'post', '', [], true, presentation_form::mock_ajax_submit([
+            'projectid' => $id, 'revision' => $this->rev(), 'page' => 'commitments', 'text' => 'Compromisos (ficticio).']), true);
+        $DB->set_field('local_crea_assignment', 'timeend', time() - 1, ['id' => $this->f->assignments['di']->id]);
+        $before = $snapshot();
+        try {
+            $form->process_dynamic_submission();
+            $this->fail('A DI whose assignment ended no longer writes');
+        } catch (access_denied $e) {
+            $this->assertEquals($before, $snapshot());
+        }
+        $DB->set_field('local_crea_assignment', 'timeend', 0, ['id' => $this->f->assignments['di']->id]);
+
+        // A suspended project is consultation only, in the three services.
+        $DB->set_field('local_crea_project', 'mgmtstate', 'suspended', ['id' => $id]);
+        $before = $snapshot();
+        $calls = [
+            fn() => transversal_service::save_page($id, $this->rev(), 'commitments', 'Intento (ficticio).'),
+            fn() => transversal_service::save_orientation($id, $this->rev(), 'Intento (ficticio).'),
+            fn() => transversal_service::add_resource($id, $this->rev(), $resource),
+        ];
+        foreach ($calls as $call) {
+            try {
+                $call();
+                $this->fail('A suspended project is consultation only');
+            } catch (access_denied $e) {
+                $this->assertEquals($before, $snapshot());
+            }
+        }
+        $DB->set_field('local_crea_project', 'mgmtstate', 'active', ['id' => $id]);
+
+        // A double send of a page and of a resource: the second one is stale and writes nothing.
+        $rev = $this->rev();
+        transversal_service::save_page($id, $rev, 'commitments', 'Compromisos (ficticio).');
+        $before = $snapshot();
+        $this->assert_rule('stale', fn() => transversal_service::save_page($id, $rev, 'commitments', 'Otra (ficticia).'));
+        $rev = $this->rev();
+        transversal_service::add_resource($id, $rev, $resource);
+        $this->assertSame($before[2] + 1, $DB->count_records('local_crea_act'));
+        $before = $snapshot();
+        $this->assert_rule('stale', fn() => transversal_service::add_resource($id, $rev, $resource));
+        $this->assertEquals($before, $snapshot());
+
+        // 210 recent acts that only change criteria do not hide the edit of the page.
+        $module = module_service::modules($id)[0];
+        for ($k = 0; $k < 210; $k++) {
+            \local_crea\local\evidence\act_log::record(['projectid' => $id, 'objecttype' => 'module',
+                'objectid' => (int)$module->id, 'action' => 'edit_activity', 'func' => 'di',
+                'userid' => (int)$this->f->users['di']->id, 'payload' => ['module' => $module->uuid, 'uuid' => 'x',
+                'before' => ['title' => 'A', 'hours' => 100, 'criteria' => 'c' . $k],
+                'after' => ['title' => 'A', 'hours' => 100, 'criteria' => 'c' . ($k + 1)]]]);
+        }
+        $changes = transversal_service::changes($id, 'presentation');
+        $this->assertContains('own', array_column($changes, 'change'));
+        $this->assertNotContains('route', array_column(array_slice($changes, 0, 1), 'change'));
+    }
 }

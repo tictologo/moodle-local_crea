@@ -125,7 +125,11 @@ final class contributions_form extends design_modal_form {
         if (isset($errors['stale']) || !$this->activity()) {
             return $errors;
         }
-        return $errors + $this->weight_errors($data, (string)$this->activity()->evaluative);
+        return $errors + $this->weight_errors(
+            $data,
+            (string)$this->activity()->evaluative,
+            activity_service::contributions((int)$this->activity()->id)
+        );
     }
 
     /**
