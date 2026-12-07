@@ -221,4 +221,54 @@ class local_crea_generator extends component_generator_base {
         $record->id = $DB->insert_record('local_crea_decision', $record);
         return $record;
     }
+
+    /**
+     * Fictitious template version (D7): a manifest like the one development prepares, already registered.
+     *
+     * @param array $record family, version; optional familyname, package, status (prepared, published,
+     *        withdrawn), publishref, withdrawreason, components (comma separated), changes (separated by «|»).
+     * @return stdClass Row of local_crea_template.
+     */
+    public function create_template(array $record): stdClass {
+        global $DB;
+
+        $version = (int)$record['version'];
+        $family = (string)($record['family'] ?? 'FICT-BASE');
+        $components = array_map('trim', explode(',', (string)($record['components'] ??
+            'Registro curricular,Presentación del curso,Actividades y lecciones,Guía del tutor,Guiones')));
+        $manifest = [
+            'family' => ['idnumber' => $family, 'name' => (string)($record['familyname'] ?? 'Curso modular (ficticia)')],
+            'version' => $version,
+            'package' => (string)($record['package'] ?? 'FICT-base-' . $version),
+            'kinds' => ['syllabus', 'design', 'delivery'],
+            'components' => array_map(fn($c) => ['key' => 'c' . substr(sha1($c), 0, 8), 'name' => $c], $components),
+            'changes' => array_values(array_filter(array_map('trim', explode('|', (string)($record['changes'] ??
+                'Versión ficticia para pruebas.'))))),
+        ];
+        $content = \local_crea\local\evidence\canonical_json::encode($manifest);
+        $status = (string)($record['status'] ?? 'prepared');
+        $now = time();
+        $row = (object)[
+            'familyidnumber' => $family,
+            'familyname' => $manifest['family']['name'],
+            'version' => $version,
+            'packageref' => $manifest['package'],
+            'manifest' => $content,
+            'sha256' => hash('sha256', $content),
+            'status' => $status,
+            'preparedby' => (int)get_admin()->id,
+            'timeprepared' => $now - 30 * DAYSECS,
+            'publishedby' => $status === 'prepared' ? 0 : (int)($record['publishedby'] ?? get_admin()->id),
+            'timepublished' => $status === 'prepared' ? 0 : $now - 20 * DAYSECS,
+            'publishref' => $status === 'prepared' ? null : (string)($record['publishref'] ?? 'Acta ficticia ' . $version),
+            'withdrawnby' => $status === 'withdrawn' ? (int)get_admin()->id : 0,
+            'timewithdrawn' => $status === 'withdrawn' ? $now - 10 * DAYSECS : 0,
+            'withdrawreason' => $status === 'withdrawn' ? (string)($record['withdrawreason'] ?? 'Motivo ficticio.') : null,
+            'usermodified' => 0,
+            'timecreated' => $now,
+            'timemodified' => $now,
+        ];
+        $row->id = (int)$DB->insert_record('local_crea_template', $row);
+        return $row;
+    }
 }

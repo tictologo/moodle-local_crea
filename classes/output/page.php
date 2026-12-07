@@ -29,16 +29,18 @@ namespace local_crea\output;
  */
 final class page {
     /**
-     * Navigation of CREA by function (P1): Inicio for everyone enabled, Centro de dirección for leaders.
+     * Navigation of CREA by function (P1): Inicio for everyone enabled, Centro de dirección and Plantillas
+     * for leaders (P3).
      *
      * @param bool $leader
-     * @param string $current mine or centre.
+     * @param string $current mine, centre or templates.
      * @return string HTML.
      */
     public static function nav(bool $leader, string $current): string {
         $items = ['mine' => new \moodle_url('/local/crea/index.php', ['view' => 'mine'])];
         if ($leader) {
             $items['centre'] = new \moodle_url('/local/crea/index.php');
+            $items['templates'] = new \moodle_url('/local/crea/templates.php');
         }
         $html = '';
         foreach ($items as $key => $url) {

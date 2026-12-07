@@ -100,5 +100,13 @@ function xmldb_local_crea_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120702, 'local', 'crea');
     }
 
+    if ($oldversion < 2026120704) {
+        // S8: versions of institutional template families (RF-C02-004, RN-029; S8-1).
+        if (!$dbman->table_exists('local_crea_template')) {
+            $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', 'local_crea_template');
+        }
+        upgrade_plugin_savepoint(true, 2026120704, 'local', 'crea');
+    }
+
     return true;
 }

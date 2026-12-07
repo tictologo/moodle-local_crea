@@ -1,0 +1,38 @@
+{
+  "family": {
+    "idnumber": "FICT-CREA-BASE",
+    "name": "Curso modular CREA (ficticia)"
+  },
+  "version": 1,
+  "package": "CREA-base-1",
+  "kinds": [
+    "syllabus",
+    "design",
+    "delivery"
+  ],
+  "components": [
+    {
+      "key": "curricular",
+      "name": "Registro curricular"
+    },
+    {
+      "key": "presentation",
+      "name": "Presentación del curso"
+    },
+    {
+      "key": "activities",
+      "name": "Actividades y lecciones"
+    },
+    {
+      "key": "tutorguide",
+      "name": "Guía del tutor"
+    },
+    {
+      "key": "scripts",
+      "name": "Guiones"
+    }
+  ],
+  "changes": [
+    "Primera versión de la familia con los cinco componentes."
+  ]
+}

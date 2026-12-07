@@ -52,6 +52,7 @@ class provider implements
         'local_crea_dependency' => ['responsibleid', 'usermodified'],
         'local_crea_decision' => ['proposerid', 'decidedby', 'usermodified'],
         'local_crea_holiday' => ['publishedby', 'usermodified'],
+        'local_crea_template' => ['preparedby', 'publishedby', 'withdrawnby', 'usermodified'],
     ];
 
     /**
@@ -144,6 +145,14 @@ class provider implements
             'usermodified' => 'privacy:metadata:holiday:usermodified',
             'timemodified' => 'privacy:metadata:timemodified',
         ], 'privacy:metadata:holiday');
+        $collection->add_database_table('local_crea_template', [
+            'preparedby' => 'privacy:metadata:template:preparedby',
+            'publishedby' => 'privacy:metadata:template:publishedby',
+            'withdrawnby' => 'privacy:metadata:template:withdrawnby',
+            'withdrawreason' => 'privacy:metadata:template:withdrawreason',
+            'usermodified' => 'privacy:metadata:template:usermodified',
+            'timemodified' => 'privacy:metadata:timemodified',
+        ], 'privacy:metadata:template');
         $collection->add_subsystem_link('core_files', [], 'privacy:metadata:filearea');
         return $collection;
     }
@@ -367,6 +376,31 @@ class provider implements
                     'privacy:calendar',
                     'local_crea'
                 )]), (object)['calendar' => $data]);
+            }
+
+            $templates = $DB->get_records_select(
+                'local_crea_template',
+                'preparedby = :u1 OR publishedby = :u2 OR withdrawnby = :u3 OR usermodified = :u4',
+                ['u1' => $userid, 'u2' => $userid, 'u3' => $userid, 'u4' => $userid],
+                'familyidnumber ASC, version ASC'
+            );
+            $data = array_values(array_map(fn($t) => (object)[
+                'family' => $t->familyidnumber,
+                'version' => (int)$t->version,
+                'package' => $t->packageref,
+                'status' => $t->status,
+                'preparedby' => (int)$t->preparedby,
+                'publishedby' => (int)$t->publishedby,
+                'publishref' => $t->publishref,
+                'withdrawnby' => (int)$t->withdrawnby,
+                'withdrawreason' => $t->withdrawreason,
+                'timemodified' => \core_privacy\local\request\transform::datetime($t->timemodified),
+            ], $templates));
+            if ($data) {
+                writer::with_context($context)->export_data(array_merge($base, [get_string(
+                    'privacy:templates',
+                    'local_crea'
+                )]), (object)['templates' => $data]);
             }
 
             $files = $DB->get_records('local_crea_file', ['userid' => $userid], 'id ASC');
