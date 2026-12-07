@@ -115,10 +115,11 @@ final class availability_service_test extends \advanced_testcase {
         $this->assertCount(2, $card['rows']);
         $this->assertSame(2, $card['active']);
         $this->assertTrue($view['candeclare']);
-        $json = json_encode($view);
-        $this->assertStringNotContainsString('%', $json, 'No percentage of saturation');
-        $this->assertStringNotContainsString('4800', $json, 'Academic hours are not shown as effort');
-        $this->assertStringNotContainsString('9600', $json, 'Academic hours are not shown as effort');
+        $this->assertStringNotContainsString('%', json_encode($view), 'No percentage of saturation');
+        foreach ($card['rows'] as $row) {
+            // Academic hours (48 and 96) are not shown as effort.
+            $this->assertSame(['code', 'title', 'url', 'situation', 'role', 'reception', 'paused'], array_keys($row));
+        }
     }
 
     /**

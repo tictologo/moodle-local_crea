@@ -339,9 +339,10 @@ final class decision_service {
                 // A pending request of the same kind is answered by the direct action.
                 foreach (
                     $DB->get_records('local_crea_decision', ['projectid' => $project->id, 'kind' => $kind,
-                        'status' => 'pending']) as $pending
+                        'status' => 'pending'], 'id ASC') as $pending
                 ) {
                     self::close($pending, 'obsolete', $grant, $reason, $id);
+                    $options['obsolete'][] = (int)$pending->id;
                 }
                 self::apply($project, $grant, $kind, $reason, $id, $options);
             }
@@ -371,7 +372,7 @@ final class decision_service {
 
         $before = self::state($project);
         $record = ['id' => $project->id];
-        $effects = [];
+        $effects = !empty($options['obsolete']) ? ['obsolete' => $options['obsolete']] : [];
         switch ($kind) {
             case 'suspend':
                 $record += ['mgmtstate' => 'suspended', 'prevstatus' => $project->status];

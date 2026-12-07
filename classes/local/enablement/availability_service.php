@@ -86,32 +86,36 @@ final class availability_service {
             $before = ['availability' => $first->availability, 'declaredby' => (int)$first->declaredby,
                 'recordedby' => (int)$first->recordedby, 'timedeclared' => (int)$first->timedeclared];
             $transaction = $DB->start_delegated_transaction();
-            foreach ($enablements as $enablement) {
-                $DB->update_record('local_crea_enablement', (object)[
-                    'id' => $enablement->id,
-                    'availability' => $availability,
-                    'declaredby' => $userid,
-                    'recordedby' => $grant->userid,
+            try {
+                foreach ($enablements as $enablement) {
+                    $DB->update_record('local_crea_enablement', (object)[
+                        'id' => $enablement->id,
+                        'availability' => $availability,
+                        'declaredby' => $userid,
+                        'recordedby' => $grant->userid,
+                        'timedeclared' => $timedeclared,
+                        'timemodified' => $now,
+                    ]);
+                }
+                $actid = act_log::record($grant->act_fields() + [
+                    'objecttype' => 'enablement',
+                    'objectid' => (int)$first->id,
+                    'action' => 'availability',
+                    'result' => 'declared',
+                    'informant' => $source,
                     'timedeclared' => $timedeclared,
-                    'timemodified' => $now,
+                    'payload' => [
+                        'userid' => $userid,
+                        'enablements' => array_map('intval', array_keys($enablements)),
+                        'before' => $before,
+                        'after' => ['availability' => $availability, 'declaredby' => $userid,
+                            'recordedby' => $grant->userid, 'timedeclared' => $timedeclared],
+                    ],
                 ]);
+                $transaction->allow_commit();
+            } catch (\Throwable $e) {
+                $transaction->rollback($e);
             }
-            $actid = act_log::record($grant->act_fields() + [
-                'objecttype' => 'enablement',
-                'objectid' => (int)$first->id,
-                'action' => 'availability',
-                'result' => 'declared',
-                'informant' => $source,
-                'timedeclared' => $timedeclared,
-                'payload' => [
-                    'userid' => $userid,
-                    'enablements' => array_map('intval', array_keys($enablements)),
-                    'before' => $before,
-                    'after' => ['availability' => $availability, 'declaredby' => $userid,
-                        'recordedby' => $grant->userid, 'timedeclared' => $timedeclared],
-                ],
-            ]);
-            $transaction->allow_commit();
         } finally {
             $lock->release();
         }
@@ -129,7 +133,8 @@ final class availability_service {
         global $DB;
 
         $declared = null;
-        foreach (self::enablements($scopeid, $userid) as $enablement) {
+        $enablements = self::enablements($scopeid, $userid);
+        foreach ($enablements as $enablement) {
             if (trim((string)$enablement->availability) === '') {
                 continue;
             }
@@ -140,10 +145,12 @@ final class availability_service {
         if (!$declared) {
             return null;
         }
+        // The act is linked to the first enablement of the declaration: look at all of them.
+        [$insql, $inparams] = $DB->get_in_or_equal(array_keys($enablements), SQL_PARAMS_NAMED, 'enb');
         $acts = $DB->get_records_select(
             'local_crea_act',
-            "scopeid = :scopeid AND objecttype = 'enablement' AND action = 'availability' AND objectid = :objectid",
-            ['scopeid' => $scopeid, 'objectid' => $declared->id],
+            "scopeid = :scopeid AND objecttype = 'enablement' AND action = 'availability' AND objectid $insql",
+            ['scopeid' => $scopeid] + $inparams,
             'id DESC',
             'id, informant',
             0,

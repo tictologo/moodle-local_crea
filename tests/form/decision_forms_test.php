@@ -145,6 +145,35 @@ final class decision_forms_test extends \advanced_testcase {
     }
 
     /**
+     * An unknown id and a pending id of a request give the same generic denial to whoever has no
+     * authority, so ids cannot be probed (RN-008).
+     *
+     * Criterios: PA-C01-009B.
+     *
+     * @covers \local_crea\form\decide_institutional::process_dynamic_submission
+     */
+    public function test_decide_ids_cannot_be_probed(): void {
+        global $DB;
+        $pid = (int)$this->f->project->id;
+        $this->setUser($this->f->users['di']);
+        $id = \local_crea\local\decision\decision_service::request($pid, 0, 'cancel', 'Retiro del curso (ficticio).');
+
+        foreach (['otherleader', 'leader', 'di'] as $who) {
+            $this->setUser($this->f->users[$who]);
+            foreach ([$id, $id + 1000] as $decisionid) {
+                try {
+                    $this->submit(decide_institutional::class, ['decisionid' => $decisionid, 'revision' => 1,
+                        'result' => 'authorize', 'reason' => 'Manipulado (ficticio).']);
+                    $this->fail("$who decided $decisionid");
+                } catch (access_denied $e) {
+                    $this->assertTrue(true);
+                }
+            }
+        }
+        $this->assertSame('pending', $DB->get_field('local_crea_decision', 'status', ['id' => $id]));
+    }
+
+    /**
      * Reassigning: the excluded people explain their rule, Marta combines expert and supervisor with
      * competence, and Carlos loses access while his history stays.
      *

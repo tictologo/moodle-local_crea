@@ -62,7 +62,7 @@ final class decision_view {
             default:
                 $key = 'dec_title_' . $decision->kind;
                 return get_string_manager()->string_exists($key, 'local_crea') ? get_string($key, 'local_crea')
-                    : s($decision->kind);
+                    : (string)$decision->kind;
         }
     }
 
@@ -82,7 +82,7 @@ final class decision_view {
         $func = self::func_of((int)$decision->projectid, (int)$decision->proposerid);
         $files = [];
         foreach ($payload['files'] ?? [] as $file) {
-            $files[] = ['name' => s($file['filename']), 'url' => \moodle_url::make_pluginfile_url(
+            $files[] = ['name' => (string)$file['filename'], 'url' => \moodle_url::make_pluginfile_url(
                 \context_system::instance()->id,
                 'local_crea',
                 'evidence',
@@ -109,7 +109,7 @@ final class decision_view {
             'code' => self::code($decision),
             'title' => self::title($decision),
             'project' => format_string($project->title, true, ['escape' => false]),
-            'projectcode' => s($project->code),
+            'projectcode' => (string)$project->code,
             'status' => get_string('dec_status_' . $decision->status, 'local_crea'),
             'pill' => self::PILLS[$decision->status] ?? '',
             'by' => ($proposer ? fullname($proposer) : get_string('unknownuser')) . ' · '

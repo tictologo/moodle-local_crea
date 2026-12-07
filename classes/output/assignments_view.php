@@ -137,7 +137,7 @@ final class assignments_view {
                 ? get_string('assignments_combined', 'local_crea')
                 : implode(' · ', array_map(fn($f) => get_string('func_' . $f, 'local_crea'), $funcs));
             $rows[] = [
-                'code' => s($p->code),
+                'code' => (string)$p->code,
                 'title' => format_string($p->title, true, ['escape' => false]),
                 'url' => (new \moodle_url('/local/crea/project.php', ['id' => $projectid]))->out(false),
                 'situation' => get_string(project_rows::situation_key($situation), 'local_crea'),

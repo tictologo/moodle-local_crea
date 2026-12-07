@@ -30,16 +30,26 @@ use local_crea\output\decision_view;
  */
 final class decide_institutional extends schedule_form {
     /**
+     * Decision named by the form, whatever its status, when it is a request to suspend or cancel.
+     *
+     * @return \stdClass|null
+     */
+    private function named(): ?\stdClass {
+        global $DB;
+
+        $id = (int)$this->optional_param('decisionid', 0, PARAM_INT);
+        $decision = $id > 0 ? $DB->get_record('local_crea_decision', ['id' => $id]) : false;
+        return $decision && in_array($decision->kind, decision_service::REQUESTABLE, true) ? $decision : null;
+    }
+
+    /**
      * Pending decision named by the form.
      *
      * @return \stdClass|null
      */
     private function decision(): ?\stdClass {
-        global $DB;
-
-        $id = (int)$this->optional_param('decisionid', 0, PARAM_INT);
-        $decision = $DB->get_record('local_crea_decision', ['id' => $id, 'status' => 'pending']);
-        return $decision && in_array($decision->kind, decision_service::REQUESTABLE, true) ? $decision : null;
+        $decision = $this->named();
+        return $decision && $decision->status === 'pending' ? $decision : null;
     }
 
     /**
@@ -48,19 +58,23 @@ final class decide_institutional extends schedule_form {
      * @return int
      */
     protected function projectid(): int {
-        $decision = $this->decision();
+        $decision = $this->named();
         return $decision ? (int)$decision->projectid : 0;
     }
 
     /**
-     * Only the designated supervisor of the project, while the request is pending.
+     * Only the designated supervisor of the project. An unknown, foreign or resolved id gives the
+     * same generic denial to whoever has no authority, so nobody can probe ids (RN-008).
      */
     protected function check_access_for_dynamic_submission(): void {
-        $decision = $this->decision();
+        $decision = $this->named();
         if (!$decision) {
-            throw new \local_crea\local\access\rule_exception('notpending');
+            throw new \local_crea\local\access\access_denied();
         }
         access_service::authorize((string)$decision->kind, (int)$decision->projectid);
+        if ($decision->status !== 'pending') {
+            throw new \local_crea\local\access\rule_exception('notpending');
+        }
     }
 
     /**

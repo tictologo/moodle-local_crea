@@ -378,5 +378,39 @@ final class decision_service_test extends \advanced_testcase {
         $record = $DB->get_record('local_crea_decision', ['id' => $request]);
         $this->assertSame('obsolete', $record->status);
         $this->assertGreaterThan(0, (int)$record->replacedby);
+        [$act] = $this->acts('suspend');
+        $this->assertSame([(int)$request], json_decode($act->payload, true)['obsolete'], 'The act lists what it answered');
+    }
+
+    /**
+     * A decision taken on a stale revision is refused and changes nothing (concurrency, RN-008).
+     *
+     * Criterios: PA-C01-009B.
+     *
+     * @covers \local_crea\local\decision\decision_service::decide
+     * @covers \local_crea\local\decision\decision_service::suspend
+     */
+    public function test_stale_revision(): void {
+        global $DB;
+        $pid = (int)$this->f->project->id;
+
+        $this->setUser($this->f->users['di']);
+        $old = $this->revision();
+        $id = decision_service::request($pid, $old, 'suspend', 'Pausa pedida (ficticio).');
+        $this->setUser($this->f->users['supervisor']);
+        foreach (
+            [fn() => decision_service::decide($id, $old, true, 'Con la revisión vieja (ficticio).'),
+                fn() => decision_service::suspend($pid, $old, 'Con la revisión vieja (ficticio).')] as $call
+        ) {
+            try {
+                $call();
+                $this->fail('A stale revision is refused');
+            } catch (rule_exception $e) {
+                $this->assertStringContainsString(get_string('rule_stale', 'local_crea'), $e->getMessage());
+            }
+        }
+        $this->assertSame('pending', $DB->get_field('local_crea_decision', 'status', ['id' => $id]));
+        $this->assertSame('active', $this->f->project()->mgmtstate);
+        $this->assertCount(0, $this->acts('decide'));
     }
 }
