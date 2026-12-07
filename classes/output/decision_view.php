@@ -80,18 +80,7 @@ final class decision_view {
         $payload = json_decode((string)$decision->payload, true) ?: [];
         $proposer = \core_user::get_user((int)$decision->proposerid);
         $func = self::func_of((int)$decision->projectid, (int)$decision->proposerid);
-        $files = [];
-        foreach ($payload['files'] ?? [] as $file) {
-            $files[] = ['name' => (string)$file['filename'], 'url' => \moodle_url::make_pluginfile_url(
-                \context_system::instance()->id,
-                'local_crea',
-                'evidence',
-                (int)$file['id'],
-                '/',
-                $file['filename'],
-                true
-            )->out(false)];
-        }
+        $files = self::file_links($payload['files'] ?? []);
         $now = commitments_view::situation($project);
         $then = '';
         if ($decision->kind === 'general') {
@@ -193,5 +182,27 @@ final class decision_view {
                 0,
                 $userid
             );
+    }
+
+    /**
+     * Download links of the evidence cited by a request; the file area checks access again.
+     *
+     * @param array $files Each with id and filename, as the request stored them.
+     * @return array[] Each with name and url.
+     */
+    public static function file_links(array $files): array {
+        $links = [];
+        foreach ($files as $file) {
+            $links[] = ['name' => (string)$file['filename'], 'url' => \moodle_url::make_pluginfile_url(
+                \context_system::instance()->id,
+                'local_crea',
+                'evidence',
+                (int)$file['id'],
+                '/',
+                $file['filename'],
+                true
+            )->out(false)];
+        }
+        return $links;
     }
 }

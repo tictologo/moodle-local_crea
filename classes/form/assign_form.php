@@ -178,6 +178,17 @@ final class assign_form extends schedule_form {
     }
 
     /**
+     * Open on the function chosen in Asignaciones of «Gestión del proyecto» (P2: «Reasignar» / «Designar otro»).
+     */
+    public function set_data_for_dynamic_submission(): void {
+        parent::set_data_for_dynamic_submission();
+        $func = (string)$this->optional_param('func', '', PARAM_ALPHA);
+        if (in_array($func, self::FUNCS, true)) {
+            $this->set_data(['func' => $func]);
+        }
+    }
+
+    /**
      * No date in this form.
      *
      * @param array $data
@@ -201,11 +212,30 @@ final class assign_form extends schedule_form {
             $errors['func'] = get_string('rule_invalidfunc', 'local_crea');
             return $errors;
         }
-        if ((int)($data['user_' . $func] ?? 0) <= 0) {
+        $userid = (int)($data['user_' . $func] ?? 0);
+        if ($userid <= 0) {
             $errors['user_' . $func] = get_string('assign_required', 'local_crea');
+            return $errors;
         }
-        if (!empty($data['combined']) && trim((string)($data['competence'] ?? '')) === '') {
+        $combined = $func !== inc::DI && !empty($data['combined']);
+        if ($combined && trim((string)($data['competence'] ?? '')) === '') {
             $errors['competence'] = get_string('rule_competencerequired', 'local_crea');
+        }
+        // The person may already hold the other function: say it on the form, before the service
+        // refuses it (Antigravity S7, hallazgo 1). The service checks it all again when saving.
+        $current = access_service::current_assignments((int)$data['projectid'], $userid);
+        $alreadycombined = (bool)array_filter(
+            $current,
+            fn($a) => !empty($a->combined) && trim((string)$a->competence) !== ''
+        );
+        $funcs = array_map(fn($a) => $a->func, $current);
+        if (!in_array($func, $funcs, true)) {
+            $conflict = inc::check(array_merge($funcs, [$func]), $combined || $alreadycombined);
+            if ($conflict === 'competencerequired') {
+                $errors['combined'] = get_string('assign_combinedrequired', 'local_crea');
+            } else if ($conflict !== null) {
+                $errors['user_' . $func] = get_string('rule_' . $conflict, 'local_crea');
+            }
         }
         return $errors;
     }

@@ -27,7 +27,7 @@
             "expert": "Persona B", "supervisor": "Persona C", "combined": false, "hasgeneral": true,
             "general": "18 diciembre 2026", "requested": "Sin fecha", "overdue": false, "duetoday": false,
             "commitmentnote": "Inicio previsto: 1 octubre 2026", "next": "DI: coordinar el trabajo del proyecto",
-            "blocks": [], "hasblocks": false, "leader": true, "canprogram": false, "canmanage": true, "scopeid": 1,
+            "blocks": [], "hasblocks": false, "leader": true, "canprogram": false, "canstart": false, "canmanage": true, "scopeid": 1,
             "openurl": "https://example.com/local/crea/project.php?id=1", "gestion": null}]
     }
 }}
@@ -98,17 +98,17 @@
                     {{#canprogram}}
                         <button type="button" class="btn btn-outline-secondary" data-crea-wizard="1" data-projectid="{{id}}" data-scopeid="{{scopeid}}">{{#str}} centre_program, local_crea {{/str}}</button>
                     {{/canprogram}}
+                    {{#canstart}}
+                        <button type="button" class="btn btn-primary" data-crea-start="1" data-projectid="{{id}}">{{#str}} start_button, local_crea {{/str}}</button>
+                    {{/canstart}}
                     {{#canmanage}}
-                        <button type="button" class="btn btn-outline-secondary" data-crea-modal="{{gestion.modalid}}" data-title="{{title}}">{{#str}} centre_manage, local_crea {{/str}}</button>
+                        <button type="button" class="btn btn-outline-secondary" data-action="local_crea-gestion" data-projectid="{{id}}" data-title="{{title}}">{{#str}} centre_manage, local_crea {{/str}}</button>
                     {{/canmanage}}
                     {{#openurl}}
                         <a class="btn btn-outline-primary" href="{{openurl}}">{{#str}} centre_open, local_crea {{/str}}</a>
                     {{/openurl}}
                 </div>
                 {{#initiative}}<span class="local-crea-sub">{{#str}} centre_spacewhenprogrammed, local_crea {{/str}}</span>{{/initiative}}
-                {{#gestion}}
-                    {{> local_crea/project_gestion }}
-                {{/gestion}}
             </td>
         </tr>
     {{/rows}}

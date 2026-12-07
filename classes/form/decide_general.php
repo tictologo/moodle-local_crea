@@ -44,9 +44,7 @@ final class decide_general extends schedule_form {
      */
     protected function check_access_for_dynamic_submission(): void {
         access_service::authorize('authorize_general_date', $this->projectid());
-        if (!$this->decision()) {
-            throw new \local_crea\local\access\rule_exception('notpending');
-        }
+        // A request already resolved is said on the form by validation() (Antigravity S7, hallazgo 2).
     }
 
     /**
@@ -80,7 +78,11 @@ final class decide_general extends schedule_form {
             'authorize' => get_string('schedule_authorize', 'local_crea'),
             'reject' => get_string('schedule_reject', 'local_crea'),
         ]);
-        $mform->addElement('advcheckbox', 'keepnonworking', '', get_string('schedule_keepnonworkingauth', 'local_crea'));
+        // The authorisation to keep a non-working day only appears when the requested date is one
+        // (Antigravity S7, hallazgo 7.4).
+        if ($decision && !cal::is_working_day(cal::day_of((int)$decision->targetdate))) {
+            $mform->addElement('advcheckbox', 'keepnonworking', '', get_string('schedule_keepnonworkingauth', 'local_crea'));
+        }
         $this->add_reason('schedule_decisionreason', 'schedule_decisionhelp');
     }
 
@@ -113,7 +115,11 @@ final class decide_general extends schedule_form {
     public function validation($data, $files): array {
         $errors = parent::validation($data, $files);
         $decision = $this->decision();
-        if ($decision && ($data['result'] ?? '') === 'authorize') {
+        if (!$decision || (int)$decision->id !== (int)($data['decisionid'] ?? 0)) {
+            $errors['result'] = get_string('rule_notpending', 'local_crea');
+            return $errors;
+        }
+        if (($data['result'] ?? '') === 'authorize') {
             try {
                 schedule_service::validate_general(
                     (int)$data['projectid'],

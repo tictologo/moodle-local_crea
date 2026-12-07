@@ -189,12 +189,23 @@ final class project_history implements \renderable, \templatable {
         );
         $items = [];
         foreach ($acts as $act) {
+            // The pending request of the general date is shown once, as the pending line below
+            // (Antigravity S7, hallazgo 7.1).
+            $ispending = $pending && $act->action === 'request' && $act->objecttype === 'decision'
+                && (int)$act->objectid === (int)$pending->id;
+            if ($ispending) {
+                continue;
+            }
             $text = $this->text($act);
             if ($text === null) {
                 continue;
             }
+            $payload = $act->payload ? (json_decode($act->payload, true) ?: []) : [];
+            // The evidence cited by a request can be opened from the history too (hallazgo 7.2).
+            $files = $act->action === 'request' ? decision_view::file_links($payload['files'] ?? []) : [];
             $items[] = ['text' => $text, 'who' => $this->who((int)$act->userid, (string)$act->func),
-                'date' => commitments_view::date((int)$act->timecreated), 'pending' => false];
+                'date' => commitments_view::date((int)$act->timecreated), 'pending' => false,
+                'files' => $files, 'hasfiles' => (bool)$files];
         }
         if ($pending) {
             $items[] = [
@@ -205,6 +216,8 @@ final class project_history implements \renderable, \templatable {
                 'who' => $this->who((int)$pending->proposerid, inc::DI),
                 'date' => commitments_view::date((int)$pending->timecreated),
                 'pending' => true,
+                'files' => [],
+                'hasfiles' => false,
             ];
         }
         return $items;
