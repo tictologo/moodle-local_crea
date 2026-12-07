@@ -24,6 +24,7 @@
     {
         "items": [{"url": "https://example.com", "label": "Presentación", "current": true}],
         "pres": true, "eval": false, "guide": false, "gen": false, "hasmodules": true, "ess": "0", "tr": "0",
+        "esscls": "warn", "trcls": "warn", "srclass": "sr-only", "hasrows": false, "rows": [],
         "modules": [{"n": 1, "title": "Módulo", "moments": [{"label": "Explora", "items": [], "url": "https://example.com"}]}]
     }
 }}
@@ -39,14 +40,19 @@
         <h5 class="local-crea-fh4">{{#str}} ficha_pres_route, local_crea {{/str}}</h5>
         {{#modules}}
         <h6 class="local-crea-fh5">{{title}}</h6>
-        {{#moments}}<p class="mb-1"><b>{{label}}</b></p><ul>{{#items}}<li>{{.}}</li>{{/items}}{{^items}}<li class="local-crea-small">{{#str}} ficha_unspecified, local_crea {{/str}}</li>{{/items}}</ul>{{/moments}}
+        {{#moments}}<p class="mb-1"><b>{{label}}</b></p><ul>{{#items}}<li>{{title}}</li>{{/items}}{{^items}}<li class="local-crea-small">{{#str}} ficha_unspecified, local_crea {{/str}}</li>{{/items}}</ul>{{/moments}}
         {{/modules}}
         {{^hasmodules}}<div class="local-crea-empty"><b>{{#str}} ficha_sum_nomodules, local_crea {{/str}}</b></div>{{/hasmodules}}
         {{/pres}}
         {{#eval}}
         <h4 class="local-crea-fh3">{{#str}} ficha_space_eval, local_crea {{/str}}</h4>
-        <div class="local-crea-empty"><b>{{#str}} ficha_eval_empty, local_crea {{/str}}</b>{{#str}} ficha_eval_emptytext, local_crea {{/str}}</div>
-        <div class="local-crea-pmeta mt-2"><span class="local-crea-st warn">{{#str}} ficha_eval_ess, local_crea, {{ess}} {{/str}}</span><span class="local-crea-st warn">{{#str}} ficha_eval_tr, local_crea, {{tr}} {{/str}}</span></div>
+        {{#hasrows}}<div class="table-responsive local-crea-vtable local-crea-matrix-wrap"><table class="table table-sm local-crea-matrix">
+            <caption class="{{srclass}}">{{#str}} ficha_space_eval, local_crea {{/str}}</caption>
+            <thead><tr><th scope="col">{{#str}} ficha_eval_h_obj, local_crea {{/str}}</th><th scope="col">{{#str}} ficha_eval_h_act, local_crea {{/str}}</th><th scope="col">{{#str}} design_evaluative, local_crea {{/str}}</th><th scope="col">{{#str}} ficha_eval_h_weight, local_crea {{/str}}</th><th scope="col"><span class="{{srclass}}">{{#str}} ficha_eval_h_origin, local_crea {{/str}}</span></th></tr></thead>
+            <tbody>{{#rows}}<tr><td>{{objective}}</td><td>{{activity}}</td><td>{{evaluative}}</td><td>{{weight}} %</td><td><a class="btn btn-link" href="{{url}}" aria-label="{{label}}">{{#str}} ficha_eval_go, local_crea {{/str}}</a></td></tr>{{/rows}}</tbody>
+        </table></div>{{/hasrows}}
+        {{^hasrows}}<div class="local-crea-empty"><b>{{#str}} ficha_eval_empty, local_crea {{/str}}</b>{{#str}} ficha_eval_emptytext, local_crea {{/str}}</div>{{/hasrows}}
+        <div class="local-crea-pmeta mt-2"><span class="local-crea-st {{esscls}}">{{#str}} ficha_eval_ess, local_crea, {{ess}} {{/str}}</span><span class="local-crea-st {{trcls}}">{{#str}} ficha_eval_tr, local_crea, {{tr}} {{/str}}</span></div>
         <p class="local-crea-small mb-0">{{#str}} ficha_eval_note, local_crea {{/str}}</p>
         {{/eval}}
         {{#guide}}{{> local_crea/ficha_guide}}{{/guide}}

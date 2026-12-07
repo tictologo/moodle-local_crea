@@ -89,6 +89,12 @@ class behat_local_crea_generator extends behat_generator_base {
                 'required' => ['module', 'title'],
                 'switchids' => ['module' => 'moduleid'],
             ],
+            'activities' => [
+                'singular' => 'activity',
+                'datagenerator' => 'activity',
+                'required' => ['module', 'moment', 'title'],
+                'switchids' => ['module' => 'moduleid'],
+            ],
             'pages' => [
                 'singular' => 'page',
                 'datagenerator' => 'page',

@@ -161,5 +161,13 @@ function xmldb_local_crea_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120709, 'local', 'crea');
     }
 
+    if ($oldversion < 2026120710) {
+        // S13: contribution of each summative activity to the integral matrix (RF-C03-003, RN-016, S13-1).
+        if (!$dbman->table_exists('local_crea_contribution')) {
+            $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', 'local_crea_contribution');
+        }
+        upgrade_plugin_savepoint(true, 2026120710, 'local', 'crea');
+    }
+
     return true;
 }

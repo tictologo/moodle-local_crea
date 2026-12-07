@@ -495,5 +495,22 @@
         <INDEX NAME="uuid" UNIQUE="true" FIELDS="uuid"/>
       </INDEXES>
     </TABLE>
+    <TABLE NAME="local_crea_contribution" COMMENT="Contribution of a summative activity to an objective in the integral matrix (T1, RF-C03-003, RF-C03-004, RN-016): read from the activity of origin, never copied.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="activityid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="objectiveuuid" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false" COMMENT="Identity of the essential or transversal objective in the curricular source."/>
+        <FIELD NAME="weight" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Percentage of the summative grade in hundredths (2667 = 26.67 %), more than zero."/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="activityid" TYPE="foreign" FIELDS="activityid" REFTABLE="local_crea_activity" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="activityid_objectiveuuid" UNIQUE="true" FIELDS="activityid, objectiveuuid"/>
+      </INDEXES>
+    </TABLE>
   </TABLES>
 </XMLDB>

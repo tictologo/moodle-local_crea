@@ -21,7 +21,7 @@
     edited in the origin; it has no fields of its own.
 
     Example context (json):
-    {"modules": [{"n": 1, "title": "Módulo", "moments": [{"label": "Explora", "items": [{"title": "Lección", "orientation": "Orientación."}], "url": "https://example.com"}]}]}
+    {"modules": [{"n": 1, "title": "Módulo", "moments": [{"label": "Explora", "items": [{"title": "Lección", "orientation": "Orientación.", "url": "https://example.com"}], "url": "https://example.com"}]}]}
 }}
 <div class="local-crea-mhead"><div><h4 class="local-crea-fh3 mb-0">{{#str}} ficha_space_guide, local_crea {{/str}}</h4><p>{{#str}} ficha_guide_sub, local_crea {{/str}}</p></div></div>
 <div class="local-crea-guide">
@@ -29,7 +29,7 @@
     <h5>{{#str}} ficha_module_n, local_crea, {{n}} {{/str}} · {{title}}</h5>
     {{#moments}}
     <h6>{{label}}</h6>
-    {{#items}}<p><b>{{title}}</b> · {{orientation}}</p>{{/items}}
+    {{#items}}<p><b>{{title}}</b> · {{orientation}} <a class="local-crea-small" href="{{url}}">{{#str}} ficha_goorigin, local_crea {{/str}}</a></p>{{/items}}
     {{^items}}<p class="local-crea-small">{{#str}} ficha_guide_none, local_crea {{/str}} <a href="{{url}}">{{#str}} ficha_goorigin, local_crea {{/str}}</a></p>{{/items}}
     {{/moments}}
     {{/modules}}

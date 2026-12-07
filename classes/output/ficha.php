@@ -307,9 +307,9 @@ final class ficha {
      * @return array
      */
     public function design(string $space): array {
-        $items = [];
+        $spaces = [];
         foreach (self::SPACES as $key) {
-            $items[] = ['url' => $this->url(['tab' => 'design', 'space' => $key])->out(false),
+            $spaces[] = ['url' => $this->url(['tab' => 'design', 'space' => $key])->out(false),
                 'label' => get_string('ficha_space_' . $key, 'local_crea'), 'current' => $key === $space];
         }
         $modules = [];
@@ -320,7 +320,8 @@ final class ficha {
                 $items = [];
                 foreach ($m['id'] ? act::activities((int)$m['id'], self::moment_key($moment)) : [] as $activity) {
                     $items[] = ['title' => $activity->title, 'orientation' => $activity->orientation !== null
-                        && $activity->orientation !== '' ? $activity->orientation : get_string('ficha_u_noorient', 'local_crea')];
+                        && $activity->orientation !== '' ? $activity->orientation : get_string('ficha_u_noorient', 'local_crea'),
+                        'url' => $this->origin_url($m['key'], $moment, $activity->uuid, 'guide')];
                 }
                 $moments[] = ['label' => get_string('stage_m_' . $moment, 'local_crea'), 'items' => $items,
                     'url' => $this->url(['m' => $m['key'], 'stage' => $moment])->out(false)];
@@ -328,16 +329,77 @@ final class ficha {
             $modules[] = ['n' => $m['n'], 'title' => $this->module_title($m), 'moments' => $moments];
         }
         return [
-            'items' => $items,
+            'items' => $spaces,
             'pres' => $space === 'pres',
             'eval' => $space === 'eval',
             'guide' => $space === 'guide',
             'gen' => $space === 'gen',
             'modules' => $modules,
             'hasmodules' => (bool)$modules,
-            'ess' => '0',
-            'tr' => '0',
+        ] + ($space === 'eval' ? $this->matrix() : []);
+    }
+
+    /**
+     * The integral matrix as P4 shows it: a reading of each summative activity of origin, with no field
+     * of its own; «Ir al origen» opens the activity where the contribution is edited (RF-C03-003,
+     * PA-C03-003A/B). Faltantes and the reconciliation 80/20 are of P5 (RF-C03-004, S14).
+     *
+     * @return array rows, hasrows, ess, tr, esscls, trcls, srclass.
+     */
+    private function matrix(): array {
+        $numbers = [];
+        foreach ($this->modules as $m) {
+            $numbers[$m['key']] = $m;
+        }
+        $rows = [];
+        $ess = 0;
+        $tr = 0;
+        foreach (act::matrix((int)$this->project->id) as $row) {
+            $m = $numbers[$row->moduleuuid] ?? null;
+            if (!$m) {
+                continue;
+            }
+            $moment = $row->moment === 'demonstrate' ? 'show' : $row->moment;
+            if ($row->isessential) {
+                $ess += $row->weight;
+            } else {
+                $tr += $row->weight;
+            }
+            $rows[] = [
+                'objective' => $row->isessential ? get_string('ficha_eval_obj_ess', 'local_crea', $m['n'])
+                    : get_string('ficha_eval_obj_tr', 'local_crea'),
+                'activity' => get_string('ficha_eval_act', 'local_crea', (object)['n' => $m['n'],
+                    'moment' => get_string('stage_m_' . $moment, 'local_crea'), 'title' => $row->title]),
+                'evaluative' => get_string('design_evaluative_summative', 'local_crea'),
+                'weight' => self::percent($row->weight),
+                'url' => $this->origin_url($m['key'], $moment, $row->activityuuid, 'matrix'),
+                'label' => get_string('ficha_eval_origin', 'local_crea', $row->title),
+            ];
+        }
+        return [
+            'rows' => $rows,
+            'hasrows' => (bool)$rows,
+            'ess' => self::percent($ess),
+            'tr' => self::percent($tr),
+            'esscls' => $ess === 8000 ? 'ok' : 'warn',
+            'trcls' => $tr === 2000 ? 'ok' : 'warn',
+            'srclass' => self::bs5() ? 'visually-hidden' : 'sr-only',
         ];
+    }
+
+    /**
+     * Address of an activity of origin from a consolidated view: the activity opens with the section
+     * where the data read there is edited, and says so (P4 «Ir al origen»).
+     *
+     * @param string $module UUID of the module.
+     * @param string $moment explore, share or show.
+     * @param string $activity UUID of the activity.
+     * @param string $from matrix or guide.
+     * @return string
+     */
+    private function origin_url(string $module, string $moment, string $activity, string $from): string {
+        return $this->url(['m' => $module, 'stage' => $moment, 'open' => $activity,
+            'sub' => $from === 'matrix' ? 'int' : 'ori', 'from' => $from])->out(false) . '#local-crea-u-' . $activity;
     }
 
     /**
@@ -362,7 +424,8 @@ final class ficha {
      *
      * @param array $m Module.
      * @param string $stage Tool of {@see self::STAGES}.
-     * @param array $focus After saving: open (lesson UUID), sub (int, ori, pag) and hl (page UUID).
+     * @param array $focus After saving or from a consolidated view: open (activity UUID), sub (int, ori, pag, cri),
+     *                     hl (page UUID) and from (matrix or guide).
      * @return array
      */
     public function module_view(array $m, string $stage, array $focus = []): array {
@@ -528,7 +591,7 @@ final class ficha {
      *
      * @param array $m
      * @param string $moment explore, share or show.
-     * @param array $focus open, sub and hl after saving.
+     * @param array $focus open, sub, hl and from (see module_view).
      * @return array
      */
     private function moment(array $m, string $moment, array $focus = []): array {
@@ -557,12 +620,26 @@ final class ficha {
             }
             $open = ($focus['open'] ?? '') === $activity->uuid;
             $sub = $open ? (string)($focus['sub'] ?? '') : '';
+            $kind = $lesson ? '' : $this->label('design_modkind_', (string)$activity->modkind);
+            // The contribution shown is the one of the activity of origin to the essential objective (RN-016).
+            $weight = $lesson || $activity->evaluative !== 'summative' ? 0
+                : (act::contributions((int)$activity->id)[$m['objective']] ?? 0);
             $units[] = [
                 'uuid' => $activity->uuid,
                 'nn' => sprintf('%02d', $j + 1),
                 'title' => $activity->title,
-                'meta' => get_string('ficha_u_meta', 'local_crea', (object)['hours' => self::hours((int)$activity->hours),
-                    'pages' => count($pages)]),
+                'meta' => $lesson ? get_string('ficha_u_meta', 'local_crea', (object)['hours' => self::hours((int)$activity->hours),
+                    'pages' => count($pages)]) : get_string('ficha_u_meta_act', 'local_crea', (object)[
+                    'kind' => \core_text::strtoupper($kind), 'hours' => self::hours((int)$activity->hours)]),
+                'kind' => $kind,
+                'modality' => $activity->modality !== null ? $this->label('design_modality_', (string)$activity->modality)
+                    : get_string('design_undefined', 'local_crea'),
+                'evaluative' => $this->label('design_evaluative_', (string)$activity->evaluative),
+                'weight' => $weight > 0 ? self::percent($weight) : '',
+                'criteria' => $moment === 'show' ? ($activity->criteria !== null && $activity->criteria !== ''
+                    ? $activity->criteria : get_string('design_criteria_pending', 'local_crea')) : '',
+                'subcri' => $sub === 'cri',
+                'moment' => $moment,
                 'intention' => $activity->intention,
                 'orientation' => $activity->orientation !== null && $activity->orientation !== '' ? $activity->orientation
                     : get_string('ficha_u_noorient', 'local_crea'),
@@ -577,7 +654,12 @@ final class ficha {
                 'can' => $can,
             ];
         }
+        $origin = (string)($focus['from'] ?? '');
         return [
+            'origin' => in_array($origin, ['matrix', 'guide'], true) && ($focus['open'] ?? '') !== ''
+                ? get_string('design_origin_' . $origin, 'local_crea') : '',
+            'moment' => $moment,
+            'matrixurl' => $this->url(['tab' => 'design', 'space' => 'eval'])->out(false),
             'label' => get_string('stage_m_' . $moment, 'local_crea'),
             'line' => get_string('ficha_m_moment_line', 'local_crea', (object)[
                 'count' => get_string($lesson ? 'ficha_m_lessons' : 'ficha_m_activities', 'local_crea', count($list)),
@@ -591,6 +673,29 @@ final class ficha {
             'hasunits' => (bool)$units,
             'emptytext' => $text,
         ];
+    }
+
+    /**
+     * Label of a value of a list of the design, or «Sin definir» for a value it does not know.
+     *
+     * @param string $prefix Language key prefix.
+     * @param string $value
+     * @return string
+     */
+    private function label(string $prefix, string $value): string {
+        $manager = get_string_manager();
+        return $value !== '' && $manager->string_exists($prefix . $value, 'local_crea')
+            ? get_string($prefix . $value, 'local_crea') : get_string('design_undefined', 'local_crea');
+    }
+
+    /**
+     * A percentage stored in hundredths, as P4 writes it: «26,67» or «40».
+     *
+     * @param int $hundredths
+     * @return string
+     */
+    public static function percent(int $hundredths): string {
+        return format_float($hundredths / 100, 2, true, true);
     }
 
     /**
@@ -776,8 +881,9 @@ final class ficha {
     }
     /**
      * Page script: «Qué mide la barra» in a dialogue (P4); in a module, the design forms in modals
-     * (core_form/modalform) and the lessons of Explora collapsed with «Expandir todo» and «Ir a lección»
-     * (RF-C03-002). Without JavaScript the text of the bar and every lesson stay visible. «Cambiar proyecto»
+     * (core_form/modalform), lessons and activities of Comparte and Demuestra included, and the units
+     * collapsed with «Expandir todo» and «Ir a lección» (RF-C03-002, RF-C03-003). Without JavaScript the
+     * text of the bar and every unit stay visible. «Cambiar proyecto»
      * keeps its button: changing the list alone does not navigate (RF-X-006, S11-6).
      *
      * @param \moodle_page $page
@@ -789,7 +895,7 @@ final class ficha {
                 'design_collapse' => 'local_crea', 'design_expandall' => 'local_crea', 'design_collapseall' => 'local_crea',
                 'design_module_button' => 'local_crea', 'design_lesson_new' => 'local_crea', 'design_lesson_edit' => 'local_crea',
                 'design_orientation_modal' => 'local_crea', 'design_page_new' => 'local_crea', 'design_page_edit' => 'local_crea',
-                'design_save' => 'local_crea'] as $key => $component
+                'design_activity_new' => 'local_crea', 'design_save' => 'local_crea'] as $key => $component
         ) {
             $str[$key] = get_string($key, $component);
         }
@@ -839,15 +945,17 @@ require(['core/notification', 'core_form/modalform', 'core/toast'], function(Not
         'local_crea-module': ['module_form', 'design_module_button', 'design_module_button'],
         'local_crea-lesson': ['lesson_form', 'design_lesson_new', 'design_lesson_edit'],
         'local_crea-orient': ['orientation_form', 'design_orientation_modal', 'design_orientation_modal'],
-        'local_crea-page': ['page_form', 'design_page_new', 'design_page_edit']
+        'local_crea-page': ['page_form', 'design_page_new', 'design_page_edit'],
+        'local_crea-activity': ['activity_form', 'design_activity_new', 'design_lesson_edit']
     };
     var openForm = function(button) {
         var spec = forms[button.dataset.action];
-        var editing = !!(button.dataset.activity && button.dataset.action === 'local_crea-lesson') || !!button.dataset.page;
+        var isunit = button.dataset.action === 'local_crea-lesson' || button.dataset.action === 'local_crea-activity';
+        var editing = !!(button.dataset.activity && isunit) || !!button.dataset.page;
         var form = new ModalForm({
             formClass: 'local_crea\\\\form\\\\' + spec[0],
             args: {projectid: root.dataset.projectid, revision: root.dataset.revision, module: root.dataset.module,
-                activity: button.dataset.activity || '', page: button.dataset.page || ''},
+                activity: button.dataset.activity || '', page: button.dataset.page || '', moment: button.dataset.moment || ''},
             modalConfig: {title: S[editing ? spec[2] : spec[1]], large: true},
             saveButtonText: S.design_save,
             returnFocus: button

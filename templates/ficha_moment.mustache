@@ -17,20 +17,25 @@
 {{!
     @template local_crea/ficha_moment
 
-    Explora, Comparte or Demuestra of a module (P4 moment and moment_unit, RF-C03-002, UI-C03-002). Lessons
-    start collapsed; «Expandir todo» opens them all; inner sections are discrete and collapsible; each page
-    is edited directly from its row. Without JavaScript every lesson is shown open. Nothing is preloaded.
+    Explora, Comparte or Demuestra of a module (P4 moment and moment_unit, RF-C03-002, RF-C03-003,
+    UI-C03-002). Units start collapsed; «Expandir todo» opens them all; inner sections are discrete and
+    collapsible; each page is edited directly from its row. An activity of Comparte or Demuestra shows its
+    native activity, modality, evaluation and contribution to the matrix, which is edited here, in its
+    origin. Without JavaScript every unit is shown open. Nothing is preloaded.
 
     Example context (json):
     {
+        "origin": "", "moment": "explore", "matrixurl": "https://example.com",
         "label": "Explora", "line": "1 lecciones · 4 h en este momento", "lesson": true, "can": true, "why": "",
         "emptytext": "", "hasunits": true, "selectclass": "custom-select",
         "units": [{"uuid": "u1", "nn": "01", "title": "¿Qué es aprender?", "meta": "LECCIÓN · 4 h · 1 páginas",
-            "intention": "Intención.", "orientation": "Orientación.", "lesson": true, "open": false, "subint": false,
+            "intention": "Intención.", "orientation": "Orientación.", "lesson": true, "kind": "", "modality": "",
+            "evaluative": "", "weight": "", "criteria": "", "subcri": false, "moment": "explore", "open": false, "subint": false,
             "subori": false, "subpag": false, "haspages": true, "npages": 1, "can": true,
             "pages": [{"uuid": "p1", "nn": "01", "title": "Página", "intention": "Intención.", "theme": "Tema", "hl": false}]}]
     }
 }}
+{{#origin}}<div class="alert alert-info" role="status"><b>{{#str}} design_origin_title, local_crea {{/str}}</b> {{origin}}</div>{{/origin}}
 <p class="local-crea-kick">{{#str}} ficha_m_moment_kick, local_crea {{/str}}</p>
 <div class="local-crea-mhead"><div><h3>{{label}}</h3><p>{{line}}</p></div>
 {{#lesson}}<div class="local-crea-acts">
@@ -43,6 +48,10 @@
         </div>
     </details>
 </div>{{/lesson}}
+{{^lesson}}<div class="local-crea-acts">
+    {{^can}}<span class="local-crea-small" id="local-crea-why">{{why}}</span>{{/can}}
+    <button type="button" class="btn btn-primary" data-action="local_crea-activity" data-moment="{{moment}}"{{^can}} disabled title="{{why}}" aria-describedby="local-crea-why"{{/can}}>{{#str}} design_activity_add, local_crea {{/str}}</button>
+</div>{{/lesson}}
 </div>
 {{#hasunits}}
 <div class="local-crea-tools"><span>{{#str}} design_tools_hint, local_crea {{/str}}</span><div class="local-crea-acts">
@@ -53,11 +62,11 @@
 <section class="local-crea-unit open" id="local-crea-u-{{uuid}}" data-unit="{{uuid}}"{{#open}} data-open="1"{{/open}} aria-labelledby="local-crea-ut-{{uuid}}">
     <div class="local-crea-band"><span class="num">{{nn}}</span><div class="id"><div class="meta">{{meta}}</div><h4 id="local-crea-ut-{{uuid}}">{{title}}</h4></div><div class="local-crea-acts">
         <button type="button" class="btn btn-secondary" data-action="local_crea-toggle" aria-expanded="true" aria-controls="local-crea-ub-{{uuid}}" hidden>{{#str}} design_collapse, local_crea {{/str}}</button>
-        {{#can}}<button type="button" class="btn btn-secondary" data-action="local_crea-lesson" data-activity="{{uuid}}" aria-label="{{#str}} design_edit_lesson, local_crea, {{#quote}}{{title}}{{/quote}} {{/str}}">{{#str}} edit {{/str}}</button>{{/can}}
+        {{#can}}{{#lesson}}<button type="button" class="btn btn-secondary" data-action="local_crea-lesson" data-activity="{{uuid}}" aria-label="{{#str}} design_edit_lesson, local_crea, {{#quote}}{{title}}{{/quote}} {{/str}}">{{#str}} edit {{/str}}</button>{{/lesson}}{{^lesson}}<button type="button" class="btn btn-secondary" data-action="local_crea-activity" data-moment="{{moment}}" data-activity="{{uuid}}" aria-label="{{#str}} design_edit_activity, local_crea, {{#quote}}{{title}}{{/quote}} {{/str}}">{{#str}} edit {{/str}}</button>{{/lesson}}{{/can}}
         <button type="button" class="btn btn-link" disabled title="{{#str}} design_moodle_why, local_crea {{/str}}">{{#str}} design_moodle, local_crea {{/str}}</button>
     </div></div>
     <div class="local-crea-ubody" id="local-crea-ub-{{uuid}}">
-        <details class="local-crea-sub"{{#subint}} open{{/subint}}><summary>{{#str}} design_intention_h, local_crea {{/str}}</summary><div class="local-crea-subin"><p>{{intention}}</p></div></details>
+        <details class="local-crea-sub"{{#subint}} open{{/subint}}><summary>{{#str}} design_intention_h, local_crea {{/str}}</summary><div class="local-crea-subin"><p>{{intention}}</p>{{^lesson}}<div class="local-crea-kv2"><span>{{#str}} design_kv_kind, local_crea {{/str}}<b>{{kind}}</b></span><span>{{#str}} design_modality, local_crea {{/str}}<b>{{modality}}</b></span><span>{{#str}} design_evaluative, local_crea {{/str}}<b>{{evaluative}}</b></span>{{#weight}}<span>{{#str}} design_kv_weight, local_crea {{/str}}<b>{{weight}} %</b></span>{{/weight}}</div>{{/lesson}}</div></details>
         <details class="local-crea-sub"{{#subori}} open{{/subori}}><summary>{{#str}} design_orientation_h, local_crea {{/str}}</summary><div class="local-crea-subin"><p>{{orientation}}</p><div class="local-crea-subfoot"><span>{{#str}} design_orientation_link, local_crea {{/str}}</span>{{#can}}<button type="button" class="btn btn-secondary" data-action="local_crea-orient" data-activity="{{uuid}}">{{#str}} design_orientation_edit, local_crea {{/str}}</button>{{/can}}</div></div></details>
         {{#lesson}}<details class="local-crea-sub"{{#subpag}} open{{/subpag}}><summary>{{#str}} design_pages_h, local_crea {{/str}} <small>{{npages}}</small></summary><div class="local-crea-subin">
             <div class="local-crea-subfoot"><span>{{#str}} design_pages_line, local_crea, {{npages}} {{/str}}</span>{{#can}}<button type="button" class="btn btn-secondary" data-action="local_crea-page" data-activity="{{uuid}}">{{#str}} design_page_add, local_crea {{/str}}</button>{{/can}}</div>
@@ -67,7 +76,8 @@
             </div>{{/pages}}</div>{{/haspages}}
             {{^haspages}}<p class="local-crea-small mt-2">{{#str}} design_nopages, local_crea {{/str}}</p>{{/haspages}}
         </div></details>{{/lesson}}
-        <details class="local-crea-sub"><summary>{{#str}} design_resources_h, local_crea {{/str}} <small>0</small></summary><div class="local-crea-subin"><div class="local-crea-subfoot"><span>{{#str}} design_resources_line, local_crea {{/str}}</span></div><p class="mt-2 mb-0">{{#str}} design_resources_none, local_crea {{/str}}</p></div></details>
+        <details class="local-crea-sub"><summary>{{#str}} design_resources_h, local_crea {{/str}} <small>0</small></summary><div class="local-crea-subin"><div class="local-crea-subfoot"><span>{{#lesson}}{{#str}} design_resources_line, local_crea {{/str}}{{/lesson}}{{^lesson}}{{#str}} design_resources_line_act, local_crea {{/str}}{{/lesson}}</span></div><p class="mt-2 mb-0">{{#str}} design_resources_none, local_crea {{/str}}</p></div></details>
+        {{#criteria}}<details class="local-crea-sub"{{#subcri}} open{{/subcri}}><summary>{{#str}} design_criteria_h, local_crea {{/str}}</summary><div class="local-crea-subin"><p>{{criteria}}</p><p class="local-crea-small">{{#str}} design_criteria_note, local_crea {{/str}}</p><a class="btn btn-secondary" href="{{matrixurl}}">{{#str}} design_criteria_matrix, local_crea {{/str}}</a></div></details>{{/criteria}}
     </div>
 </section>
 {{/units}}

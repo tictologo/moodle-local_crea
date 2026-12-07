@@ -2097,3 +2097,32 @@
         grid-template-columns: 34px minmax(0, 1fr);
     }
 }
+
+/* S13: Comparte y Demuestra (P4 moment_unit kv2) and the integral matrix of P4. */
+.local-crea-kv2 {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+    font-size: 14px;
+    color: #566a74;
+}
+
+.local-crea-kv2 b {
+    color: #223540;
+    font-weight: 600;
+    margin-left: 6px;
+}
+
+.local-crea-matrix td,
+.local-crea-matrix th {
+    font-size: 14px;
+}
+
+.local-crea-matrix-wrap {
+    position: relative;
+}
+
+.local-crea-matrix .btn-link {
+    padding: 0;
+    white-space: nowrap;
+}

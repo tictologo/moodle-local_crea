@@ -22,8 +22,9 @@ use local_crea\local\evidence\act_log;
 use local_crea\local\project\project_guard;
 
 /**
- * Design of a module by its DI (RF-C03-002, HU-C03-002, D2): the dedication and typology the DI fixes,
- * the lessons of Explora with their pages, and the orientation for the tutor of each activity.
+ * Design of a module by its DI (RF-C03-002, RF-C03-003, HU-C03-002, HU-C03-003, D2): the dedication and
+ * typology the DI fixes, the lessons of Explora with their pages, the activities of Comparte and Demuestra
+ * with their contribution to the matrix, and the orientation for the tutor of each activity.
  *
  * Every write goes through project_guard with the act `edit_design`: only the assigned DI of an active
  * project in development (RN-002, RN-008), checked again inside the project lock, with the revision the
@@ -37,6 +38,18 @@ use local_crea\local\project\project_guard;
 final class activity_service {
     /** @var string[] Moments of a module, in route order. */
     public const MOMENTS = ['explore', 'share', 'demonstrate'];
+
+    /** @var string[] Native activities of Comparte and Demuestra (RF-C03-003). */
+    public const MODKINDS = ['forum', 'assign', 'quiz'];
+
+    /** @var string[] Modalities of an activity of Comparte or Demuestra. */
+    public const MODALITIES = ['individual', 'collaborative', 'mixed'];
+
+    /** @var string[] Evaluative character of an activity: only a summative one contributes (RN-016). */
+    public const EVALUATIVE = ['none', 'diagnostic', 'formative', 'summative'];
+
+    /** @var int Whole summative grade, in hundredths of a percentage point (RN-016). */
+    public const MAX_WEIGHT = 10000;
 
     /** @var int Largest dedication of one activity or module, in hundredths (a whole program never reaches it). */
     private const MAX_HOURS = 100000;
@@ -184,6 +197,211 @@ final class activity_service {
                 return $DB->get_record('local_crea_activity', ['id' => $row->id], '*', MUST_EXIST);
             }
         );
+    }
+
+    /**
+     * Add or edit an activity of Comparte or Demuestra (RF-C03-003, HU-C03-003): forum, assignment or quiz,
+     * with its modality, its evaluative character, the orientation for the tutor, the criteria (Demuestra)
+     * and its contribution to the integral matrix. The activity is the only source the summary, the guide,
+     * the matrix and the construction read: the contribution is stored against it, never as a copy.
+     *
+     * Only a summative activity contributes (RN-016): a contribution to a formative, diagnostic or
+     * non-evaluated activity is refused and nothing is saved (PA-C03-003B). When a summative activity stops
+     * being summative with no contribution, its contributions go with it, and no other activity changes.
+     * The contribution of the form is the one to the essential objective of the module; the transversal
+     * ones are reconciled in the matrix (RF-C03-004, S14).
+     *
+     * @param int $projectid
+     * @param int $expectedrevision
+     * @param string $moduleuuid
+     * @param string $moment share or demonstrate.
+     * @param string $activityuuid Empty to add.
+     * @param array $data title, intention, hours (hundredths), modkind, modality, evaluative, orientation,
+     *                    criteria (Demuestra), weight (hundredths of a percentage point).
+     * @return \stdClass The activity.
+     */
+    public static function save_activity(
+        int $projectid,
+        int $expectedrevision,
+        string $moduleuuid,
+        string $moment,
+        string $activityuuid,
+        array $data
+    ): \stdClass {
+        if ($moment !== 'share' && $moment !== 'demonstrate') {
+            throw new rule_exception('designnotfound');
+        }
+        $fields = [
+            'title' => self::text($data['title'] ?? '', 255),
+            'intention' => self::text($data['intention'] ?? ''),
+            'hours' => (int)($data['hours'] ?? 0),
+            'modkind' => (string)($data['modkind'] ?? ''),
+            'modality' => (string)($data['modality'] ?? ''),
+            'evaluative' => (string)($data['evaluative'] ?? ''),
+            'orientation' => self::text($data['orientation'] ?? ''),
+            'criteria' => $moment === 'demonstrate' ? self::text($data['criteria'] ?? '') : '',
+        ];
+        $fields['orientation'] = $fields['orientation'] !== '' ? $fields['orientation'] : null;
+        $fields['criteria'] = $fields['criteria'] !== '' ? $fields['criteria'] : null;
+        $weight = (int)($data['weight'] ?? 0);
+        if ($fields['title'] === '' || $fields['intention'] === '') {
+            throw new rule_exception('designincomplete');
+        }
+        self::check_hours($fields['hours']);
+        if (
+            !in_array($fields['modkind'], self::MODKINDS, true) || !in_array($fields['modality'], self::MODALITIES, true)
+            || !in_array($fields['evaluative'], self::EVALUATIVE, true)
+        ) {
+            throw new rule_exception('activityinvalid');
+        }
+        if ($weight < 0 || $weight > self::MAX_WEIGHT) {
+            throw new rule_exception('weightinvalid');
+        }
+        if ($weight > 0 && $fields['evaluative'] !== 'summative') {
+            throw new rule_exception('weightnotsummative');
+        }
+        return project_guard::write(
+            'edit_design',
+            $projectid,
+            $expectedrevision,
+            function (\stdClass $project, grant $grant) use ($moduleuuid, $moment, $activityuuid, $fields, $weight) {
+                global $DB;
+
+                $module = self::module((int)$project->id, $moduleuuid);
+                $objective = (string)$module->objectiveuuid;
+                $now = time();
+                if ($activityuuid === '') {
+                    $row = (object)($fields + [
+                        'moduleid' => (int)$module->id,
+                        'uuid' => \core\uuid::generate(),
+                        'moment' => $moment,
+                        'sortorder' => self::next_order('local_crea_activity', ['moduleid' => (int)$module->id,
+                            'moment' => $moment]),
+                        'status' => 'active',
+                        'timecreated' => $now,
+                        'timemodified' => $now,
+                    ]);
+                    $row->id = (int)$DB->insert_record('local_crea_activity', $row);
+                    $before = null;
+                    $contributions = [];
+                    $action = 'add_activity';
+                } else {
+                    $row = self::activity((int)$project->id, $activityuuid);
+                    if ($row->moment !== $moment || (int)$row->moduleid !== (int)$module->id) {
+                        throw new rule_exception('designnotfound');
+                    }
+                    $before = [];
+                    foreach (array_keys($fields) as $key) {
+                        $before[$key] = $key === 'hours' ? (int)$row->hours : $row->$key;
+                    }
+                    $contributions = self::contributions((int)$row->id);
+                    $action = 'edit_activity';
+                }
+                // Only a summative activity keeps contributions; the form sets the one of the essential objective.
+                $after = $fields['evaluative'] === 'summative' ? $contributions : [];
+                unset($after[$objective]);
+                if ($weight > 0) {
+                    $after[$objective] = $weight;
+                }
+                ksort($after);
+                if ($before === $fields && $after === $contributions) {
+                    throw new rule_exception('designunchanged');
+                }
+                if ($before !== null && $before !== $fields) {
+                    $DB->update_record('local_crea_activity', (object)($fields + ['id' => $row->id, 'timemodified' => $now]));
+                }
+                self::write_contributions((int)$row->id, $contributions, $after, $now);
+                act_log::record($grant->act_fields() + [
+                    'objecttype' => 'module',
+                    'objectid' => (int)$module->id,
+                    'objectversion' => (int)$module->version,
+                    'action' => $action,
+                    'result' => 'saved',
+                    'payload' => ['module' => $module->uuid, 'uuid' => $row->uuid, 'moment' => $moment,
+                        'modkind' => $fields['modkind'], 'before' => $before, 'after' => $fields,
+                        'contributionsbefore' => $contributions, 'contributionsafter' => $after],
+                ]);
+                return $DB->get_record('local_crea_activity', ['id' => $row->id], '*', MUST_EXIST);
+            }
+        );
+    }
+
+    /**
+     * Contributions of an activity to the matrix, by objective, in hundredths of a percentage point.
+     *
+     * @param int $activityid
+     * @return int[] objectiveuuid => weight, sorted by objective.
+     */
+    public static function contributions(int $activityid): array {
+        global $DB;
+        $rows = $DB->get_records_menu(
+            'local_crea_contribution',
+            ['activityid' => $activityid],
+            'objectiveuuid ASC',
+            'objectiveuuid, weight'
+        );
+        $rows = array_map('intval', $rows);
+        ksort($rows);
+        return $rows;
+    }
+
+    /**
+     * Rows of the integral matrix of a project, read from each summative activity of origin (RF-C03-003,
+     * UI-C03-003): module, moment, activity, objective, weight and whether the objective is the essential
+     * one of the module. The matrix has no copy; it is edited in the activity.
+     *
+     * @param int $projectid
+     * @return \stdClass[] In module, moment and activity order.
+     */
+    public static function matrix(int $projectid): array {
+        global $DB;
+        $rows = $DB->get_records_sql(
+            "SELECT c.id, c.objectiveuuid, c.weight, a.uuid AS activityuuid, a.title, a.moment, a.evaluative,
+                    a.sortorder AS asort, m.uuid AS moduleuuid, m.sortorder AS msort, m.objectiveuuid AS essential
+               FROM {local_crea_contribution} c
+               JOIN {local_crea_activity} a ON a.id = c.activityid
+               JOIN {local_crea_module} m ON m.id = a.moduleid
+              WHERE m.projectid = ? AND m.status = 'active' AND a.status = 'active' AND a.evaluative = 'summative'
+           ORDER BY m.sortorder, m.id, a.moment, a.sortorder, a.id, c.objectiveuuid",
+            [$projectid]
+        );
+        $order = array_flip(self::MOMENTS);
+        $rows = array_values($rows);
+        usort($rows, fn($x, $y) => [(int)$x->msort, $order[$x->moment], (int)$x->asort, $x->objectiveuuid]
+            <=> [(int)$y->msort, $order[$y->moment], (int)$y->asort, $y->objectiveuuid]);
+        foreach ($rows as $row) {
+            $row->weight = (int)$row->weight;
+            $row->isessential = $row->objectiveuuid === $row->essential;
+        }
+        return $rows;
+    }
+
+    /**
+     * Store the contributions of an activity: only the rows that change are touched.
+     *
+     * @param int $activityid
+     * @param int[] $before objectiveuuid => weight.
+     * @param int[] $after objectiveuuid => weight.
+     * @param int $now
+     */
+    private static function write_contributions(int $activityid, array $before, array $after, int $now): void {
+        global $DB;
+        foreach ($before as $objective => $weight) {
+            if (!isset($after[$objective])) {
+                $DB->delete_records('local_crea_contribution', ['activityid' => $activityid, 'objectiveuuid' => $objective]);
+            }
+        }
+        foreach ($after as $objective => $weight) {
+            if (!isset($before[$objective])) {
+                $DB->insert_record('local_crea_contribution', (object)['activityid' => $activityid,
+                    'objectiveuuid' => (string)$objective, 'weight' => $weight, 'timecreated' => $now, 'timemodified' => $now]);
+            } else if ($before[$objective] !== $weight) {
+                $DB->set_field('local_crea_contribution', 'weight', $weight, ['activityid' => $activityid,
+                    'objectiveuuid' => (string)$objective]);
+                $DB->set_field('local_crea_contribution', 'timemodified', $now, ['activityid' => $activityid,
+                    'objectiveuuid' => (string)$objective]);
+            }
+        }
     }
 
     /**
