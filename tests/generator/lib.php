@@ -302,10 +302,38 @@ class local_crea_generator extends component_generator_base {
     }
 
     /**
+     * Transversal objective of the adopted source of a project (S14), as a manual record leaves it (uuid t<k>).
+     * When the project has no adopted source yet, a minimal fictitious one is adopted first.
+     *
+     * @param array $record projectid, statement.
+     * @return stdClass The objective.
+     */
+    public function create_transversal(array $record): stdClass {
+        global $DB;
+
+        $projectid = (int)$record['projectid'];
+        $now = time();
+        $curricular = $DB->get_record('local_crea_curricular', ['projectid' => $projectid, 'status' => 'adopted']);
+        if (!$curricular) {
+            $snapshot = '{}';
+            $curricular = (object)['projectid' => $projectid, 'version' => 1, 'origin' => 'manual', 'snapshot' => $snapshot,
+                'sha256' => hash('sha256', $snapshot), 'status' => 'adopted', 'timeadopted' => $now, 'timecreated' => $now,
+                'timemodified' => $now];
+            $curricular->id = (int)$DB->insert_record('local_crea_curricular', $curricular);
+        }
+        $k = $DB->count_records('local_crea_objective', ['curricularid' => $curricular->id, 'essential' => 0]) + 1;
+        $row = (object)['curricularid' => $curricular->id, 'uuid' => 't' . $k, 'essential' => 0,
+            'statement' => (string)$record['statement'], 'sortorder' => $k, 'provenance' => 'transcribed'];
+        $row->id = (int)$DB->insert_record('local_crea_objective', $row);
+        return $row;
+    }
+
+    /**
      * Create a lesson or activity of a module (S12, S13). Hours in hours; moment explore by default.
      *
      * @param array $record moduleid, title; moment, modkind, intention, hours, orientation, modality, evaluative,
-     *                      criteria, weight (percentage points to the essential objective of the module), sortorder.
+     *                      criteria, weight (percentage points to the essential objective of the module), ot1 and ot2
+     *                      (percentage points to the transversal objectives t1 and t2), sortorder.
      * @return stdClass
      */
     public function create_activity(array $record): stdClass {
@@ -334,11 +362,16 @@ class local_crea_generator extends component_generator_base {
             'timemodified' => $now,
         ];
         $row->id = $DB->insert_record('local_crea_activity', $row);
-        // The contribution to the essential objective of the module, in percentage points (S13).
-        if (!empty($record['weight'])) {
-            $DB->insert_record('local_crea_contribution', (object)['activityid' => $row->id,
-                'objectiveuuid' => (string)$DB->get_field('local_crea_module', 'objectiveuuid', ['id' => $moduleid]),
-                'weight' => (int)round((float)$record['weight'] * 100), 'timecreated' => $now, 'timemodified' => $now]);
+        // The contribution to the essential objective of the module, in percentage points (S13), and to the
+        // transversal objectives t1, t2 of the adopted source (S14).
+        $weights = ['weight' => (string)$DB->get_field('local_crea_module', 'objectiveuuid', ['id' => $moduleid]),
+            'ot1' => 't1', 'ot2' => 't2'];
+        foreach ($weights as $key => $objective) {
+            if (!empty($record[$key])) {
+                $DB->insert_record('local_crea_contribution', (object)['activityid' => $row->id,
+                    'objectiveuuid' => $objective, 'weight' => (int)round((float)$record[$key] * 100),
+                    'timecreated' => $now, 'timemodified' => $now]);
+            }
         }
         return $row;
     }

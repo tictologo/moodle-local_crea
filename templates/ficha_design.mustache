@@ -17,14 +17,16 @@
 {{!
     @template local_crea/ficha_design
 
-    Diseño of the integral view (P4, UI-C03-003): the four transversal spaces. Each consolidated view
+    Diseño of the integral view (P4, UI-C03-003; Sistema evaluativo as P5 trans_eval, RF-C03-004): the four transversal spaces. Each consolidated view
     reads from its object of origin and leads to it; nothing has a copy of its own.
 
     Example context (json):
     {
         "items": [{"url": "https://example.com", "label": "Presentación", "current": true}],
-        "pres": true, "eval": false, "guide": false, "gen": false, "hasmodules": true, "ess": "0", "tr": "0",
-        "esscls": "warn", "trcls": "warn", "srclass": "sr-only", "hasrows": false, "rows": [],
+        "pres": true, "eval": false, "guide": false, "gen": false, "hasmodules": true, "ess": "0,00", "tr": "0,00",
+        "esscls": "warn", "trcls": "warn", "okcls": "warn", "oklabel": "Distribución pendiente", "srclass": "sr-only",
+        "hasrows": false, "rows": [], "cols": [], "sums": [], "total": "0,00", "hasdiffs": false, "diffs": [],
+        "validation": {"vals": [], "log": [], "haslog": false, "nlog": 0},
         "modules": [{"n": 1, "title": "Módulo", "moments": [{"label": "Explora", "items": [], "url": "https://example.com"}]}]
     }
 }}
@@ -45,15 +47,22 @@
         {{^hasmodules}}<div class="local-crea-empty"><b>{{#str}} ficha_sum_nomodules, local_crea {{/str}}</b></div>{{/hasmodules}}
         {{/pres}}
         {{#eval}}
-        <h4 class="local-crea-fh3">{{#str}} ficha_space_eval, local_crea {{/str}}</h4>
+        <div class="local-crea-tband"><h4>{{#str}} eval_title, local_crea {{/str}}</h4></div>
+        <p class="local-crea-small">{{#str}} eval_intro, local_crea {{/str}}</p>
         {{#hasrows}}<div class="table-responsive local-crea-vtable local-crea-matrix-wrap"><table class="table table-sm local-crea-matrix">
-            <caption class="{{srclass}}">{{#str}} ficha_space_eval, local_crea {{/str}}</caption>
-            <thead><tr><th scope="col">{{#str}} ficha_eval_h_obj, local_crea {{/str}}</th><th scope="col">{{#str}} ficha_eval_h_act, local_crea {{/str}}</th><th scope="col">{{#str}} design_evaluative, local_crea {{/str}}</th><th scope="col">{{#str}} ficha_eval_h_weight, local_crea {{/str}}</th><th scope="col"><span class="{{srclass}}">{{#str}} ficha_eval_h_origin, local_crea {{/str}}</span></th></tr></thead>
-            <tbody>{{#rows}}<tr><td>{{objective}}</td><td>{{activity}}</td><td>{{evaluative}}</td><td>{{weight}} %</td><td><a class="btn btn-link" href="{{url}}" aria-label="{{label}}">{{#str}} ficha_eval_go, local_crea {{/str}}</a></td></tr>{{/rows}}</tbody>
+            <caption class="{{srclass}}">{{#str}} eval_title, local_crea {{/str}}</caption>
+            <thead><tr><th scope="col">{{#str}} eval_h_activity, local_crea {{/str}}</th>{{#cols}}<th scope="col" class="n" title="{{title}}">{{key}}</th>{{/cols}}<th scope="col" class="n">{{#str}} eval_h_total, local_crea {{/str}}</th><th scope="col">{{#str}} eval_h_action, local_crea {{/str}}</th></tr></thead>
+            <tbody>{{#rows}}<tr><th scope="row"><b>{{title}}</b><br><small>{{line}}</small></th>{{#cells}}<td class="n{{#zero}} zero{{/zero}}">{{v}}</td>{{/cells}}<td class="n">{{total}}</td><td><div class="local-crea-acts">{{#can}}<button type="button" class="btn btn-secondary" data-action="local_crea-contrib" data-module="{{module}}" data-activity="{{activity}}" aria-label="{{contriblabel}}">{{#str}} eval_contrib, local_crea {{/str}}</button>{{/can}}<a class="btn btn-secondary" href="{{url}}" aria-label="{{originlabel}}">{{#str}} eval_activity, local_crea {{/str}}</a></div></td></tr>{{/rows}}
+            <tr class="tot"><th scope="row">{{#str}} eval_h_total, local_crea {{/str}}</th>{{#sums}}<td class="n">{{v}}</td>{{/sums}}<td class="n">{{total}}</td><td></td></tr></tbody>
         </table></div>{{/hasrows}}
-        {{^hasrows}}<div class="local-crea-empty"><b>{{#str}} ficha_eval_empty, local_crea {{/str}}</b>{{#str}} ficha_eval_emptytext, local_crea {{/str}}</div>{{/hasrows}}
-        <div class="local-crea-pmeta mt-2"><span class="local-crea-st {{esscls}}">{{#str}} ficha_eval_ess, local_crea, {{ess}} {{/str}}</span><span class="local-crea-st {{trcls}}">{{#str}} ficha_eval_tr, local_crea, {{tr}} {{/str}}</span></div>
-        <p class="local-crea-small mb-0">{{#str}} ficha_eval_note, local_crea {{/str}}</p>
+        {{^hasrows}}<div class="local-crea-empty"><b>{{#str}} eval_empty, local_crea {{/str}}</b>{{#str}} eval_emptytext, local_crea {{/str}}</div>{{/hasrows}}
+        <div class="local-crea-mtags"><span class="local-crea-st {{esscls}}">{{#str}} eval_tag_ess, local_crea, {{ess}} {{/str}}</span><span class="local-crea-st {{trcls}}">{{#str}} eval_tag_tr, local_crea, {{tr}} {{/str}}</span><span class="local-crea-st {{okcls}}">{{oklabel}}</span></div>
+        {{#hasdiffs}}<div class="alert alert-warning" role="status" id="local-crea-missing"><b>{{#str}} eval_diffs_title, local_crea {{/str}}</b> {{#str}} eval_diffs_text, local_crea {{/str}}<ul class="local-crea-diff">{{#diffs}}<li>{{.}}</li>{{/diffs}}</ul></div>{{/hasdiffs}}
+        <p class="local-crea-small">{{#str}} eval_note, local_crea {{/str}}</p>
+        {{#validation}}
+        <div class="local-crea-valid" aria-labelledby="local-crea-valh"><h5 id="local-crea-valh">{{#str}} eval_validation, local_crea {{/str}}</h5><div class="local-crea-vgrid">{{#vals}}<div><button type="button" class="btn btn-secondary" disabled>{{label}}</button><div class="local-crea-vhint">{{hint}}{{#review}}<br><a class="local-crea-lnk" href="#local-crea-missing">{{#str}} eval_review, local_crea {{/str}}</a>{{/review}}</div></div>{{/vals}}</div>
+        {{#haslog}}<details class="local-crea-sub mt-3"><summary>{{#str}} eval_log, local_crea {{/str}} <small>{{nlog}}</small></summary><div class="local-crea-subin"><ul class="local-crea-log">{{#log}}<li>{{what}} <small>· {{by}} · {{at}}</small></li>{{/log}}</ul></div></details>{{/haslog}}</div>
+        {{/validation}}
         {{/eval}}
         {{#guide}}{{> local_crea/ficha_guide}}{{/guide}}
         {{#gen}}

@@ -17,6 +17,8 @@
 namespace local_crea\form;
 
 use local_crea\local\access\access_service;
+use local_crea\local\design\activity_service;
+use local_crea\local\design\evaluation_service;
 use local_crea\local\design\module_service;
 
 /**
@@ -29,6 +31,9 @@ use local_crea\local\design\module_service;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 abstract class design_modal_form extends source_modal_form {
+    /** @var array[]|null Columns of the matrix of the project, read once per request. */
+    private ?array $objectives = null;
+
     /**
      * Only the assigned DI edits the design (RN-002), checked on every request.
      */
@@ -122,6 +127,132 @@ abstract class design_modal_form extends source_modal_form {
             return get_string('rule_hoursinvalid', 'local_crea');
         }
         return null;
+    }
+
+    /**
+     * Columns of the matrix of the project (P5 «OE n», «OT k»), read once per request.
+     *
+     * @return array[] See {@see evaluation_service::objectives()}.
+     */
+    protected function objectives(): array {
+        if ($this->objectives === null) {
+            $this->objectives = evaluation_service::objectives($this->projectid());
+        }
+        return $this->objectives;
+    }
+
+    /**
+     * Short name of a column: «OE 1» or «OT 1».
+     *
+     * @param array $objective
+     * @return string
+     */
+    protected static function column(array $objective): string {
+        return get_string($objective['essential'] ? 'eval_col_ess' : 'eval_col_tr', 'local_crea', $objective['n']);
+    }
+
+    /**
+     * «Aporte a la matriz integral» of P5 (contrib_fields): one field per objective of the matrix, in
+     * percentage points of the final grade, saved in the activity of origin.
+     */
+    protected function add_weight_fields(): void {
+        $mform = $this->_form;
+        $mform->addElement('static', 'weightlegend', get_string('eval_contrib_legend', 'local_crea'), \html_writer::span(
+            get_string('eval_contrib_help', 'local_crea'),
+            'small text-muted'
+        ));
+        foreach ($this->objectives() as $i => $objective) {
+            $mform->addElement('text', 'w' . $i, self::column($objective), ['size' => 6, 'title' => $objective['statement'],
+                'inputmode' => 'decimal']);
+            $mform->setType('w' . $i, PARAM_RAW_TRIMMED);
+        }
+        $mform->addElement('static', 'weightnote', '', \html_writer::span(
+            get_string('eval_contrib_note', 'local_crea'),
+            'small text-muted'
+        ));
+    }
+
+    /**
+     * Values of the fields of the matrix for some contributions.
+     *
+     * @param int[] $contributions Objective UUID => hundredths.
+     * @return array
+     */
+    protected function weight_data(array $contributions): array {
+        $data = [];
+        foreach ($this->objectives() as $i => $objective) {
+            $value = $contributions[$objective['uuid']] ?? 0;
+            $data['w' . $i] = format_float($value / 100, 2, false, true);
+        }
+        return $data;
+    }
+
+    /**
+     * Contributions typed in the form: objective UUID => hundredths, or null for a value that is not a number
+     * with up to two decimals between 0 and 100.
+     *
+     * @param array|\stdClass $data
+     * @return array Objective UUID => int|null.
+     */
+    protected function weights_from($data): array {
+        $data = (array)$data;
+        $out = [];
+        foreach ($this->objectives() as $i => $objective) {
+            $raw = str_replace(',', '.', trim((string)($data['w' . $i] ?? '')));
+            $raw = $raw === '' ? '0' : $raw;
+            // Plain decimals only: «1e2» or «0x10» are not contributions.
+            $value = preg_match('/^\d{1,3}(\.\d{1,2})?$/', $raw) ? (int)round((float)$raw * 100) : null;
+            $outside = $value !== null && ($value < 0 || $value > activity_service::MAX_WEIGHT);
+            if ($value !== null && (abs((float)$raw * 100 - $value) > 0.0001 || $outside)) {
+                $value = null;
+            }
+            $out[$objective['uuid']] = $value;
+        }
+        return $out;
+    }
+
+    /**
+     * Contributions of a validated form, refusing a value that is not one (never turned into 0 silently).
+     *
+     * @param array|\stdClass $data
+     * @return int[] Objective UUID => hundredths.
+     */
+    protected function weights_checked($data): array {
+        $weights = $this->weights_from($data);
+        if (in_array(null, $weights, true)) {
+            throw new \local_crea\local\access\rule_exception('weightinvalid');
+        }
+        return $weights;
+    }
+
+    /**
+     * Errors of the fields of the matrix (P5 checkW): numbers, not negative, at most 100, and nothing for an
+     * activity that is not summative (RN-016). Nothing is corrected.
+     *
+     * @param array $data
+     * @param string $evaluative
+     * @return array Field => message.
+     */
+    protected function weight_errors(array $data, string $evaluative): array {
+        $errors = [];
+        $weights = $this->weights_from($data);
+        $i = 0;
+        foreach ($weights as $value) {
+            if ($value === null) {
+                $raw = str_replace(',', '.', trim((string)($data['w' . $i] ?? '')));
+                $errors['w' . $i] = get_string(preg_match('/^-\d/', $raw) ? 'eval_contrib_negative'
+                    : 'rule_weightinvalid', 'local_crea');
+            }
+            $i++;
+        }
+        if (!$errors && $evaluative !== 'summative' && array_filter($weights)) {
+            $first = array_search(true, array_map(fn($v) => $v > 0, array_values($weights)), true);
+            $errors['w' . $first] = get_string('design_weight_notsummative', 'local_crea', \core_text::strtolower(
+                get_string('design_evaluative_' . (in_array($evaluative, activity_service::EVALUATIVE, true) ? $evaluative
+                    : 'none'), 'local_crea')
+            ));
+        }
+        return $errors;
     }
 
     /**

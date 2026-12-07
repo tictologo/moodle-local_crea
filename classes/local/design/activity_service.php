@@ -243,6 +243,8 @@ final class activity_service {
         ];
         $fields['orientation'] = $fields['orientation'] !== '' ? $fields['orientation'] : null;
         $fields['criteria'] = $fields['criteria'] !== '' ? $fields['criteria'] : null;
+        // P5 gives a contribution by objective (UUID => hundredths); P4 gave only the essential one.
+        $weights = isset($data['weights']) ? self::check_weights((array)$data['weights'], $fields['evaluative']) : null;
         $weight = (int)($data['weight'] ?? 0);
         if ($fields['title'] === '' || $fields['intention'] === '') {
             throw new rule_exception('designincomplete');
@@ -264,7 +266,7 @@ final class activity_service {
             'edit_design',
             $projectid,
             $expectedrevision,
-            function (\stdClass $project, grant $grant) use ($moduleuuid, $moment, $activityuuid, $fields, $weight) {
+            function (\stdClass $project, grant $grant) use ($moduleuuid, $moment, $activityuuid, $fields, $weight, $weights) {
                 global $DB;
 
                 $module = self::module((int)$project->id, $moduleuuid);
@@ -297,13 +299,19 @@ final class activity_service {
                     $contributions = self::contributions((int)$row->id);
                     $action = 'edit_activity';
                 }
-                // Only a summative activity keeps contributions; the form sets the one of the essential objective.
-                $after = $fields['evaluative'] === 'summative' ? $contributions : [];
-                unset($after[$objective]);
-                if ($weight > 0) {
-                    $after[$objective] = $weight;
+                // Only a summative activity keeps contributions (RN-016).
+                if ($fields['evaluative'] !== 'summative') {
+                    $after = [];
+                } else if ($weights !== null) {
+                    $after = self::merge_weights((int)$project->id, $contributions, $weights);
+                } else {
+                    $after = $contributions;
+                    unset($after[$objective]);
+                    if ($weight > 0) {
+                        $after[$objective] = $weight;
+                    }
+                    ksort($after);
                 }
-                ksort($after);
                 if ($before === $fields && $after === $contributions) {
                     throw new rule_exception('designunchanged');
                 }
@@ -318,12 +326,122 @@ final class activity_service {
                     'action' => $action,
                     'result' => 'saved',
                     'payload' => ['module' => $module->uuid, 'uuid' => $row->uuid, 'moment' => $moment,
-                        'modkind' => $fields['modkind'], 'before' => $before, 'after' => $fields,
+                        'title' => $fields['title'], 'modkind' => $fields['modkind'], 'before' => $before, 'after' => $fields,
                         'contributionsbefore' => $contributions, 'contributionsafter' => $after],
                 ]);
                 return $DB->get_record('local_crea_activity', ['id' => $row->id], '*', MUST_EXIST);
             }
         );
+    }
+
+    /**
+     * «Contribuciones» of the matrix (P5 contrib_form, RF-C03-004, HU-C03-004): the DI adjusts, in the activity
+     * of origin, its contribution to each objective of the matrix, essential or transversal. The matrix is
+     * recomputed from this only source; the act records the evaluative change with the contributions before
+     * and after and the version of the module it affects (PA-C03-004A).
+     *
+     * Each value goes from 0 to 100 with up to two decimals; an activity that is not summative contributes
+     * nothing (RN-016). A wrong value is refused and nothing is saved; nothing is ever corrected or spread
+     * automatically (PA-C03-004B).
+     *
+     * @param int $projectid
+     * @param int $expectedrevision
+     * @param string $activityuuid Activity of Comparte or Demuestra.
+     * @param int[] $weights Objective UUID => hundredths of a percentage point; a column left out keeps its value.
+     * @return \stdClass The activity.
+     */
+    public static function save_contributions(
+        int $projectid,
+        int $expectedrevision,
+        string $activityuuid,
+        array $weights
+    ): \stdClass {
+        foreach ($weights as $weight) {
+            if (!is_int($weight) || $weight < 0 || $weight > self::MAX_WEIGHT) {
+                throw new rule_exception('weightinvalid');
+            }
+        }
+        return project_guard::write(
+            'edit_design',
+            $projectid,
+            $expectedrevision,
+            function (\stdClass $project, grant $grant) use ($activityuuid, $weights) {
+                global $DB;
+
+                $row = self::activity((int)$project->id, $activityuuid);
+                if (!in_array($row->moment, evaluation_service::MOMENTS, true)) {
+                    throw new rule_exception('designnotfound');
+                }
+                self::check_weights($weights, (string)$row->evaluative);
+                $module = $DB->get_record('local_crea_module', ['id' => $row->moduleid], '*', MUST_EXIST);
+                $before = self::contributions((int)$row->id);
+                $after = self::merge_weights((int)$project->id, $before, $weights);
+                if ($after === $before) {
+                    throw new rule_exception('designunchanged');
+                }
+                self::write_contributions((int)$row->id, $before, $after, time());
+                act_log::record($grant->act_fields() + [
+                    'objecttype' => 'module',
+                    'objectid' => (int)$module->id,
+                    'objectversion' => (int)$module->version,
+                    'action' => 'edit_contributions',
+                    'result' => 'saved',
+                    'payload' => ['module' => $module->uuid, 'uuid' => $row->uuid, 'moment' => $row->moment,
+                        'title' => $row->title, 'component' => 'evaluation', 'contributionsbefore' => $before,
+                        'contributionsafter' => $after,
+                        'affected' => ['module' => $module->uuid, 'version' => (int)$module->version]],
+                ]);
+                return $row;
+            }
+        );
+    }
+
+    /**
+     * Check the contributions typed for an activity: whole hundredths from 0 to 100 % and none for an activity
+     * that is not summative (RN-016).
+     *
+     * @param array $weights Objective UUID => hundredths.
+     * @param string $evaluative
+     * @return int[]
+     */
+    private static function check_weights(array $weights, string $evaluative): array {
+        foreach ($weights as $uuid => $weight) {
+            if (!is_int($weight) || $weight < 0 || $weight > self::MAX_WEIGHT || (string)$uuid === '') {
+                throw new rule_exception('weightinvalid');
+            }
+        }
+        if ($evaluative !== 'summative' && array_filter($weights)) {
+            throw new rule_exception('weightnotsummative');
+        }
+        return $weights;
+    }
+
+    /**
+     * New contributions of an activity: the typed ones replace those of their columns, and a contribution to
+     * an objective that is no longer a column of the matrix stays until the DI withdraws it with a zero (it
+     * is listed as a difference). An objective that is not a column cannot be set.
+     *
+     * @param int $projectid
+     * @param int[] $before Objective UUID => hundredths.
+     * @param int[] $weights Objective UUID => hundredths.
+     * @return int[] Sorted by objective, without zeros.
+     */
+    private static function merge_weights(int $projectid, array $before, array $weights): array {
+        $columns = array_column(evaluation_service::objectives($projectid), 'uuid', 'uuid');
+        $after = $before;
+        foreach ($weights as $uuid => $weight) {
+            $uuid = (string)$uuid;
+            // A contribution to an objective that is no longer a column can only be withdrawn (S14-2).
+            if (!isset($columns[$uuid]) && !($weight === 0 && isset($before[$uuid]))) {
+                throw new rule_exception('designnotfound');
+            }
+            unset($after[$uuid]);
+            if ($weight > 0) {
+                $after[$uuid] = $weight;
+            }
+        }
+        ksort($after);
+        return $after;
     }
 
     /**

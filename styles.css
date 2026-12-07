@@ -2126,3 +2126,114 @@
     padding: 0;
     white-space: nowrap;
 }
+
+/* S14: Sistema evaluativo of P5 (trans_eval, trans_validation). */
+.local-crea-tband {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: #edf5f7;
+    border-left: 4px solid #007d98;
+    padding: 10px 14px;
+    margin: 0 0 12px;
+}
+
+.local-crea-tband h4 {
+    margin: 0;
+    font-size: 20px;
+    color: #00465c;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.local-crea-matrix th.n,
+.local-crea-matrix td.n {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.local-crea-vtable .local-crea-matrix tbody th {
+    font-size: 14px;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+    color: #223540;
+    background: transparent;
+    min-width: 180px;
+}
+
+.local-crea-matrix .local-crea-acts {
+    flex-wrap: nowrap;
+}
+
+.local-crea-matrix tr.tot td,
+.local-crea-vtable .local-crea-matrix tr.tot th {
+    font-weight: 700;
+    background: #f4f8f9;
+}
+
+.local-crea-matrix th small {
+    color: #566a74;
+}
+
+.local-crea-matrix td.zero {
+    color: #637279;
+}
+
+.local-crea-mtags {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 12px 0;
+}
+
+ul.local-crea-diff {
+    margin: 6px 0 0;
+    padding-left: 20px;
+}
+
+.local-crea-valid {
+    border-top: 1px solid #dce4e8;
+    margin-top: 22px;
+    padding-top: 16px;
+}
+
+.local-crea-valid h5 {
+    font-size: 16px;
+    margin: 0 0 10px;
+    font-weight: 700;
+}
+
+.local-crea-vgrid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 36px;
+}
+
+.local-crea-vgrid > div {
+    max-width: 330px;
+}
+
+.local-crea-vhint {
+    border-left: 3px solid #e0a43a;
+    padding: 4px 10px;
+    margin-top: 8px;
+    font-size: 13px;
+    color: #5a4a2a;
+    background: #fffaf0;
+}
+
+.local-crea-log {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    font-size: 14px;
+}
+
+.local-crea-log li {
+    margin-bottom: 4px;
+}
+
+.local-crea-log small {
+    color: #566a74;
+}
