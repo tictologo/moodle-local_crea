@@ -48,7 +48,7 @@ $PAGE->set_heading(get_string('pluginname', 'local_crea'));
 
 $leader = (bool)portfolio::led_scopes();
 $backurl = $return !== '' ? new moodle_url($return) : new moodle_url('/local/crea/index.php');
-$backlabel = get_string(str_contains($backurl->out(false), 'view=mine') || !$leader ? 'nav_mine' : 'nav_centre', 'local_crea');
+$backlabel = get_string($backurl->get_param('view') === 'mine' || !$leader ? 'nav_mine' : 'nav_centre', 'local_crea');
 $output = $PAGE->get_renderer('core');
 
 echo $OUTPUT->header();

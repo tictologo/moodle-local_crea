@@ -103,7 +103,10 @@ require(['core_form/modalform', 'core/modal', 'core/notification'], function(Mod
         if (!source) {
             return;
         }
-        Modal.create({title: button.dataset.title, body: source.innerHTML, large: true, show: true,
+        // The title comes from data: it is shown as text, never as HTML.
+        var title = document.createElement('span');
+        title.textContent = button.dataset.title || '';
+        Modal.create({title: title.outerHTML, body: source.innerHTML, large: true, show: true,
             removeOnClose: true, returnElement: button}).catch(Notification.exception);
     };
     root.addEventListener('click', function(e) {

@@ -67,7 +67,13 @@ echo $OUTPUT->header();
 if (portfolio::enabled((int)$USER->id) || $leader) {
     echo page::nav($leader, $showcentre ? 'centre' : 'mine');
 }
-if (in_array($done, ['saved', 'programmed'], true)) {
+// The confirmation names only an initiative of a scope the person leads.
+$confirmed = false;
+if (in_array($done, ['saved', 'programmed'], true) && $scopes && $code !== '') {
+    [$insql, $inparams] = $DB->get_in_or_equal(array_keys($scopes), SQL_PARAMS_NAMED, 'scope');
+    $confirmed = $DB->record_exists_select('local_crea_project', "code = :code AND scopeid $insql", ['code' => $code] + $inparams);
+}
+if ($confirmed) {
     echo $OUTPUT->notification(
         get_string('wizard_done_' . $done, 'local_crea', s($code)),
         \core\output\notification::NOTIFY_SUCCESS
