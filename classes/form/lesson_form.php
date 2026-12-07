@@ -72,7 +72,7 @@ final class lesson_form extends design_modal_form {
         $mform->addRule('intention', null, 'required', null, 'client');
         $mform->addElement('float', 'hours', get_string('design_hours', 'local_crea'));
         $mform->addRule('hours', null, 'required', null, 'client');
-        $moduleid = (int)$DB->get_field('local_crea_module', 'id', ['uuid' => $module['key']]);
+        $moduleid = (int)$module['id'];
         $used = array_sum(activity_service::route($moduleid)) - ($this->lesson() ? (int)$this->lesson()->hours : 0);
         $free = $module['hours'] !== null ? ficha::hours(max(0, (int)$module['hours'] - $used)) : '—';
         $mform->addElement('static', 'free', '', \html_writer::span(

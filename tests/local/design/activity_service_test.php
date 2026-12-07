@@ -18,6 +18,7 @@ namespace local_crea\local\design;
 
 use local_crea\form\lesson_form;
 use local_crea\form\module_form;
+use local_crea\form\orientation_form;
 use local_crea\form\page_form;
 use local_crea\local\access\access_denied;
 use local_crea\local\access\rule_exception;
@@ -191,6 +192,25 @@ final class activity_service_test extends \advanced_testcase {
                 $this->assertInstanceOf(access_denied::class, $e);
             }
         }
+        // Every form of the design refuses a direct link of someone who is not the DI.
+        foreach (['nobody', 'expert'] as $who) {
+            $this->setUser($this->f->users[$who]);
+            foreach ([lesson_form::class, orientation_form::class, module_form::class] as $class) {
+                try {
+                    new $class(null, null, 'post', '', [], true, $class::mock_ajax_submit(['projectid' => $id,
+                        'module' => $this->module(0), 'activity' => $first->uuid]), true);
+                    $this->fail($who . ' must not open ' . $class);
+                } catch (access_denied $e) {
+                    $this->assertInstanceOf(access_denied::class, $e);
+                }
+            }
+            try {
+                activity_service::save_orientation($id, $this->rev(), $first->uuid, 'Intrusa');
+                $this->fail($who . ' must not edit the orientation');
+            } catch (access_denied $e) {
+                $this->assertInstanceOf(access_denied::class, $e);
+            }
+        }
         $this->assertSame($page->title, $DB->get_field('local_crea_page', 'title', ['id' => $page->id]));
         $this->assertSame($acts, $DB->count_records('local_crea_act'));
         $this->assertSame(2, activity_service::count((int)$first->moduleid));
@@ -225,6 +245,20 @@ final class activity_service_test extends \advanced_testcase {
             $other->uuid,
             '',
             ['title' => 'P', 'intention' => 'I', 'hours' => 100]
+        ));
+        $this->assert_rule('designnotfound', fn() => activity_service::save_orientation(
+            $id,
+            $this->rev(),
+            $alien->uuid,
+            'Ajena'
+        ));
+        // A lesson edited through a module that is not its own is not found either.
+        $this->assert_rule('designnotfound', fn() => activity_service::save_lesson(
+            $id,
+            $this->rev(),
+            $this->module(1),
+            $first->uuid,
+            ['title' => 'Movida', 'intention' => 'I', 'hours' => 100]
         ));
         $this->assert_rule('themeinvalid', fn() => activity_service::save_page(
             $id,

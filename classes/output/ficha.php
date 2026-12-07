@@ -539,6 +539,8 @@ final class ficha {
             $text = get_string('ficha_m_empty_programmed', 'local_crea');
         } else if ($can) {
             $text = get_string($lesson ? 'ficha_m_empty_own_explore' : 'ficha_m_empty_own', 'local_crea');
+        } else if ($this->canedit) {
+            $text = ' ' . get_string('ficha_why_proposal', 'local_crea') . '.';
         } else {
             $text = get_string('ficha_m_empty_other', 'local_crea', $this->row['di'] ?: get_string('tobeassigned', 'local_crea'));
         }
@@ -583,7 +585,8 @@ final class ficha {
             ]),
             'lesson' => $lesson,
             'can' => $can,
-            'why' => $can ? '' : $this->why_not(),
+            'why' => $can ? '' : ($this->canedit ? get_string('ficha_why_proposal', 'local_crea') : $this->why_not()),
+            'selectclass' => self::bs5() ? 'form-select' : 'custom-select',
             'units' => $units,
             'hasunits' => (bool)$units,
             'emptytext' => $text,

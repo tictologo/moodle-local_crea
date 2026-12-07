@@ -663,6 +663,7 @@ $string['ficha_unspecified'] = 'Not specified';
 $string['ficha_why_closed'] = 'Record closed';
 $string['ficha_why_di'] = 'Only the assigned ID ({$a}) edits the design';
 $string['ficha_why_programmed'] = 'The design is enabled when the ID starts the development';
+$string['ficha_why_proposal'] = 'The module is still the proposal of the source: it is stored when the development starts';
 $string['ficha_why_suspended'] = 'Project suspended: consultation only';
 $string['filter_all'] = 'All';
 $string['filter_apply'] = 'Filter';

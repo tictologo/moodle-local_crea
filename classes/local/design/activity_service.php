@@ -270,7 +270,13 @@ final class activity_service {
                     throw new rule_exception('designnotfound');
                 }
                 $module = $DB->get_record('local_crea_module', ['id' => $lesson->moduleid], '*', MUST_EXIST);
-                if ($theme !== '' && !in_array($theme, self::themes((int)$project->id, (string)$module->uuid), true)) {
+                $kept = $pageuuid !== '' && $theme === (string)$DB->get_field(
+                    'local_crea_page',
+                    'theme',
+                    ['uuid' => $pageuuid, 'activityid' => $lesson->id]
+                );
+                // A theme kept from before stays valid even if a later source no longer lists it.
+                if ($theme !== '' && !$kept && !in_array($theme, self::themes((int)$project->id, (string)$module->uuid), true)) {
                     throw new rule_exception('themeinvalid');
                 }
                 $now = time();

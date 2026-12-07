@@ -91,6 +91,11 @@ final class page_form extends design_modal_form {
         foreach (activity_service::themes($this->projectid(), $this->moduleuuid()) as $theme) {
             $themes[$theme] = $theme;
         }
+        // The theme the page already has stays offered even if a later source no longer lists it.
+        $current = $position ? (string)$pages[$position - 1]->theme : '';
+        if ($current !== '' && !isset($themes[$current])) {
+            $themes[$current] = $current;
+        }
         $mform->addElement('select', 'theme', get_string('design_theme', 'local_crea'), $themes);
         // Linking resources is characterising needs, which is C04 (after the MVP, S12-5).
         $mform->addElement(

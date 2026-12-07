@@ -663,6 +663,7 @@ $string['ficha_unspecified'] = 'Sin especificar';
 $string['ficha_why_closed'] = 'Expediente cerrado';
 $string['ficha_why_di'] = 'El diseño lo edita únicamente el DI asignado ({$a})';
 $string['ficha_why_programmed'] = 'El diseño se habilita cuando el DI inicie el desarrollo';
+$string['ficha_why_proposal'] = 'El módulo aún es la propuesta de la fuente: se guarda al iniciar el desarrollo';
 $string['ficha_why_suspended'] = 'Proyecto suspendido: solo consulta';
 $string['filter_all'] = 'Todas';
 $string['filter_apply'] = 'Filtrar';

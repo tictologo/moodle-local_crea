@@ -24,7 +24,7 @@
     Example context (json):
     {
         "label": "Explora", "line": "1 lecciones · 4 h en este momento", "lesson": true, "can": true, "why": "",
-        "emptytext": "", "hasunits": true,
+        "emptytext": "", "hasunits": true, "selectclass": "custom-select",
         "units": [{"uuid": "u1", "nn": "01", "title": "¿Qué es aprender?", "meta": "LECCIÓN · 4 h · 1 páginas",
             "intention": "Intención.", "orientation": "Orientación.", "lesson": true, "open": false, "subint": false,
             "subori": false, "subpag": false, "haspages": true, "npages": 1, "can": true,
@@ -34,7 +34,8 @@
 <p class="local-crea-kick">{{#str}} ficha_m_moment_kick, local_crea {{/str}}</p>
 <div class="local-crea-mhead"><div><h3>{{label}}</h3><p>{{line}}</p></div>
 {{#lesson}}<div class="local-crea-acts">
-    <button type="button" class="btn btn-primary" data-action="local_crea-lesson"{{^can}} disabled title="{{why}}"{{/can}}>{{#str}} design_lesson_add, local_crea {{/str}}</button>
+    {{^can}}<span class="local-crea-small" id="local-crea-why">{{why}}</span>{{/can}}
+    <button type="button" class="btn btn-primary" data-action="local_crea-lesson"{{^can}} disabled title="{{why}}" aria-describedby="local-crea-why"{{/can}}>{{#str}} design_lesson_add, local_crea {{/str}}</button>
     <details class="local-crea-dd"><summary class="btn btn-secondary">{{#str}} design_other, local_crea {{/str}}</summary>
         <div class="local-crea-ddmenu"><h5>{{#str}} design_other_title, local_crea {{/str}}</h5><p>{{#str}} design_other_note, local_crea {{/str}}</p>
             <div class="local-crea-ddrow" aria-disabled="true"><span>{{#str}} design_other_forum, local_crea {{/str}}</span><span>{{#str}} design_soon, local_crea {{/str}}</span></div>
@@ -45,14 +46,14 @@
 </div>
 {{#hasunits}}
 <div class="local-crea-tools"><span>{{#str}} design_tools_hint, local_crea {{/str}}</span><div class="local-crea-acts">
-    {{#lesson}}<label for="local-crea-jump" class="m-0">{{#str}} design_jump, local_crea {{/str}}</label><select class="form-control" id="local-crea-jump" data-action="local_crea-jump"><option value="">{{#str}} design_jump_choose, local_crea {{/str}}</option>{{#units}}<option value="{{uuid}}">{{nn}} · {{title}}</option>{{/units}}</select>{{/lesson}}
+    {{#lesson}}<label for="local-crea-jump" class="m-0">{{#str}} design_jump, local_crea {{/str}}</label><select class="{{selectclass}}" id="local-crea-jump" data-action="local_crea-jump"><option value="">{{#str}} design_jump_choose, local_crea {{/str}}</option>{{#units}}<option value="{{uuid}}">{{nn}} · {{title}}</option>{{/units}}</select>{{/lesson}}
     <button type="button" class="btn btn-secondary" data-action="local_crea-toggleall" hidden>{{#str}} design_expandall, local_crea {{/str}}</button>
 </div></div>
 {{#units}}
 <section class="local-crea-unit open" id="local-crea-u-{{uuid}}" data-unit="{{uuid}}"{{#open}} data-open="1"{{/open}} aria-labelledby="local-crea-ut-{{uuid}}">
     <div class="local-crea-band"><span class="num">{{nn}}</span><div class="id"><div class="meta">{{meta}}</div><h4 id="local-crea-ut-{{uuid}}">{{title}}</h4></div><div class="local-crea-acts">
         <button type="button" class="btn btn-secondary" data-action="local_crea-toggle" aria-expanded="true" aria-controls="local-crea-ub-{{uuid}}" hidden>{{#str}} design_collapse, local_crea {{/str}}</button>
-        {{#can}}<button type="button" class="btn btn-secondary" data-action="local_crea-lesson" data-activity="{{uuid}}" aria-label="{{#str}} design_edit_lesson, local_crea, {{title}} {{/str}}">{{#str}} edit {{/str}}</button>{{/can}}
+        {{#can}}<button type="button" class="btn btn-secondary" data-action="local_crea-lesson" data-activity="{{uuid}}" aria-label="{{#str}} design_edit_lesson, local_crea, {{#quote}}{{title}}{{/quote}} {{/str}}">{{#str}} edit {{/str}}</button>{{/can}}
         <button type="button" class="btn btn-link" disabled title="{{#str}} design_moodle_why, local_crea {{/str}}">{{#str}} design_moodle, local_crea {{/str}}</button>
     </div></div>
     <div class="local-crea-ubody" id="local-crea-ub-{{uuid}}">
