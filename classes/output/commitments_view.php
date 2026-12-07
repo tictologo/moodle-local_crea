@@ -298,10 +298,9 @@ final class commitments_view implements \renderable, \templatable {
     }
 
     /**
-     * Behaviour of «Consultar» and of the forms of the general commitment.
-     *
-     * Inline AMD (no build step), with core/modal, core/fragment and core_form/modalform, compatible
-     * with Bootstrap 4.6 and 5 (no data-toggle nor data-bs-*).
+     * Script of the views: «Consultar» (fragment) and the forms of P2 opened from any button with
+     * data-action (Compromisos, Gestión del proyecto, Requiere decisión, Asignaciones). Only Moodle
+     * modules; each form checks the access policy again on the server.
      *
      * @param \moodle_page $page
      */
@@ -313,45 +312,54 @@ function(Modal, Fragment, ModalForm, Toast, Notification, Str) {
     var forms = {
         'local_crea-reschedule': ['local_crea\\\\form\\\\reschedule_general', 'schedule_reschedulebutton'],
         'local_crea-request': ['local_crea\\\\form\\\\request_general_date', 'schedule_requesttitle'],
-        'local_crea-decide': ['local_crea\\\\form\\\\decide_general', 'schedule_decidetitle']
+        'local_crea-decide': ['local_crea\\\\form\\\\decide_general', 'schedule_decidetitle'],
+        'local_crea-decideinst': ['local_crea\\\\form\\\\decide_institutional', 'dec_decidetitle'],
+        'local_crea-institutional': ['local_crea\\\\form\\\\institutional_form', 'inst_button'],
+        'local_crea-requestinst': ['local_crea\\\\form\\\\request_institutional', 'instreq_button'],
+        'local_crea-assign': ['local_crea\\\\form\\\\assign_form', 'assign_button'],
+        'local_crea-availability': ['local_crea\\\\form\\\\availability_form', 'avail_register']
     };
-    var openForm = function(button, modal) {
+    var openForm = function(button) {
         var spec = forms[button.dataset.action];
+        var args = {};
+        ['projectid', 'decisionid', 'scopeid', 'userid'].forEach(function(key) {
+            if (button.dataset[key]) {
+                args[key] = button.dataset[key];
+            }
+        });
         var form = new ModalForm({
             formClass: spec[0],
-            args: {projectid: button.dataset.projectid},
-            modalConfig: {title: Str.get_string(spec[1], 'local_crea')},
+            args: args,
+            modalConfig: {title: Str.get_string(spec[1], 'local_crea'), large: true},
             returnFocus: button
         });
         form.addEventListener(form.events.FORM_SUBMITTED, function(e) {
-            if (modal) {
-                modal.destroy();
-            }
             Toast.add(e.detail.message);
             window.location.reload();
         });
         form.show();
     };
     document.addEventListener('click', function(e) {
-        var consult = e.target.closest('[data-action=\"local_crea-consult\"]');
-        if (consult) {
+        var button = e.target.closest('[data-action]');
+        if (!button) {
+            return;
+        }
+        if (forms[button.dataset.action]) {
             e.preventDefault();
+            openForm(button);
+            return;
+        }
+        if (button.dataset.action === 'local_crea-consult') {
+            e.preventDefault();
+            var title = document.createElement('span');
+            title.textContent = button.dataset.title || '';
             Modal.create({
-                title: consult.dataset.title,
+                title: title.outerHTML,
                 body: Fragment.loadFragment('local_crea', 'project_history', {$contextid},
-                    {projectid: consult.dataset.projectid}),
+                    {projectid: button.dataset.projectid}),
                 large: true,
                 show: true,
                 removeOnClose: true
-            }).then(function(modal) {
-                modal.getRoot()[0].addEventListener('click', function(ev) {
-                    var button = ev.target.closest('[data-action]');
-                    if (button && forms[button.dataset.action]) {
-                        ev.preventDefault();
-                        openForm(button, modal);
-                    }
-                });
-                return modal;
             }).catch(Notification.exception);
         }
     });

@@ -1,0 +1,169 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_crea\local\enablement;
+
+use local_crea\local\access\access_denied;
+use local_crea\local\access\rule_exception;
+use local_crea\local\evidence\act_log;
+use local_crea\local\project\portfolio;
+use local_crea\output\assignments_view;
+use local_crea\tests\fixture;
+
+/**
+ * Declared availability and the view Asignaciones (RF-C01-008, HU-C01-008, UI-C01-004, RN-030).
+ *
+ * Criterios: PA-C01-008A, PA-C01-008B.
+ *
+ * @package    local_crea
+ * @category   test
+ * @copyright  2026 Universidad Católica Luis Amigó
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \local_crea\local\enablement\availability_service
+ */
+#[\PHPUnit\Framework\Attributes\CoversClass(availability_service::class)]
+final class availability_service_test extends \advanced_testcase {
+    /** @var fixture */
+    private fixture $f;
+
+    /**
+     * Load the fixture.
+     */
+    public static function setUpBeforeClass(): void {
+        global $CFG;
+        parent::setUpBeforeClass();
+        require_once($CFG->dirroot . '/local/crea/tests/classes/fixture.php');
+    }
+
+    /**
+     * The DI Laura has two projects of different academic hours.
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+        $this->f = new fixture($this->getDataGenerator(), ['academichours' => 4800]);
+        $crea = $this->getDataGenerator()->get_plugin_generator('local_crea');
+        $second = $crea->create_project(['scopeid' => $this->f->scopea->id, 'code' => 'CREA-002',
+            'title' => 'Comunicación escrita (ficticio)', 'academichours' => 9600]);
+        $crea->create_assignment(['projectid' => $second->id, 'userid' => $this->f->users['di']->id, 'func' => 'di']);
+    }
+
+    /**
+     * Card of one person in the view.
+     *
+     * @param array $view
+     * @param string $who
+     * @return array
+     */
+    private function card(array $view, string $who): array {
+        $cards = array_values(array_filter($view['cards'], fn($c) => $c['userid'] === (int)$this->f->users[$who]->id));
+        $this->assertCount(1, $cards);
+        return $cards[0];
+    }
+
+    /**
+     * The leader records declaration, source and date; the card shows them with both projects and no
+     * calculated figure.
+     *
+     * Criterios: PA-C01-008A.
+     *
+     * @covers \local_crea\local\enablement\availability_service::declare
+     * @covers \local_crea\output\assignments_view::export
+     */
+    public function test_declare_and_show(): void {
+        global $DB;
+        $scopeid = (int)$this->f->scopea->id;
+        $di = (int)$this->f->users['di']->id;
+
+        $this->setUser($this->f->users['leader']);
+        $declared = strtotime('-2 days');
+        $actid = availability_service::declare(
+            $scopeid,
+            $di,
+            'Reuniones de validación martes y jueves (ficticio).',
+            'Correo a la dirección (ficticio)',
+            $declared
+        );
+        $act = $DB->get_record('local_crea_act', ['id' => $actid]);
+        $this->assertTrue(act_log::verify($act));
+        $this->assertSame('Correo a la dirección (ficticio)', $act->informant);
+        $this->assertEquals($declared, $act->timedeclared);
+        $enablement = $DB->get_record('local_crea_enablement', ['id' => $this->f->enablements['di']->id]);
+        $this->assertEquals($di, $enablement->declaredby);
+        $this->assertEquals($this->f->users['leader']->id, $enablement->recordedby);
+
+        $view = assignments_view::export($scopeid, portfolio::cut());
+        $card = $this->card($view, 'di');
+        $this->assertTrue($card['declared']);
+        $this->assertSame('Correo a la dirección (ficticio)', $card['source']);
+        $this->assertSame(fullname($this->f->users['leader']), $card['recorder']);
+        $this->assertSame(fullname($this->f->users['di']), $card['declarer']);
+        $this->assertCount(2, $card['rows']);
+        $this->assertSame(2, $card['active']);
+        $this->assertTrue($view['candeclare']);
+        $this->assertStringNotContainsString('%', json_encode($view), 'No percentage of saturation');
+        foreach ($card['rows'] as $row) {
+            // Academic hours (48 and 96) are not shown as effort.
+            $this->assertSame(['code', 'title', 'url', 'situation', 'role', 'reception', 'paused'], array_keys($row));
+        }
+    }
+
+    /**
+     * Nothing declared is «No declarado»: no default maximum, no conversion of hours; only the
+     * leader records, with declaration and source.
+     *
+     * Criterios: PA-C01-008B.
+     *
+     * @covers \local_crea\local\enablement\availability_service::declare
+     * @covers \local_crea\local\enablement\availability_service::current
+     */
+    public function test_not_declared_and_refusals(): void {
+        global $DB;
+        $scopeid = (int)$this->f->scopea->id;
+
+        $this->setUser($this->f->users['leader']);
+        $view = assignments_view::export($scopeid, portfolio::cut());
+        $card = $this->card($view, 'supervisor');
+        $this->assertFalse($card['declared']);
+        $this->assertSame('', $card['availability']);
+        $this->assertNull(availability_service::current($scopeid, (int)$this->f->users['supervisor']->id));
+
+        foreach (['', '   '] as $empty) {
+            try {
+                availability_service::declare($scopeid, (int)$this->f->users['supervisor']->id, $empty, 'Fuente (ficticio)');
+                $this->fail('An empty declaration is not recorded');
+            } catch (rule_exception $e) {
+                $this->assertTrue(true);
+            }
+        }
+        $this->expectExceptionObject(new rule_exception('sourcerequired'));
+        try {
+            availability_service::declare($scopeid, (int)$this->f->users['supervisor']->id, 'Disponible (ficticio).', '');
+        } finally {
+            foreach (['di', 'otherleader'] as $who) {
+                $this->setUser($this->f->users[$who]);
+                try {
+                    availability_service::declare($scopeid, (int)$this->f->users['supervisor']->id, 'X (ficticio).', 'Y');
+                    $this->fail($who . ' cannot record');
+                } catch (access_denied $e) {
+                    $this->assertTrue(true);
+                }
+            }
+            $this->assertSame(0, $DB->count_records('local_crea_act', ['action' => 'availability']));
+        }
+    }
+}

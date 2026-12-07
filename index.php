@@ -61,9 +61,8 @@ $PAGE->set_pagelayout('standard');
 $PAGE->set_title(get_string('pluginname', 'local_crea'));
 $PAGE->set_heading(get_string('pluginname', 'local_crea'));
 page::require_js($PAGE);
-if ($showcentre && $tab === 'commitments') {
-    \local_crea\output\commitments_view::require_js($PAGE);
-}
+// Forms of P2 (Gestión del proyecto, decisions, Compromisos, Asignaciones) open from any view.
+\local_crea\output\commitments_view::require_js($PAGE);
 
 $output = $PAGE->get_renderer('core');
 echo $OUTPUT->header();

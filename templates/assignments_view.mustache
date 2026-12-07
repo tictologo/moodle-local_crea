@@ -1,0 +1,97 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/assignments_view
+
+    View «Asignaciones» (P1, UI-C01-004): availability is a declaration, never a calculation.
+
+    Example context (json):
+    {
+        "scopeid": 1, "candeclare": true, "hascards": true,
+        "cards": [{"userid": 3, "name": "Persona", "initials": "P", "profile": "Diseñador instruccional", "active": 1,
+            "suspended": 0, "declared": true, "availability": "Disponible desde el 10 dic", "declarer": "Persona",
+            "source": "Correo del 4 dic", "recorder": "Líder", "updated": "7 dic 2026", "samedate": false,
+            "rows": [{"code": "COD-001", "title": "Proyecto", "url": "https://example.com", "situation": "En desarrollo",
+                "role": "Diseñador instruccional", "reception": "18 dic 2026", "paused": false}], "hasrows": true}]
+    }
+}}
+<div class="local-crea-assignments" data-region="local_crea-assignments">
+    <p class="local-crea-note">{{#str}} assignments_intro, local_crea {{/str}}</p>
+    {{#cards}}
+    <article class="local-crea-person" aria-labelledby="local-crea-person-{{userid}}">
+        <header class="local-crea-person-h">
+            <span class="local-crea-pav" aria-hidden="true">{{initials}}</span>
+            <div>
+                <h3 class="h5 mb-0" id="local-crea-person-{{userid}}">{{name}}</h3>
+                <small class="text-muted">{{profile}}</small>
+            </div>
+            <div class="local-crea-person-r">{{#str}} assignments_counts, local_crea, {"active": {{active}}, "suspended": {{suspended}} } {{/str}}</div>
+        </header>
+        <div class="local-crea-person-b">
+            <div>
+                <p class="local-crea-eyebrow">{{#str}} assignments_declared, local_crea {{/str}}</p>
+                {{#declared}}
+                <p class="local-crea-decl">{{availability}}</p>
+                <dl class="local-crea-meta">
+                    <dt>{{#str}} avail_declares, local_crea {{/str}}</dt><dd>{{declarer}}</dd>
+                    <dt>{{#str}} avail_source, local_crea {{/str}}</dt><dd>{{source}}</dd>
+                    <dt>{{#str}} avail_records, local_crea {{/str}}</dt><dd>{{recorder}}</dd>
+                    <dt>{{#str}} avail_updated, local_crea {{/str}}</dt><dd>{{updated}}</dd>
+                </dl>
+                {{/declared}}
+                {{^declared}}
+                <p class="local-crea-decl local-crea-decl-none">{{#str}} avail_none, local_crea {{/str}}</p>
+                <p class="small text-muted">{{#str}} avail_none_help, local_crea {{/str}}</p>
+                {{/declared}}
+                {{#candeclare}}
+                <button type="button" class="btn btn-secondary mt-2" data-action="local_crea-availability" data-scopeid="{{scopeid}}" data-userid="{{userid}}">{{#declared}}{{#str}} avail_update, local_crea {{/str}}{{/declared}}{{^declared}}{{#str}} avail_register, local_crea {{/str}}{{/declared}}</button>
+                {{/candeclare}}
+            </div>
+            <div>
+                <p class="local-crea-eyebrow">{{#str}} assignments_projects, local_crea {{/str}}</p>
+                {{#samedate}}<p class="local-crea-note local-crea-note-warn">{{#str}} assignments_samedate, local_crea {{/str}}</p>{{/samedate}}
+                {{#hasrows}}
+                <table class="table local-crea-table">
+                    <thead><tr>
+                        <th scope="col">{{#str}} assignments_project, local_crea {{/str}}</th>
+                        <th scope="col">{{#str}} assignments_situation, local_crea {{/str}}</th>
+                        <th scope="col">{{#str}} assignments_role, local_crea {{/str}}</th>
+                        <th scope="col">{{#str}} assignments_reception, local_crea {{/str}}</th>
+                    </tr></thead>
+                    <tbody>
+                    {{#rows}}
+                    <tr>
+                        <td><a href="{{url}}">{{title}}</a><span class="local-crea-sub">{{code}}</span></td>
+                        <td>{{situation}}</td>
+                        <td>{{role}}</td>
+                        <td>{{reception}}{{#paused}}<span class="local-crea-sub">{{#str}} assignments_paused, local_crea {{/str}}</span>{{/paused}}</td>
+                    </tr>
+                    {{/rows}}
+                    </tbody>
+                </table>
+                {{/hasrows}}
+                {{^hasrows}}
+                <div class="local-crea-empty"><strong>{{#str}} assignments_noprojects, local_crea {{/str}}</strong></div>
+                {{/hasrows}}
+            </div>
+        </div>
+    </article>
+    {{/cards}}
+    {{^hascards}}
+    <div class="local-crea-empty"><strong>{{#str}} assignments_nopeople, local_crea {{/str}}</strong>{{#str}} assignments_nopeople_help, local_crea {{/str}}</div>
+    {{/hascards}}
+</div>

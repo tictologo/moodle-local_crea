@@ -35,7 +35,8 @@
         "di": "Persona de ejemplo", "expert": "Persona de ejemplo", "supervisor": "Persona de ejemplo", "hasoperational": false, "operational": [],
         "items": [{"text": "Compromiso general acordado: 4 de diciembre de 2026", "who": "Persona de ejemplo · Líder del ámbito",
             "date": "20 de octubre de 2026", "pending": false}],
-        "pendingid": 0, "canreschedule": true, "canrequest": false, "candecide": false
+        "pendingid": 0, "canreschedule": true, "canrequest": false, "candecide": false,
+        "institutional": [], "caninstitutional": false, "canrequestinst": false
     }
 }}
 <div class="local-crea-history" data-region="local_crea-history" data-projectid="{{projectid}}" data-revision="{{revision}}">
@@ -76,6 +77,15 @@
         {{#candecide}}
         <button type="button" class="btn btn-primary" data-action="local_crea-decide" data-projectid="{{projectid}}">{{#str}} schedule_decidebutton, local_crea {{/str}}</button>
         {{/candecide}}
+        {{#institutional}}
+        {{#candecide}}<button type="button" class="btn btn-primary" data-action="local_crea-decideinst" data-projectid="{{projectid}}" data-decisionid="{{id}}">{{#str}} dec_review, local_crea {{/str}} · {{text}}</button>{{/candecide}}
+        {{/institutional}}
+        {{#caninstitutional}}
+        <button type="button" class="btn btn-secondary" data-action="local_crea-institutional" data-projectid="{{projectid}}">{{#str}} inst_button, local_crea {{/str}}</button>
+        {{/caninstitutional}}
+        {{#canrequestinst}}
+        <button type="button" class="btn btn-secondary" data-action="local_crea-requestinst" data-projectid="{{projectid}}">{{#str}} instreq_button, local_crea {{/str}}</button>
+        {{/canrequestinst}}
         {{#canrequest}}
         <button type="button" class="btn btn-secondary" data-action="local_crea-request" data-projectid="{{projectid}}">{{#str}} schedule_requestbutton, local_crea {{/str}}</button>
         {{/canrequest}}

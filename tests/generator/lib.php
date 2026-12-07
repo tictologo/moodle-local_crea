@@ -194,4 +194,31 @@ class local_crea_generator extends component_generator_base {
         $record->id = $DB->insert_record('local_crea_dependency', $record);
         return $record;
     }
+
+    /**
+     * Create a decision (pending request by default).
+     *
+     * @param array $record projectid, kind, proposerid, reason.
+     * @return stdClass
+     */
+    public function create_decision(array $record): stdClass {
+        global $DB;
+
+        $now = time();
+        $record = (object)array_merge([
+            'targetdate' => 0,
+            'status' => 'pending',
+            'conditions' => null,
+            'decidedby' => 0,
+            'timedecided' => 0,
+            'replacedby' => 0,
+            'baserevision' => 0,
+            'payload' => json_encode(['proposal' => '', 'files' => []]),
+            'usermodified' => 0,
+            'timecreated' => $now,
+            'timemodified' => $now,
+        ], $record);
+        $record->id = $DB->insert_record('local_crea_decision', $record);
+        return $record;
+    }
 }

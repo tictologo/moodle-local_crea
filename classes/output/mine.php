@@ -71,10 +71,14 @@ final class mine implements \renderable, \templatable {
                 'key' => $key,
                 'title' => get_string('mine_' . $key, 'local_crea'),
                 'intro' => get_string('mine_' . $key . '_intro', 'local_crea'),
-                'rows' => project_rows::export($projects, $this->cut, 'mine', $returnurl),
+                'rows' => project_rows::export($projects, $this->cut, $key === 'assigned' ? 'ev' : 'mine', $returnurl),
             ];
         }
+        // The designated supervisor sees the requests he decides (P1 «Requiere tu decisión», D5).
+        $supervised = portfolio::my_projects($this->userid, [inc::SUPERVISOR]);
+        $decisions = $supervised ? decisions_block::export($supervised, $this->userid, true) : null;
         return [
+            'decisions' => $decisions,
             'sections' => $sections,
             'hassections' => (bool)$sections,
             'leader' => $this->leader,
