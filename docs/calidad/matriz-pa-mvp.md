@@ -1,6 +1,6 @@
 # Matriz de pruebas de aceptación del MVP 0.5.0
 
-Actualizada en S21 (8 dic 2026). Cada PA de las fichas de etapa 0 a 3 (incluidas C07 y PA-X-006) con las pruebas que la citan (`Criterios:` en PHPUnit, `@pa_…` o el ID en el escenario Behat). La evidencia de ejecución es la CI de la PR 29 (S20) en las cuatro celdas (4.5 y 5.3, PostgreSQL y MariaDB) más `syllabus-contract`. En 97c04db PHPUnit pasó (235 pruebas) y dos escenarios Behat fallaron (PA-C03-003B y PA-X-006A); se corrigieron en el commit siguiente (S20-6), que añade además 2 pruebas PHPUnit (237). La PR no se fusiona sin esa CI en verde.
+Actualizada en S21 (8 dic 2026); PA-X-002B, PA-X-003A/B y PA-X-005A/B con la evidencia de la CI de la PR 30. Cada PA de las fichas de etapa 0 a 3 (incluidas C07 y PA-X-006) con las pruebas que la citan (`Criterios:` en PHPUnit, `@pa_…` o el ID en el escenario Behat). La evidencia de ejecución es la CI de la PR 29 (S20) en las cuatro celdas (4.5 y 5.3, PostgreSQL y MariaDB) más `syllabus-contract`. En 97c04db PHPUnit pasó (235 pruebas) y dos escenarios Behat fallaron (PA-C03-003B y PA-X-006A); se corrigieron en el commit siguiente (S20-6), que añade además 2 pruebas PHPUnit (237). La PR no se fusiona sin esa CI en verde.
 
 Estados: **Cubierta** (caso con prueba automatizada que pasa), **Parcial** (cubierta hasta lo que el MVP incluye), **Pendiente** (sesión indicada).
 
@@ -14,8 +14,8 @@ Estados: **Cubierta** (caso con prueba automatizada que pasa), **Parcial** (cubi
 | PA-X-002B | `assignment_service_test`, `process_test`, `decision_forms_test`, `enablement_service_test`, `initiative_form_test`, `project_service_test`, `snapshot_test`, `sync_service_test` | — | Cubierta |  |
 | PA-X-003A | `file_store_test`, `process_test`, `snapshot_test` | — | Cubierta | S21: fallo de la base de datos a mitad de escritura y proceso muerto con el lock (S21-3, S21-4) |
 | PA-X-003B | `file_store_test`, `process_test` | — | Cubierta |  |
-| PA-X-005A | — | — | Cubierta | S21: `tests/upgrade/run.sh` en el job `upgrade` de la CI (cuatro celdas): instalación limpia y actualización desde S10 y S19 con expedientes ficticios (S21-1, [`actualizacion.md`](actualizacion.md)) |
-| PA-X-005B | — | — | Cubierta | S21: Syllabus no compatible y migración fallida, con recuperación al volver a ejecutar (S21-2) |
+| PA-X-005A | `tests/upgrade/run.sh` (`state.php`, `verify.php`) | — | Cubierta | S21: `tests/upgrade/run.sh` en el job `upgrade` de la CI (cuatro celdas): instalación limpia y actualización desde S10 y S19 con expedientes ficticios (S21-1, [`actualizacion.md`](actualizacion.md)) |
+| PA-X-005B | `tests/upgrade/run.sh` (`fail`, `FAIL_AT`) | — | Cubierta | S21: Syllabus no compatible y migración fallida, con recuperación al volver a ejecutar (S21-2) |
 | PA-X-009A | `copy_pdf_test`, `file_access_test`, `file_store_test` | — | Cubierta |  |
 | PA-X-009B | `copy_pdf_test`, `file_store_test`, `provider_test` | — | Cubierta |  |
 | PA-X-010A | `package_integrity_test` | — | Cubierta |  |

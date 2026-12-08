@@ -109,9 +109,9 @@ final class process_test extends \advanced_testcase {
     }
 
     /**
-     * Start the second process and wait until it holds the lock of VIR-024.
+     * Start the second process and, except in apply mode, wait until it holds the lock of VIR-024.
      *
-     * @param string $mode write or hold.
+     * @param string $mode write, hold or apply.
      * @param int $seconds How long it keeps the lock.
      * @param int $revision Revision it writes on (write).
      */
@@ -128,17 +128,21 @@ final class process_test extends \advanced_testcase {
             'revision' => $revision,
             'marker' => $this->marker,
             'seconds' => $seconds,
+            'requestid' => (int)$this->request->id,
         ];
         $command = [PHP_BINARY, $CFG->dirroot . '/local/crea/tests/fixtures/concurrency/second_process.php', json_encode($args)];
         $this->process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $this->assertIsResource($this->process);
         $this->pipes = $pipes;
+        if ($mode === 'apply') {
+            return;
+        }
         $until = microtime(true) + 60;
         while (!file_exists($this->marker)) {
             $status = proc_get_status($this->process);
             if (!$status['running'] || microtime(true) > $until) {
-                $this->fail('The second process never held the lock: ' . stream_get_contents($pipes[1])
-                    . stream_get_contents($pipes[2]));
+                proc_terminate($this->process);
+                $this->fail('The second process never held the lock: ' . implode(' ', $this->finish()));
             }
             usleep(50000);
         }
@@ -174,16 +178,16 @@ final class process_test extends \advanced_testcase {
     }
 
     /**
-     * Two processes apply the same authorised change from the same revision (a double click in two requests): the
-     * second one waits for the real lock held by the first, then finds a newer revision and writes nothing; the
-     * change is applied once.
+     * A second request writes on the project from the same revision and holds the lock for 3 s: this process really
+     * waits for the lock of the database, then finds a newer revision and writes nothing; with the new revision the DI
+     * applies the change once.
      *
      * Criterios: PA-X-002B, PA-C03-009A.
      *
      * @covers \local_crea\local\project\project_guard::write
      * @covers \local_crea\local\structure\structure_service::apply
      */
-    public function test_two_processes_write_once(): void {
+    public function test_lock_waits_then_stale(): void {
         global $DB;
         $id = (int)$this->f->project->id;
         $revision = $this->rev();
@@ -219,6 +223,39 @@ final class process_test extends \advanced_testcase {
     }
 
     /**
+     * Two processes apply the same authorised change at the same moment, each with the revision it had open: whatever
+     * the order, exactly one applies it and the other is refused as stale, with one act of application.
+     *
+     * Criterios: PA-X-002B, PA-C03-009A.
+     *
+     * @covers \local_crea\local\project\project_guard::write
+     * @covers \local_crea\local\structure\structure_service::apply
+     */
+    public function test_two_processes_apply_once(): void {
+        global $DB;
+        $id = (int)$this->f->project->id;
+        $revision = $this->rev();
+        $this->second('apply', 0, $revision);
+        touch($this->marker);
+        try {
+            structure_service::apply($id, $revision, (int)$this->request->id, 'Constancia ficticia.');
+            $mine = 'applied';
+        } catch (rule_exception $e) {
+            $mine = $e->rule;
+        }
+        [$code, $out] = $this->finish();
+        $this->assertSame(0, $code, $out);
+        $results = [$mine, trim($out)];
+        sort($results);
+        $this->assertSame(['applied', 'stale'], $results, $out);
+        $this->assertSame('applied', $DB->get_field('local_crea_decision', 'status', ['id' => $this->request->id]));
+        $this->assertSame(1, $DB->count_records('local_crea_act', ['objecttype' => 'decision',
+            'objectid' => $this->request->id, 'action' => 'apply']));
+        $this->assertSame($revision + 1, $this->rev());
+        $this->assertCount(1, structure_service::history($id));
+    }
+
+    /**
      * The other process keeps the lock longer than the wait (10 s): this write is refused as busy and leaves nothing.
      * When the process holding the lock dies, the database releases it and the write goes through.
      *
@@ -240,8 +277,7 @@ final class process_test extends \advanced_testcase {
 
         // The process dies without releasing the lock (a killed request): the database frees it with the connection.
         proc_terminate($this->process, 9);
-        proc_close($this->process);
-        $this->process = null;
+        $this->finish();
         $request = structure_service::apply($id, $this->rev(), (int)$this->request->id, 'Constancia ficticia.');
         $this->assertSame('applied', $request->status);
     }
@@ -265,15 +301,21 @@ final class process_test extends \advanced_testcase {
             // In the middle: module 3 is renamed after module 2 already moved and its act was recorded.
             'local_crea_module' => "title NOT LIKE '%renombrado%'",
         ];
+        // Writes that must have happened, and then be rolled back, before each fault: the copy and its act, the
+        // modules and their acts, the decision (act) or module 2 moved with its act (module).
+        $minimum = ['local_crea_act' => 5, 'local_crea_module' => 3];
         foreach ($faults as $table => $check) {
             $before = $this->everything();
             $revision = $this->rev();
             $DB->execute("ALTER TABLE {{$table}} ADD CONSTRAINT crea_s21_fault CHECK ({$check})");
+            $writes = $DB->perf_get_writes();
             try {
                 structure_service::apply($id, $revision, (int)$this->request->id, 'Constancia ficticia.');
                 $this->fail('The injected failure must stop the write on ' . $table);
-            } catch (\dml_exception $e) {
-                $this->assertInstanceOf(\dml_write_exception::class, $e);
+            } catch (\dml_write_exception $e) {
+                // It is the injected constraint, reached after other rows of the same write were already written.
+                $this->assertStringContainsString('crea_s21_fault', $e->error, $table);
+                $this->assertGreaterThan($minimum[$table], $DB->perf_get_writes() - $writes, $table);
             } finally {
                 $DB->execute("ALTER TABLE {{$table}} DROP CONSTRAINT crea_s21_fault");
             }

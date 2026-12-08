@@ -27,6 +27,8 @@
 #   ... tests/upgrade/run.sh upgrade <ref> <seeds> [allow] [approved] [apply] [fail]
 #
 #   fail: 1 to make the upgrade fail first; FAIL_AT=<version> fails before that step instead of after the last one.
+#   After the last one, the check that the upgrade stays pending needs version.php above the last savepoint (a
+#   release without a new step); when a release adds a step, use FAIL_AT with that step.
 #   seeds: comma separated: s7, s10 (scripts for Antigravity in the earlier version), seed (tests/upgrade/seed.php)
 #   and start (seed.php --start).
 #
@@ -131,6 +133,7 @@ for seed in ${SEEDS//,/ }; do
                     "$TARGET/docs/revisiones/antigravity/datos-ficticios-$seed.php"
                 # Its scope shares the idnumber of the scope B of the fixtures of seed.php.
                 sed -i "s/'FICT-EDU'/'FICT-EDU-S10'/g" "$TARGET/docs/revisiones/antigravity/datos-ficticios-$seed.php"
+                grep -q "filelib.php" "$TARGET/docs/revisiones/antigravity/datos-ficticios-$seed.php"
                 "$PHP" "$TARGET/docs/revisiones/antigravity/datos-ficticios-$seed.php" > "$WORK/seed-$seed.log" \
                     || { cat "$WORK/seed-$seed.log"; exit 1; }
                 say "Datos ficticios $seed cargados" ;;
@@ -139,6 +142,9 @@ for seed in ${SEEDS//,/ }; do
     esac
 done
 state --dump="$WORK/before.json"
+# A comparison of an empty site proves nothing: the seeds must have left expedientes and stored files.
+"$PHP" -r '$s = json_decode(file_get_contents($argv[1]), true); exit(count($s["tables"]["local_crea_project"] ?? []) > 0 && count($s["files"]) > 0 ? 0 : 1);' \
+    "$WORK/before.json" || { echo "Los datos ficticios no dejaron expedientes ni archivos"; exit 1; }
 place HEAD
 
 if [ "$FAIL" = "1" ]; then
@@ -163,7 +169,7 @@ if [ "$FAIL" = "1" ]; then
     fi
     sed -i "s|${AT}|    throw new \\\\moodle_exception('generalexceptionmessage', 'error', '', 'PA-X-005B: migración fallida (prueba)');\n&|" \
         "$TARGET/db/upgrade.php"
-    grep -c "PA-X-005B" "$TARGET/db/upgrade.php" > /dev/null
+    grep -q "PA-X-005B" "$TARGET/db/upgrade.php"
     if upgrade; then
         cat "$WORK/upgrade.log"; echo "La actualización no debía terminar con una migración fallida"; exit 1
     fi

@@ -27,6 +27,7 @@ jobs:
     # PA-X-005A/B (S21): clean installation and upgrade with FICTITIOUS expedientes from earlier versions of the
     # plugin, with an incompatible Syllabus and a failed migration before the recovery. tests/upgrade/run.sh.
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
 
     services:
       postgres:

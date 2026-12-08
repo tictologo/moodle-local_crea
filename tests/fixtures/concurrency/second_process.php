@@ -21,6 +21,8 @@
  * Arguments (JSON in argv[1]): autoload, bootstrap, mode, projectid, userid, revision, marker, seconds.
  * - write: project_guard::write() as the user, writing the marker once inside the lock and then waiting.
  * - hold: only the lock of the project, writing the marker once it is held and then waiting.
+ * - apply: waits for the marker of the test (go), then applies the authorised change of structure requestid with the
+ *   given revision, as the DI would from a second tab; prints applied or the rule that refused it.
  *
  * @package    local_crea
  * @copyright  2026 Universidad Católica Luis Amigó
@@ -41,7 +43,23 @@ require($args['bootstrap']);
 
 $user = $DB->get_record('user', ['id' => $args['userid']], '*', MUST_EXIST);
 \core\session\manager::set_user($user);
-if ($args['mode'] === 'write') {
+if ($args['mode'] === 'apply') {
+    $until = microtime(true) + 60;
+    while (!file_exists($args['marker']) && microtime(true) < $until) {
+        usleep(10000);
+    }
+    try {
+        \local_crea\local\structure\structure_service::apply(
+            (int)$args['projectid'],
+            (int)$args['revision'],
+            (int)$args['requestid'],
+            'Constancia ficticia (segundo proceso).'
+        );
+        echo "applied\n";
+    } catch (\local_crea\local\access\rule_exception $e) {
+        echo $e->rule . "\n";
+    }
+} else if ($args['mode'] === 'write') {
     \local_crea\local\project\project_guard::write(
         $args['action'],
         (int)$args['projectid'],
