@@ -319,7 +319,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     }
 
     /**
-     * Observations are exported to their author, their responsible ID and their reviewer (S17).
+     * Observations are exported to their author, their responsible ID and their reviewer (S17), with the identity
+     * of the object and the item observed (Codex S16–S18 H8).
      *
      * @covers \local_crea\privacy\provider::export_user_data
      * @covers \local_crea\privacy\provider::get_users_in_context
@@ -327,8 +328,11 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     public function test_export_observations(): void {
         $crea = $this->getDataGenerator()->get_plugin_generator('local_crea');
         $module = $crea->create_module(['projectid' => $this->f->project->id, 'title' => 'Módulo ficticio']);
-        $crea->create_observation(['moduleid' => $module->id, 'authorid' => $this->f->users['supervisor']->id,
+        $obs = $crea->create_observation(['moduleid' => $module->id, 'authorid' => $this->f->users['supervisor']->id,
             'category' => 'ped', 'statement' => 'Observación ficticia.']);
+        global $DB;
+        $DB->update_record('local_crea_observation', (object)['id' => $obs->id, 'itemtype' => 'activity',
+            'itemuuid' => 'f1c7a000-0000-4000-8000-000000000001']);
         $system = \context_system::instance();
         $base = get_string('pluginname', 'local_crea');
         $path = [$base, get_string('privacy:observations', 'local_crea')];
@@ -337,6 +341,11 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
             provider::export_user_data(new approved_contextlist($this->f->users[$person], 'local_crea', [$system->id]));
             $data = writer::with_context($system)->get_data($path);
             $this->assertSame('Observación ficticia.', $data->observations[0]->statement, $person);
+            // The identities of what was observed (Codex S16–S18 H8).
+            $this->assertSame($obs->uuid, $data->observations[0]->uuid);
+            $this->assertSame($module->uuid, $data->observations[0]->objectuuid);
+            $this->assertSame('activity', $data->observations[0]->itemtype);
+            $this->assertSame('f1c7a000-0000-4000-8000-000000000001', $data->observations[0]->itemuuid);
         }
         $this->assertSame(['local_crea_observation'], array_values(array_filter(
             array_map(fn($i) => $i->get_name(), provider::get_metadata(new collection('local_crea'))->get_collection()),

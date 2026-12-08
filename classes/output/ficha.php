@@ -108,6 +108,12 @@ final class ficha {
     /** @var bool Whether the decisions of validation are the panel of the page (no second copy in the head). */
     private bool $decisionsshown = false;
 
+    /** @var structure_view|null «Estructura del curso», built once. */
+    private ?structure_view $structure = null;
+
+    /** @var int Person who consults. */
+    private int $userid;
+
     /**
      * Read the project once for the whole page.
      *
@@ -118,6 +124,7 @@ final class ficha {
      */
     public function __construct(\stdClass $project, int $userid, \moodle_url $backurl, string $return) {
         $this->project = $project;
+        $this->userid = $userid;
         $this->return = $return;
         $this->row = project_rows::export([(int)$project->id => $project], portfolio::cut(), 'mine', $backurl)[0];
         $this->modules = module_service::read((int)$project->id);
@@ -255,6 +262,10 @@ final class ficha {
             ],
             'cards' => $cards,
             'decisionsurl' => $this->url(['show' => 'decisions'])->out(false),
+            // The panel «Estructura del curso» opens in the page (P6 struct_panel); its acts are modal forms there.
+            'structureurl' => $this->url(['show' => 'structure'])->out(false),
+            'structurebadge' => $this->structure_view()->pending_for_me(),
+            'badgeclass' => self::bs5() ? 'badge bg-danger' : 'badge badge-danger',
             // In the page itself without JavaScript (show=decisions); in a dialogue with it.
             'decisions' => $this->decisionsshown ? null : $this->decisions(),
             'integral' => $module === null,
@@ -1140,6 +1151,36 @@ final class ficha {
     }
 
     /**
+     * «Estructura del curso» of the project (P6), built once.
+     *
+     * @return structure_view
+     */
+    public function structure_view(): structure_view {
+        if ($this->structure === null) {
+            $this->structure = new structure_view($this->project, $this->row, $this->validation, $this->userid);
+        }
+        return $this->structure;
+    }
+
+    /**
+     * Context of local_crea/structure_panel (P6 struct_panel).
+     *
+     * @return array
+     */
+    public function structure(): array {
+        return $this->structure_view()->panel($this->modules, $this->url(['show' => 'structurehist']));
+    }
+
+    /**
+     * Context of local_crea/structure_history (P6 struct_hist).
+     *
+     * @return array
+     */
+    public function structure_history(): array {
+        return $this->structure_view()->history($this->url(['show' => 'structure']));
+    }
+
+    /**
      * Notices of the situation, with who decides (P4, D5).
      *
      * @return array[]
@@ -1163,6 +1204,11 @@ final class ficha {
             $notices[] = ['tone' => 'warning', 'title' => get_string('ficha_n_programmed', 'local_crea'),
                 'text' => get_string('ficha_n_programmed_text', 'local_crea'),
                 'who' => get_string('ficha_n_starts', 'local_crea', $this->row['di'] ?: get_string('tobeassigned', 'local_crea'))];
+        }
+        // General impediment after a change of structure, until the DI checks the associations (P6 impBlock).
+        $impediment = $this->structure_view()->impediment();
+        if ($impediment) {
+            $notices[] = $impediment;
         }
         return $notices;
     }
@@ -1290,7 +1336,10 @@ final class ficha {
                 'eval_contrib' => 'local_crea', 'guide_general_modal' => 'local_crea', 'res_modal' => 'local_crea',
                 'res_add_button' => 'local_crea', 'val_present_title' => 'local_crea', 'val_present_button' => 'local_crea',
                 'val_decide_save' => 'local_crea', 'val_conf_save' => 'local_crea',
-                'obs_new_title' => 'local_crea'] as $key => $component
+                'obs_new_title' => 'local_crea', 'struct_propose' => 'local_crea', 'struct_decide_title' => 'local_crea',
+                'struct_apply' => 'local_crea', 'struct_check_title' => 'local_crea', 'struct_send' => 'local_crea',
+                'struct_decide_save' => 'local_crea', 'struct_apply_save' => 'local_crea',
+                'struct_check_save' => 'local_crea'] as $key => $component
         ) {
             $str[$key] = get_string($key, $component);
         }
@@ -1350,10 +1399,16 @@ require(['core/notification', 'core_form/modalform', 'core/toast', 'core/modal']
         'local_crea-decide': ['decide_form', 'val_decide_save', 'val_decide_save'],
         'local_crea-conf': ['conformity_form', 'val_conf_save', 'val_conf_save'],
         'local_crea-obsnew': ['observation_form', 'obs_new_title', 'obs_new_title'],
-        'local_crea-obsact': ['observation_act_form', 'obs_new_title', 'obs_new_title']
+        'local_crea-obsact': ['observation_act_form', 'obs_new_title', 'obs_new_title'],
+        'local_crea-structure': ['structure_form', 'struct_propose', 'struct_propose'],
+        'local_crea-sdecide': ['structure_decide_form', 'struct_decide_title', 'struct_decide_title'],
+        'local_crea-sapply': ['structure_apply_form', 'struct_apply', 'struct_apply'],
+        'local_crea-scheck': ['structure_check_form', 'struct_check_title', 'struct_check_title']
     };
     var saves = {'local_crea-need': 'res_add_button', 'local_crea-present': 'val_present_button',
-        'local_crea-decide': 'val_decide_save', 'local_crea-conf': 'val_conf_save', 'local_crea-obsnew': 'obs_new_title'};
+        'local_crea-decide': 'val_decide_save', 'local_crea-conf': 'val_conf_save', 'local_crea-obsnew': 'obs_new_title',
+        'local_crea-structure': 'struct_send', 'local_crea-sdecide': 'struct_decide_save', 'local_crea-sapply': 'struct_apply_save',
+        'local_crea-scheck': 'struct_check_save'};
     var escape = function(value) {
         return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     };
@@ -1373,7 +1428,7 @@ require(['core/notification', 'core_form/modalform', 'core/toast', 'core/modal']
                 activity: button.dataset.activity || '', page: button.dataset.page || '', moment: button.dataset.moment || '',
                 role: button.dataset.role || '', version: button.dataset.version || '', kind: button.dataset.kind || '',
                 need: button.dataset.need || '', target: button.dataset.target || '', obs: button.dataset.obs || '',
-                act: button.dataset.act || ''},
+                act: button.dataset.act || '', request: button.dataset.request || ''},
             modalConfig: {title: title, large: true},
             saveButtonText: button.dataset.save || S[saves[button.dataset.action] || 'design_save'],
             returnFocus: button

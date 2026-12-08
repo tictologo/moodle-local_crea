@@ -222,15 +222,17 @@ final class validation_view {
         $returned = $state && $state['version'] && !$state['changed'] && !$current
             ? $this->returned((int)$state['version']->id, $role) : null;
         if ($current) {
-            $by = (int)$current->userid;
+            // Who gave the conformity is the author of the original act, never who carried it (Codex S16–S18 H5).
+            $root = val::root($current);
             $carried = '';
             if ($current->action === 'carry') {
                 $payload = json_decode((string)$current->payload, true) ?: [];
-                $by = (int)($payload['by'] ?? $by);
-                $carried = ' · ' . get_string('val_carried_' . ($payload['class'] ?? 'editorial'), 'local_crea');
+                $carried = ' · ' . get_string('val_carried_' . ($payload['class'] ?? 'editorial'), 'local_crea')
+                    . ' ' . get_string('val_carried_by', 'local_crea', (object)['by' => $this->name((int)$current->userid),
+                    'at' => self::date((int)$current->timecreated)]);
             }
             $row = ['st' => get_string('val_conforme', 'local_crea'), 'd' => get_string('val_conf_done', 'local_crea', (object)[
-                'by' => $this->name($by), 'at' => self::date((int)$current->timecreated),
+                'by' => $this->name((int)$root->userid), 'at' => self::date((int)$root->timecreated),
                 'v' => (int)$current->objectversion, 'copy' => $this->copy_name('module', $m['n'], (int)$current->objectversion),
                 'note' => (string)$current->reason]) . $carried, 'ic' => '✓', 'icls' => ''];
         } else if ($returned) {
@@ -246,7 +248,7 @@ final class validation_view {
         } else if ($previous) {
             $row = ['st' => get_string('val_st_changed', 'local_crea'),
                 'd' => get_string('val_conf_previous', 'local_crea', (object)[
-                'by' => $this->name((int)$previous->userid), 'at' => self::date((int)$previous->timecreated),
+                'by' => $this->name((int)val::root($previous)->userid), 'at' => self::date((int)val::root($previous)->timecreated),
                 'v' => (int)$previous->vnumber, 'cur' => $number, 'who' => $who]), 'ic' => '!', 'icls' => 'no'];
         } else {
             $row = ['st' => get_string('ficha_m_conf_pending', 'local_crea'),
@@ -258,6 +260,8 @@ final class validation_view {
         } else if ($state['changed']) {
             $guard = get_string('val_guard_superseded', 'local_crea', (object)['v' => $number,
                 'old' => (int)$state['version']->version]);
+        } else if ($state['damaged']) {
+            $guard = get_string('rule_copydamaged', 'local_crea');
         } else if ($blocks = val::blocks('module', (int)$m['id'])) {
             $guard = get_string('val_guard_blocks', 'local_crea', implode(', ', $blocks));
         }
@@ -405,7 +409,12 @@ final class validation_view {
                         . self::date((int)$act->timecreated);
                 } else if ($act->action === 'carry') {
                     $decisions[] = get_string('ficha_m_conf_' . $act->result, 'local_crea') . ' · '
-                        . get_string('val_res_carried', 'local_crea') . ' · ' . self::date((int)$act->timecreated);
+                        . get_string('val_res_carried', 'local_crea') . ' · '
+                        . get_string('val_carried_root', 'local_crea', $this->name((int)val::root($act)->userid)) . ' · '
+                        . self::date((int)$act->timecreated);
+                } else if ($act->action === 'keep') {
+                    $decisions[] = get_string('val_res_kept_' . $act->result, 'local_crea') . ' · '
+                        . self::date((int)$act->timecreated);
                 } else if ($act->action === 'return') {
                     $decisions[] = get_string('ficha_m_conf_' . $act->result, 'local_crea') . ' · '
                         . get_string('val_res_returned', 'local_crea') . ' · ' . $this->name((int)$act->userid) . ' · '
@@ -605,8 +614,13 @@ final class validation_view {
             $number = (int)$act->vnumber;
             if ($type === 'module') {
                 $m = $bymodule[$objectid] ?? null;
-                $obj = get_string('ficha_module_n', 'local_crea', $m ? $m['n'] : '?')
-                    . ($m && $m['title'] ? ' · ' . $m['title'] : '');
+                // A module retired by a change of structure keeps its decisions in the record (RF-C03-009).
+                $obj = $m ? get_string('ficha_module_n', 'local_crea', $m['n']) . ($m['title'] ? ' · ' . $m['title'] : '')
+                    : get_string('struct_retired_mod', 'local_crea', (string)$DB->get_field(
+                        'local_crea_module',
+                        'title',
+                        ['id' => $objectid]
+                    ));
                 $copy = $this->copy_name('module', $m ? $m['n'] : 0, $number);
             } else if ($type === 'component') {
                 $kind = $components[$objectid] ?? 'presentation';
@@ -634,6 +648,8 @@ final class validation_view {
             $note = (string)$act->reason;
             if ($act->action === 'carry' && $act->objecttype !== 'version') {
                 $note = get_string('val_editorial_keeps', 'local_crea');
+            } else if ($act->action === 'carry') {
+                $note = get_string('val_carried_root', 'local_crea', $this->name((int)val::root($act)->userid));
             } else if ($act->action === 'return') {
                 $code = $DB->get_record('local_crea_observation', ['returnactid' => $act->id]);
                 $note = ($code ? \local_crea\local\validation\observation_service::code($code) : '')
@@ -645,6 +661,7 @@ final class validation_view {
                     : get_string('val_needs_none', 'local_crea');
             }
             $rows[] = [
+                'sort' => (int)$act->id,
                 'at' => self::date((int)$act->timecreated),
                 'obj' => $obj,
                 'ver' => $number,
@@ -657,6 +674,10 @@ final class validation_view {
                 'ev' => $copy . ' · ' . get_string('val_hash', 'local_crea', self::short((string)$act->vsha)),
             ];
         }
+        // Proposals, decisions, applications and checks of the structure, in the same list (P6 decisions).
+        $rows = array_merge($rows, $this->structure_rows());
+        usort($rows, fn($a, $b) => $b['sort'] <=> $a['sort']);
+        $rows = array_slice($rows, 0, val::DECISIONS_PAGE);
         $combined = '';
         if (!empty($this->row['combined'])) {
             $assignment = $DB->get_record_select('local_crea_assignment', "projectid = :p AND func = 'supervisor' AND combined = 1
@@ -666,6 +687,57 @@ final class validation_view {
         }
         return ['rows' => $rows, 'hasrows' => (bool)$rows, 'combined' => $combined,
             'title' => get_string('ficha_act_validation', 'local_crea')];
+    }
+
+    /**
+     * Acts on the requests of structure of the project as rows of «Decisiones de validación» (P6 «Estructura»).
+     *
+     * @return array[]
+     */
+    private function structure_rows(): array {
+        global $DB;
+        $acts = $DB->get_records_sql(
+            "SELECT a.*
+               FROM {local_crea_act} a
+               JOIN {local_crea_decision} d ON d.id = a.objectid AND d.kind = :kind
+              WHERE a.projectid = :projectid AND a.objecttype = 'decision'
+                AND a.action IN ('request', 'decide', 'reformulate', 'apply', 'check')
+           ORDER BY a.id DESC",
+            ['projectid' => (int)$this->project->id, 'kind' => \local_crea\local\structure\structure_service::KIND],
+            0,
+            val::DECISIONS_PAGE
+        );
+        $codes = [];
+        $rows = [];
+        foreach ($acts as $act) {
+            if (!isset($codes[$act->objectid])) {
+                $request = $DB->get_record('local_crea_decision', ['id' => $act->objectid], '*', MUST_EXIST);
+                $codes[$act->objectid] = \local_crea\local\structure\structure_service::code($request);
+            }
+            $res = ['request' => 'struct_res_request', 'reformulate' => 'struct_st_reformulate', 'apply' => 'struct_res_apply',
+                'check' => 'struct_res_check'][$act->action] ?? 'struct_st_' . $act->result;
+            $cls = in_array($act->result, ['rejected', 'reformulate'], true) ? 'bad'
+                : (in_array($act->action, ['decide', 'check'], true) ? 'ok' : '');
+            $payload = json_decode((string)$act->payload, true) ?: [];
+            $ev = (string)$act->reason;
+            if ($act->action === 'apply') {
+                $ev = get_string('struct_res_copy', 'local_crea', (object)['v' => (int)$act->objectversion - 1,
+                    'hash' => self::short((string)($payload['sha256'] ?? ''))]);
+            }
+            $rows[] = [
+                'sort' => (int)$act->id,
+                'at' => self::date((int)$act->timecreated),
+                'obj' => get_string('ficha_act_structure', 'local_crea'),
+                'ver' => (int)$act->objectversion,
+                'fn' => get_string('struct_fn', 'local_crea'),
+                'by' => $this->name((int)$act->userid) . ' · ' . get_string('func_' . $act->func, 'local_crea'),
+                'res' => get_string($res, 'local_crea'),
+                'cls' => $cls,
+                'note' => $codes[$act->objectid],
+                'ev' => $ev,
+            ];
+        }
+        return $rows;
     }
 
     /**

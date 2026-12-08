@@ -177,7 +177,7 @@ final class observation_view {
         if ($editable && $o->status === 'verified' && $this->canreview[$role]) {
             $acts[] = $this->action($o, $code, 'reopen', 'btn-secondary');
         }
-        $histid = 'local-crea-obs-' . $o->number;
+        $histid = 'local-crea-obs-' . $o->obsnumber;
         return [
             'uuid' => $o->uuid,
             'id' => $code,
@@ -350,7 +350,21 @@ final class observation_view {
             }
         }
         if (!$m) {
-            return get_string('obs_retired', 'local_crea');
+            // A retired module keeps its identity in the record: its title, its short identity and the item observed
+            // (Codex S16–S18, question 3).
+            global $DB;
+            $row = $DB->get_record('local_crea_module', ['id' => $o->objectid], 'id, uuid, title');
+            if (!$row) {
+                return get_string('obs_retired', 'local_crea');
+            }
+            $label = get_string('obs_retired_mod', 'local_crea', (object)['title' => (string)$row->title,
+                'id' => structure_view::identity((string)$row->uuid)]);
+            if ($o->itemtype === 'activity' || $o->itemtype === 'page') {
+                $table = $o->itemtype === 'activity' ? 'local_crea_activity' : 'local_crea_page';
+                $title = (string)$DB->get_field($table, 'title', ['uuid' => $o->itemuuid]);
+                $label .= $title !== '' ? ' · ' . $title : '';
+            }
+            return $label;
         }
         if ($o->itemtype === 'activity' || $o->itemtype === 'page') {
             global $DB;

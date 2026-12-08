@@ -320,7 +320,9 @@ class local_crea_generator extends component_generator_base {
         $curricular = $DB->get_record('local_crea_curricular', ['projectid' => $projectid, 'status' => 'adopted']);
         if (!$curricular) {
             $now = time();
-            $snapshot = '{}';
+            // An intact minimal record: its fixed copy identifies its (absent) document, as the service checks (S9-10).
+            $snapshot = json_encode(['document' => ['docdate' => 0, 'docversion' => '', 'fileid' => 0, 'filesha256' => '',
+                'link' => '']]);
             $curricular = (object)['projectid' => $projectid, 'version' => 1, 'origin' => 'manual', 'snapshot' => $snapshot,
                 'sha256' => hash('sha256', $snapshot), 'status' => 'adopted', 'timeadopted' => $now, 'timecreated' => $now,
                 'timemodified' => $now];
@@ -491,8 +493,8 @@ class local_crea_generator extends component_generator_base {
             return $id ? (int)$id : null;
         };
         $row = (object)['projectid' => (int)$module->projectid, 'uuid' => \core\uuid::generate(),
-            'number' => (int)$DB->get_field_sql(
-                'SELECT MAX(number) FROM {local_crea_observation} WHERE projectid = ?',
+            'obsnumber' => (int)$DB->get_field_sql(
+                'SELECT MAX(obsnumber) FROM {local_crea_observation} WHERE projectid = ?',
                 [$module->projectid]
             ) + 1,
             'objecttype' => 'module', 'objectid' => (int)$module->id, 'itemtype' => null, 'itemuuid' => null,
@@ -504,5 +506,81 @@ class local_crea_generator extends component_generator_base {
             'returnactid' => null, 'timecreated' => $now, 'timemodified' => $now];
         $row->id = (int)$DB->insert_record('local_crea_observation', $row);
         return $row;
+    }
+
+    /**
+     * An essential objective of the adopted source that no module takes yet (S18): the curricular support of a new
+     * module in a change of structure, as a new curricular version would bring it.
+     *
+     * @param array $record projectid, statement; optional hours (whole hours), cognitive.
+     * @return stdClass The objective.
+     */
+    public function create_objective(array $record): stdClass {
+        global $DB;
+
+        $projectid = (int)$record['projectid'];
+        $curricular = $this->adopted_source($projectid);
+        $k = $DB->count_records('local_crea_objective', ['curricularid' => $curricular->id, 'essential' => 1]) + 1;
+        $row = (object)['curricularid' => $curricular->id, 'uuid' => \core\uuid::generate(), 'essential' => 1,
+            'statement' => (string)$record['statement'], 'title' => (string)$record['statement'],
+            'hours' => isset($record['hours']) && $record['hours'] !== '' ? (int)$record['hours'] : null,
+            'cognitive' => $record['cognitive'] ?? null, 'sortorder' => $k, 'provenance' => 'transcribed'];
+        $row->id = (int)$DB->insert_record('local_crea_objective', $row);
+        return $row;
+    }
+
+    /**
+     * A change of structure of a project (S18) made through the service, as its people would make it: the assigned DI
+     * proposes to swap the first two modules; the designated supervisor authorises it; the DI applies it and checks
+     * the associations, as far as the status asked.
+     *
+     * @param array $record projectid; optional status (pending, authorized, applied, checked; pending by default).
+     * @return stdClass The request.
+     */
+    public function create_structure_request(array $record): stdClass {
+        global $DB, $USER;
+
+        $projectid = (int)$record['projectid'];
+        $status = (string)($record['status'] ?? 'pending');
+        $holder = fn(string $func) => \core_user::get_user((int)$DB->get_field_select(
+            'local_crea_assignment',
+            'userid',
+            'projectid = ? AND func = ? AND timeend = 0',
+            [$projectid, $func],
+            IGNORE_MULTIPLE
+        ), '*', MUST_EXIST);
+        $previous = $USER;
+        $rev = fn() => (int)$DB->get_field('local_crea_project', 'revision', ['id' => $projectid]);
+        try {
+            \core\session\manager::set_user($holder('di'));
+            $rows = [];
+            foreach (\local_crea\local\design\module_service::modules($projectid) as $i => $module) {
+                $rows[] = ['origin' => (string)$module->uuid, 'title' => (string)$module->title, 'hours' => (int)$module->hours,
+                    'position' => $i === 0 ? 2 : ($i === 1 ? 1 : $i + 1), 'retire' => false];
+            }
+            $st = \local_crea\local\structure\structure_service::class;
+            $request = $st::propose(
+                $projectid,
+                $rev(),
+                $rows,
+                'Motivo ficticio.',
+                'Inventario ficticio.',
+                'Sin impacto en compromisos (ficticio).'
+            );
+            if ($status !== 'pending') {
+                \core\session\manager::set_user($holder('supervisor'));
+                $request = $st::decide($projectid, $rev(), (int)$request->id, true, 'Autorizada (ficticia).');
+            }
+            if ($status === 'applied' || $status === 'checked') {
+                \core\session\manager::set_user($holder('di'));
+                $request = $st::apply($projectid, $rev(), (int)$request->id, 'Constancia ficticia.');
+            }
+            if ($status === 'checked') {
+                $request = $st::check($projectid, $rev(), (int)$request->id, 'Comprobación ficticia.');
+            }
+        } finally {
+            \core\session\manager::set_user($previous);
+        }
+        return $request;
     }
 }

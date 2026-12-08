@@ -119,6 +119,18 @@ class behat_local_crea_generator extends behat_generator_base {
                 'required' => ['lesson', 'title'],
                 'switchids' => ['lesson' => 'activityid'],
             ],
+            'objectives' => [
+                'singular' => 'objective',
+                'datagenerator' => 'objective',
+                'required' => ['project', 'statement'],
+                'switchids' => ['project' => 'projectid'],
+            ],
+            'structure requests' => [
+                'singular' => 'structure request',
+                'datagenerator' => 'structure_request',
+                'required' => ['project'],
+                'switchids' => ['project' => 'projectid'],
+            ],
             'observations' => [
                 'singular' => 'observation',
                 'datagenerator' => 'observation',
