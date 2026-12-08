@@ -156,6 +156,13 @@ final class copy_pdf_test extends \advanced_testcase {
         $this->assertNull(copy_pdf::resolve((int)$this->file->id, (int)$this->f->users['di']->id));
         $DB->set_field('local_crea_version', 'sha256', $this->version->sha256, ['id' => $this->version->id]);
 
+        // Only the JSON of the version row altered, file and fingerprint intact: the same damaged copy that
+        // validation refuses (Codex F7 H6).
+        $DB->set_field('local_crea_version', 'snapshot', '{"altered":true}', ['id' => $this->version->id]);
+        $this->assertNull(copy_pdf::resolve((int)$this->file->id, (int)$this->f->users['di']->id));
+        $DB->set_field('local_crea_version', 'snapshot', $this->version->snapshot, ['id' => $this->version->id]);
+        $this->assertNotNull(copy_pdf::resolve((int)$this->file->id, (int)$this->f->users['di']->id));
+
         // Altered bytes: refused and recorded once.
         $stored = file_store::stored_file($this->file);
         $record = ['contextid' => $stored->get_contextid(), 'component' => 'local_crea', 'filearea' => 'snapshot',

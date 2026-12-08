@@ -68,7 +68,8 @@ if ($go || $read) {
 
 $leader = (bool)\local_crea\local\project\portfolio::led_scopes();
 $enabled = $leader || \local_crea\local\project\portfolio::enabled((int)$USER->id)
-    || $DB->record_exists('local_crea_pending', ['responsibleid' => $USER->id]);
+    || \local_crea\local\inbox\pending_service::for_user((int)$USER->id, true, 1)
+    || \local_crea\local\inbox\pending_service::for_user((int)$USER->id, false, 1);
 
 if ($enabled) {
     \local_crea\output\commitments_view::require_js($PAGE);

@@ -93,7 +93,7 @@ final class commitments_view implements \renderable, \templatable {
         );
         $ids = array_unique(array_map('intval', array_merge($ids, $assigned)));
         // The policy has the last word on each project (RN-008).
-        return array_values(array_filter($ids, fn($id) => access_service::can('consult', $id, 0, $userid)));
+        return array_keys(array_filter(access_service::can_many('consult', $ids, $userid)));
     }
 
     /**

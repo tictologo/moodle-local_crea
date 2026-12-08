@@ -97,6 +97,7 @@ $string['cal_impact_general'] = 'General commitment of {$a->code} ({$a->name}) o
 $string['cal_impact_none'] = 'No registered date falls on those days.';
 $string['cal_impact_note'] = 'No committed date moves. Future notices are recalculated and whoever coordinates each affected date is asked to confirm it or request a new date.';
 $string['cal_impact_operational'] = 'Operational date of {$a->code} ({$a->name}) on {$a->date}: it stays; the DI is asked to confirm or reschedule it.';
+$string['cal_impact_others'] = 'Dates of {$a} project(s) of scopes you cannot consult: they stay; whoever coordinates each one is asked to confirm or reschedule it.';
 $string['cal_intro'] = 'America/Bogota · Monday to Friday, except the holidays and closures the leader publishes. A deadline ends at the end of the local day.';
 $string['cal_kind_closure'] = 'Institutional closure';
 $string['cal_kind_holiday'] = 'Holiday';

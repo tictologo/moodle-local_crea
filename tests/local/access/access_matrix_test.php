@@ -231,4 +231,55 @@ final class access_matrix_test extends \advanced_testcase {
         $this->assertSame($pedagogy->userid, $discipline->userid);
         $this->assertNotSame($pedagogy->assignmentid, $discipline->assignmentid);
     }
+
+    /**
+     * The batch reading gives, project by project, the same answer as the policy asked one at a time: other
+     * scopes, suspended and cancelled projects, a closed scope, a revoked enablement, an ended or future
+     * assignment and authorship (Codex F7 H7, RN-008, RN-009).
+     *
+     * Criterios: PA-X-001A, PA-X-001B.
+     *
+     * @covers \local_crea\local\access\access_service::can_many
+     */
+    public function test_can_many_matches_can(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $f = new fixture($this->getDataGenerator());
+        $crea = $this->getDataGenerator()->get_plugin_generator('local_crea');
+        $pids = [(int)$f->project->id];
+        foreach (
+            [['scopeid' => $f->scopeb->id, 'code' => 'VIR-901'], ['scopeid' => $f->scopea->id, 'code' => 'VIR-902',
+                'mgmtstate' => 'suspended'], ['scopeid' => $f->scopea->id, 'code' => 'VIR-903', 'mgmtstate' => 'cancelled'],
+            ['scopeid' => $f->scopea->id, 'code' => 'VIR-904', 'status' => 'programmed']] as $record
+        ) {
+            $project = $crea->create_project($record + ['title' => 'Proyecto ficticio']);
+            $pids[] = (int)$project->id;
+            foreach (['di', 'expert', 'supervisor', 'ev'] as $func) {
+                $crea->create_assignment(['projectid' => $project->id, 'userid' => $f->users[$func]->id, 'func' => $func]);
+            }
+        }
+        $closed = $crea->create_scope(['idnumber' => 'FICT-CERRADO', 'status' => 'closed']);
+        $project = $crea->create_project(['scopeid' => $closed->id, 'code' => 'VIR-905', 'title' => 'Proyecto ficticio']);
+        $crea->create_enablement(['scopeid' => $closed->id, 'userid' => $f->users['leader']->id, 'func' => 'leader']);
+        $pids[] = (int)$project->id;
+        $pids[] = 999999;
+        $DB->set_field('local_crea_enablement', 'timerevoked', time() - 1, ['id' => $f->enablements['expert']->id]);
+        $DB->set_field('local_crea_assignment', 'timeend', time() - 1, ['projectid' => $pids[1], 'func' => 'ev']);
+        $DB->set_field('local_crea_assignment', 'timestart', time() + DAYSECS, ['projectid' => $pids[4], 'func' => 'supervisor']);
+
+        $checked = 0;
+        foreach (access_service::actions() as $action) {
+            foreach (self::PEOPLE as $person) {
+                $userid = (int)($person === 'admin' ? get_admin()->id : $f->users[$person]->id);
+                $many = access_service::can_many($action, $pids, $userid);
+                foreach ($pids as $pid) {
+                    $one = access_service::can($action, $pid, 0, $userid);
+                    $this->assertSame($one, $many[$pid] ?? null, "$action by $person on $pid");
+                    $checked += $one ? 1 : 0;
+                }
+            }
+        }
+        $this->assertGreaterThan(20, $checked, 'Some answers are yes');
+        $this->assertSame([], access_service::can_many('consult', [], (int)$f->users['leader']->id));
+    }
 }

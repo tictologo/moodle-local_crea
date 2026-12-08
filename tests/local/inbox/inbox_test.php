@@ -331,6 +331,92 @@ final class inbox_test extends \advanced_testcase {
     }
 
     /**
+     * Revoking the enablement of the expert while the assignment stays in force (Codex F7 H1, H2): the review
+     * item stays as history (DT-6), but no notice or reminder goes to the expert, the inbox shows no current datum
+     * of that project, the counters leave it out and reading the item is refused. An assignment that has not
+     * started yet sends nothing either.
+     *
+     * Criterios: PA-C07-002B, PA-C07-001B.
+     *
+     * @covers \local_crea\local\inbox\pending_service::pertinent
+     * @covers \local_crea\local\inbox\pending_service::for_user
+     * @covers \local_crea\local\inbox\pending_service::closed_count
+     * @covers \local_crea\local\inbox\notice_service::flush
+     */
+    public function test_revoked_enablement_hides_the_project(): void {
+        global $DB, $PAGE;
+        $id = (int)$this->f->project->id;
+        $expert = (int)$this->f->users['expert']->id;
+        $sink = $this->redirectMessages();
+        validation_service::present_module($id, $this->rev(), $this->module()->uuid);
+        [$disc] = $this->open('expert', 'validate_disc');
+        $this->assertTrue(pending_service::pertinent($disc, $expert));
+        $this->assertSame(1, pending_service::unread($expert));
+
+        $this->setAdminUser();
+        \local_crea\local\enablement\enablement_service::revoke((int)$this->f->enablements['expert']->id, 'Motivo ficticio.');
+        $this->assertNotEmpty($DB->get_record('local_crea_assignment', ['id' => $this->f->assignments['expert']->id,
+            'timeend' => 0]), 'The assignment stays in force');
+        $disc = $DB->get_record('local_crea_pending', ['id' => $disc->id]);
+        $this->assertSame('open', $disc->status, 'Nothing is deleted (DT-6)');
+
+        $this->assertFalse(pending_service::pertinent($disc, $expert));
+        notice_service::flush();
+        notice_service::reminders($this->noon(2026, 12, 31));
+        $this->assertCount(0, array_filter($sink->get_messages(), fn($m) => (int)$m->useridto === $expert));
+
+        $this->setUser($expert);
+        $this->assertSame([], pending_service::for_user($expert, true));
+        $this->assertSame(0, pending_service::unread($expert));
+        $this->assertSame(0, pending_service::closed_count($expert));
+        $output = $PAGE->get_renderer('core');
+        $html = $output->render_from_template(
+            'local_crea/pending_page',
+            (new \local_crea\output\pending_view($expert, ['follow' => (int)$disc->id]))->export_for_template($output)
+        );
+        $this->assertStringNotContainsString($this->f->project->title, $html);
+        $this->assertStringNotContainsString($this->f->project->code, $html);
+        try {
+            pending_service::get((int)$disc->id, $expert);
+            $this->fail('Reading the item of a project that cannot be consulted is refused');
+        } catch (access_denied $e) {
+            $this->assertInstanceOf(access_denied::class, $e);
+        }
+    }
+
+    /**
+     * A notice of assignment goes only while the assignment is in force and the person may consult the project
+     * (Codex F7 H1): an assignment that starts tomorrow sends nothing; one in force does.
+     *
+     * Criterios: PA-C07-002B.
+     *
+     * @covers \local_crea\local\inbox\notice_service::flush
+     */
+    public function test_future_assignment_sends_nothing(): void {
+        global $DB;
+        $sink = $this->redirectMessages();
+        $notice = function (string $func): void {
+            global $DB;
+            $assignment = $this->f->assignments[$func];
+            $actid = $DB->insert_record('local_crea_act', (object)['projectid' => $this->f->project->id,
+                'scopeid' => $this->f->project->scopeid, 'objecttype' => 'assignment', 'objectid' => $assignment->id,
+                'objectversion' => 1, 'action' => 'assign', 'func' => 'leader', 'userid' => $this->f->users['leader']->id,
+                'result' => 'ok', 'timedeclared' => time(), 'payload' => '{}', 'sha256' => str_repeat('0', 64),
+                'timecreated' => time()]);
+            notice_service::queue(0, (int)$assignment->userid, 'assignment', $actid);
+        };
+        $DB->set_field('local_crea_assignment', 'timestart', time() + DAYSECS, ['id' => $this->f->assignments['ev']->id]);
+        $notice('ev');
+        notice_service::flush();
+        $this->assertCount(0, $sink->get_messages(), 'An assignment that has not started sends nothing');
+
+        $notice('expert');
+        notice_service::flush();
+        $this->assertCount(1, $sink->get_messages());
+        $this->assertSame((int)$this->f->users['expert']->id, (int)$sink->get_messages()[0]->useridto);
+    }
+
+    /**
      * Due Friday 11 Dec 2026 with Monday 14 closed: the notice before is Thursday 10, due Friday 11, +1 Tuesday 15
      * and +3 Thursday 17, then every three working days; a recommendation never escalates; without a date there is
      * no due day, only one call to agree a date. Resolving leaves nothing to send.

@@ -235,4 +235,50 @@ final class calendar_service_test extends \advanced_testcase {
         $this->assertSame($acts, $DB->count_records('local_crea_act'), 'No act after the authority ended');
         $this->assertSame(1, calendar_service::version());
     }
+
+    /**
+     * Discarding a day of the draft waits for the lock of the calendar and only touches a row that is still a
+     * draft: when the publication wins the race, the published day stays published (Codex F7 H4, RN-023).
+     *
+     * Criterios: PA-C01-007B.
+     *
+     * @covers \local_crea\local\calendar\calendar_service::discard_draft
+     * @covers \local_crea\local\calendar\calendar_service::add_draft
+     */
+    public function test_discard_never_undoes_a_publication(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+        $f = new fixture($this->getDataGenerator());
+        $scopeid = (int)$f->scopea->id;
+        $this->setUser($f->users['leader']);
+        $day = (int)(new \DateTimeImmutable('now', new \DateTimeZone(calendar_service::TIMEZONE)))
+            ->modify('+14 days')->modify('next tuesday')->format('Ymd');
+        calendar_service::add_draft($scopeid, $day, 'closure', 'Cierre ficticio');
+        $this->assertSame('draft', $DB->get_field('local_crea_holiday', 'status', ['day' => $day]));
+
+        $CFG->lock_factory = '\\local_crea\\tests\\lock_hook';
+        try {
+            // The publication takes the lock first; the discard runs right after it.
+            \local_crea\tests\lock_hook::$before = fn() => calendar_service::publish_drafts($scopeid, calendar_service::version());
+            try {
+                calendar_service::discard_draft($scopeid, $day);
+                $this->fail('A published day was discarded');
+            } catch (rule_exception $e) {
+                $this->assertSame('rule_invalidday', $e->errorcode);
+            }
+        } finally {
+            \local_crea\tests\lock_hook::$before = null;
+            unset($CFG->lock_factory);
+        }
+        $this->assertSame('published', $DB->get_field('local_crea_holiday', 'status', ['day' => $day]));
+        $this->assertFalse(calendar_service::is_working_day($day));
+        try {
+            calendar_service::add_draft($scopeid, $day, 'holiday', 'Otro motivo ficticio');
+            $this->fail('A published day went back to the draft');
+        } catch (rule_exception $e) {
+            $this->assertSame('rule_duplicate', $e->errorcode);
+        }
+        $this->assertSame('published', $DB->get_field('local_crea_holiday', 'status', ['day' => $day]));
+    }
 }

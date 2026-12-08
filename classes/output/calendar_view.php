@@ -38,6 +38,9 @@ final class calendar_view implements \renderable, \templatable {
     /** @var int First day of the first month shown (YYYYMM01). */
     private int $month;
 
+    /** @var int[]|null Projects the person may consult, read once per view. */
+    private ?array $visible = null;
+
     /**
      * Constructor.
      *
@@ -66,7 +69,10 @@ final class calendar_view implements \renderable, \templatable {
         $first = $this->month;
         $second = (int)$this->date($first)->modify('+1 month')->format('Ymd');
         $end = (int)$this->date($second)->modify('last day of this month')->format('Ymd');
-        $dated = $this->dated($first, $end);
+        // One reading for the two months and the warnings of the next year (Codex F7 H7, S20-4).
+        $yearend = (int)$this->date($today)->modify('+1 year')->format('Ymd');
+        $all = $this->dated(min($first, $today), max($end, $yearend));
+        $dated = array_values(array_filter($all, fn($r) => $r['day'] >= $first && $r['day'] <= $end));
         $byday = [];
         foreach ($dated as $row) {
             $byday[$row['day']][] = $row;
@@ -85,12 +91,22 @@ final class calendar_view implements \renderable, \templatable {
             $agenda[] = ['date' => $this->label($row['day']), 'what' => $row['what'], 'code' => $row['code'],
                 'who' => $row['who'], 'nonworking' => $why ? get_string('cal_kind_' . $why, 'local_crea') : ''];
         }
-        $warns = [];
-        foreach ($this->dated($today, (int)$this->date($today)->modify('+1 year')->format('Ymd')) as $row) {
-            $why = cal::non_working($row['day']);
-            if (!$why || $row['kind'] === 'decision') {
-                continue;
+        $warned = [];
+        foreach ($all as $row) {
+            if ($row['day'] >= $today && $row['day'] <= $yearend && $row['kind'] !== 'decision' && cal::non_working($row['day'])) {
+                $warned[] = $row;
             }
+        }
+        // Authority to act is asked only for the dates that need it, in one reading per action.
+        $canact = [];
+        foreach (['operational' => 'operational_date', 'general' => 'authorize_general_date'] as $kind => $action) {
+            $pids = array_map(fn($r) => $r['projectid'], array_filter($warned, fn($r) => $r['kind'] === $kind));
+            $canact[$kind] = access_service::can_many($action, $pids, $this->userid);
+        }
+        $warns = [];
+        foreach ($warned as $row) {
+            $why = cal::non_working($row['day']);
+            $row['canact'] = $canact[$row['kind']][$row['projectid']] ?? false;
             $warns[] = [
                 'title' => get_string('cal_warn_title', 'local_crea', (object)['code' => $row['code'],
                     'date' => $this->label($row['day']), 'why' => get_string('cal_kind_' . $why, 'local_crea')]),
@@ -105,11 +121,15 @@ final class calendar_view implements \renderable, \templatable {
             ['from' => (int)$this->date($today)->modify('-1 month')->format('Ymd')],
             'day ASC'
         );
+        $published = $this->versions_of(array_keys($records));
+        $users = $this->users(array_map(fn($r) => (int)$r->publishedby, $records));
         foreach ($records as $record) {
-            $user = \core_user::get_user((int)$record->publishedby);
+            $user = $users[(int)$record->publishedby] ?? null;
+            $v = $published[(int)$record->id] ?? 0;
             $days[] = ['date' => $this->label((int)$record->day), 'draft' => $record->status === 'draft',
                 'type' => get_string('cal_kind_' . $record->kind, 'local_crea'), 'why' => format_string($record->description),
-                'by' => $user ? fullname($user) : '', 'version' => $this->version_of((int)$record->id),
+                'by' => $user ? fullname($user) : '',
+                'version' => $v ? get_string('cal_version', 'local_crea', $v) : get_string('cal_draft', 'local_crea'),
                 'discard' => $record->status === 'draft' && $this->scopeid ? (int)$record->day : 0];
         }
         $version = cal::version();
@@ -155,16 +175,25 @@ final class calendar_view implements \renderable, \templatable {
      * @return string HTML.
      */
     public static function impact_html(): string {
-        global $DB;
+        global $DB, $USER;
 
         $out = '';
         $changes = [];
         $rows = [];
+        // The calendar is institutional, the projects are not: only the ones the leader may consult are named;
+        // the others are counted without identifying them (Codex F7 H3, RN-008). The notices still go to the
+        // people of every affected project.
+        $visible = array_flip(\local_crea\output\commitments_view::visible_projects((int)$USER->id));
+        $hidden = 0;
         foreach (cal::drafts() as $draft) {
             $date = userdate(cal::timestamp_of((int)$draft->day), get_string('strftimedaydate', 'langconfig'), cal::TIMEZONE);
             $changes[] = $date . ' · ' . get_string('cal_kind_' . $draft->kind, 'local_crea') . ' · '
                 . format_string($draft->description);
             foreach (cal::impact((int)$draft->day) as $affected) {
+                if (!isset($visible[(int)$affected['projectid']])) {
+                    $hidden++;
+                    continue;
+                }
                 $project = $DB->get_record('local_crea_project', ['id' => $affected['projectid']], 'id, code, title');
                 if (!$project) {
                     continue;
@@ -181,6 +210,9 @@ final class calendar_view implements \renderable, \templatable {
             'alert alert-info',
             ['role' => 'note']
         );
+        if ($hidden) {
+            $rows[] = get_string('cal_impact_others', 'local_crea', $hidden);
+        }
         $list = $rows ? \html_writer::alist(array_map('s', $rows)) : \html_writer::tag('p', get_string(
             'cal_impact_none',
             'local_crea'
@@ -204,7 +236,7 @@ final class calendar_view implements \renderable, \templatable {
     private function dated(int $from, int $to): array {
         global $DB;
 
-        $ids = commitments_view::visible_projects($this->userid);
+        $ids = $this->visible ??= commitments_view::visible_projects($this->userid);
         if (!$ids) {
             return [];
         }
@@ -217,21 +249,34 @@ final class calendar_view implements \renderable, \templatable {
                  WHERE c.projectid $insql AND c.status = 'agreed' AND c.kind IN ('general', 'operational')
                    AND p.mgmtstate <> 'cancelled' AND c.datecurrent >= :from AND c.datecurrent < :to
               ORDER BY c.datecurrent ASC, c.id ASC";
-        foreach ($DB->get_records_sql($sql, $params) as $c) {
+        $commitments = $DB->get_records_sql($sql, $params);
+        // Holders of every visible project in one reading: the latest current assignment, as pending_service::holder().
+        $holders = [];
+        if ($commitments) {
+            $pids = array_values(array_unique(array_map(fn($c) => (int)$c->projectid, $commitments)));
+            [$pinsql, $pparams] = $DB->get_in_or_equal($pids, SQL_PARAMS_NAMED, 'hp');
+            $now = time();
+            $assignments = $DB->get_records_select(
+                'local_crea_assignment',
+                "projectid $pinsql AND func IN ('di', 'supervisor') AND timestart <= :now1 AND (timeend = 0 OR timeend > :now2)",
+                $pparams + ['now1' => $now, 'now2' => $now],
+                'id DESC',
+                'id, projectid, func, userid'
+            );
+            foreach ($assignments as $a) {
+                $holders[(int)$a->projectid][$a->func] ??= (int)$a->userid;
+            }
+        }
+        $users = $this->users(array_merge([], ...array_map('array_values', $holders)));
+        foreach ($commitments as $c) {
             $operational = $c->kind === 'operational';
-            $holder = \local_crea\local\inbox\pending_service::holder((int)$c->projectid, $operational ? 'di' : 'supervisor');
-            $user = $holder ? \core_user::get_user($holder) : null;
+            $holder = $holders[(int)$c->projectid][$operational ? 'di' : 'supervisor'] ?? null;
+            $user = $holder ? ($users[$holder] ?? null) : null;
             $who = get_string($operational ? 'cal_who_di' : 'cal_who_sup', 'local_crea', $user ? fullname($user) : '—');
             $rows[] = ['day' => cal::day_of((int)$c->datecurrent), 'kind' => $c->kind, 'code' => $c->code,
                 'what' => $operational ? get_string('cal_what_operational', 'local_crea', (object)['title' => (string)$c->title,
                     'name' => format_string($c->pname)]) : get_string('cal_what_general', 'local_crea', format_string($c->pname)),
-                'who' => $who, 'commitmentid' => (int)$c->id,
-                'canact' => access_service::can(
-                    $operational ? 'operational_date' : 'authorize_general_date',
-                    (int)$c->projectid,
-                    0,
-                    $this->userid
-                )];
+                'who' => $who, 'commitmentid' => (int)$c->id, 'projectid' => (int)$c->projectid, 'canact' => false];
         }
         $sql = "SELECT d.*, p.code, p.title AS pname
                   FROM {local_crea_decision} d
@@ -242,7 +287,8 @@ final class calendar_view implements \renderable, \templatable {
         foreach ($DB->get_records_sql($sql, $params) as $d) {
             $rows[] = ['day' => cal::day_of((int)$d->targetdate), 'kind' => 'decision', 'code' => $d->code,
                 'what' => get_string('cal_what_decision', 'local_crea', decision_view::code($d)),
-                'who' => get_string('cal_who_decides', 'local_crea'), 'commitmentid' => 0, 'canact' => false];
+                'who' => get_string('cal_who_decides', 'local_crea'), 'commitmentid' => 0, 'projectid' => (int)$d->projectid,
+                'canact' => false];
         }
         usort($rows, fn($a, $b) => $a['day'] <=> $b['day']);
         return $rows;
@@ -316,8 +362,24 @@ final class calendar_view implements \renderable, \templatable {
         global $DB;
 
         $out = [];
-        $acts = $DB->get_records_select('local_crea_act', "objecttype = 'calendar' AND
-            (action = 'calendar_publish' OR action = 'calendar_withdraw')", null, 'objectversion DESC, id ASC');
+        // The latest ten versions, bounded in SQL (Codex F7 H7).
+        $where = "objecttype = 'calendar' AND (action = 'calendar_publish' OR action = 'calendar_withdraw')";
+        $latest = $DB->get_fieldset_sql(
+            "SELECT DISTINCT objectversion FROM {local_crea_act} WHERE $where ORDER BY objectversion DESC",
+            [],
+            0,
+            10
+        );
+        if (!$latest) {
+            return [];
+        }
+        $acts = $DB->get_records_select(
+            'local_crea_act',
+            "$where AND objectversion >= :oldest",
+            ['oldest' => (int)min($latest)],
+            'objectversion DESC, id ASC'
+        );
+        $users = $this->users(array_map(fn($a) => (int)$a->userid, $acts));
         foreach ($acts as $act) {
             $v = (int)$act->objectversion;
             $data = json_decode((string)$act->payload, true) ?: [];
@@ -328,7 +390,7 @@ final class calendar_view implements \renderable, \templatable {
                     'local_crea'
                 );
             if (!isset($out[$v])) {
-                $user = \core_user::get_user((int)$act->userid);
+                $user = $users[(int)$act->userid] ?? null;
                 $out[$v] = ['v' => $v, 'at' => userdate(
                     (int)$act->timecreated,
                     get_string('strftimedatetimeshort', 'langconfig'),
@@ -341,17 +403,37 @@ final class calendar_view implements \renderable, \templatable {
     }
 
     /**
-     * Version that published a day.
+     * Version that published each day, in one reading.
      *
-     * @param int $holidayid
-     * @return string
+     * @param int[] $holidayids
+     * @return int[] Version by holiday id; absent while it is a draft.
      */
-    private function version_of(int $holidayid): string {
+    private function versions_of(array $holidayids): array {
         global $DB;
 
-        $v = $DB->get_field_sql("SELECT MAX(objectversion) FROM {local_crea_act} WHERE objecttype = 'calendar'
-            AND action = 'calendar_publish' AND objectid = :id", ['id' => $holidayid]);
-        return $v ? get_string('cal_version', 'local_crea', (int)$v) : get_string('cal_draft', 'local_crea');
+        if (!$holidayids) {
+            return [];
+        }
+        [$insql, $params] = $DB->get_in_or_equal($holidayids, SQL_PARAMS_NAMED, 'hd');
+        return array_map('intval', $DB->get_records_sql_menu(
+            "SELECT objectid, MAX(objectversion) FROM {local_crea_act}
+              WHERE objecttype = 'calendar' AND action = 'calendar_publish' AND objectid $insql
+           GROUP BY objectid",
+            $params
+        ));
+    }
+
+    /**
+     * Users by id, in one reading.
+     *
+     * @param int[] $ids
+     * @return \stdClass[]
+     */
+    private function users(array $ids): array {
+        global $DB;
+
+        $ids = array_values(array_unique(array_filter($ids)));
+        return $ids ? $DB->get_records_list('user', 'id', $ids) : [];
     }
 
     /**

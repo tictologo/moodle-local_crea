@@ -97,6 +97,7 @@ $string['cal_impact_general'] = 'Compromiso general de {$a->code} ({$a->name}) e
 $string['cal_impact_none'] = 'Ninguna fecha registrada cae esos días.';
 $string['cal_impact_note'] = 'Ninguna fecha comprometida se mueve. Se recalculan los avisos futuros y se advierte a quien coordina cada fecha afectada para confirmarla o pedir reprogramación.';
 $string['cal_impact_operational'] = 'Fecha operativa de {$a->code} ({$a->name}) el {$a->date}: se mantiene; la DI recibe advertencia para confirmarla o reprogramarla.';
+$string['cal_impact_others'] = 'Fechas de {$a} proyecto(s) de ámbitos que usted no consulta: se mantienen; a quien coordina cada una se le pide confirmarla o reprogramarla.';
 $string['cal_intro'] = 'America/Bogota · lunes a viernes, menos festivos y cierres que publica el líder. Un plazo vence al final del día local.';
 $string['cal_kind_closure'] = 'Cierre institucional';
 $string['cal_kind_holiday'] = 'Festivo';
