@@ -17,6 +17,7 @@
 namespace local_crea\form;
 
 use local_crea\local\design\activity_service;
+use local_crea\local\validation\validation_service;
 use local_crea\output\ficha;
 
 /**
@@ -144,6 +145,7 @@ final class activity_form extends design_modal_form {
             $mform->addElement('textarea', 'criteria', get_string('design_criteria', 'local_crea'), ['rows' => 2]);
             $mform->setType('criteria', PARAM_TEXT);
         }
+        $this->add_change_record($this->activityuuid() !== '' ? validation_service::KINDS : ['didactic']);
     }
 
     /**
@@ -185,7 +187,7 @@ final class activity_form extends design_modal_form {
         }
         $current = $this->activity() ? activity_service::contributions((int)$this->activity()->id) : [];
         $errors += $this->weight_errors($data, (string)($data['evaluative'] ?? ''), $current);
-        return $errors;
+        return $this->validate_change($data, $errors);
     }
 
     /**
@@ -204,7 +206,8 @@ final class activity_form extends design_modal_form {
             ['title' => $data->title, 'intention' => $data->intention, 'hours' => self::hundredths($data->hours),
                 'modkind' => $data->modkind, 'modality' => $data->modality, 'evaluative' => $data->evaluative,
                 'orientation' => $data->orientation ?? '', 'criteria' => $data->criteria ?? '',
-                'weights' => $this->weights_checked($data)]
+                'weights' => $this->weights_checked($data)],
+            $this->change_data($data)
         );
         return $this->back(
             $this->activityuuid() === '' ? 'design_activity_added' : 'design_lesson_saved',

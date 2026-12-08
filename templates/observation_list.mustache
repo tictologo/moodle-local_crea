@@ -1,0 +1,41 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/observation_list
+
+    Observations of an object (P6 obs_list, RF-C03-008): finding, object and version observed, category, author,
+    who attends and who verifies, severity and status, the actions of the person's function and the history.
+    Without JavaScript «Historial» opens the history in the page.
+
+    Example context (json):
+    {"obs": [{"uuid": "u1", "id": "OBS-024-001", "text": "Falta el ejemplo de la página 2.", "tl": "Módulo 1 · Fundamentos",
+      "ver": 1, "cur": 2, "newer": true, "cat": "Disciplinar", "by": "Carlos · Experto", "at": "7/12/26, 10:00",
+      "sev": "Bloqueante", "sevcls": "warn", "st": "Abierta", "stcls": "bad", "resp": "Laura · DI", "rev": "Carlos · Experto",
+      "acts": [{"label": "Registrar atención", "act": "attend", "cls": "btn-primary", "obs": "u1",
+      "title": "Registrar atención · OBS-024-001", "save": "Registrar atención"}], "hasacts": true,
+      "histid": "local-crea-obs-1", "histurl": "https://example.com", "histtitle": "Historial · OBS-024-001",
+      "showhist": false, "evidence": "", "hist": [{"at": "7/12/26, 10:00", "by": "Carlos · Experto", "act": "Registrada",
+      "ev": "Sin evidencia adjunta", "ver": "v1"}]}], "hasobs": true}
+}}
+{{#hasobs}}<div class="local-crea-obs">{{#obs}}<div class="local-crea-obsrow" id="local-crea-o-{{uuid}}"><div class="local-crea-obsrow-t"><b>{{text}}</b><div>{{id}} · {{tl}} · {{#str}} obs_ver, local_crea, {{ver}} {{/str}}{{#newer}} · {{#str}} obs_cur, local_crea, {{cur}} {{/str}}{{/newer}}</div><div>{{cat}} · {{by}} · {{at}}</div><div>{{#str}} obs_attend_by, local_crea, {{resp}} {{/str}} · {{#str}} obs_verify_by, local_crea, {{rev}} {{/str}}</div></div><span class="local-crea-st {{sevcls}}">{{sev}}</span><span class="local-crea-st {{stcls}}">{{st}}</span><div class="local-crea-acts">{{#acts}}<button type="button" class="btn {{cls}}" data-action="local_crea-obsact" data-obs="{{obs}}" data-act="{{act}}" data-title="{{title}}" data-save="{{save}}">{{label}}</button>{{/acts}}<a class="btn btn-secondary" href="{{histurl}}" data-action="local_crea-region" data-target="{{histid}}">{{#str}} obs_history, local_crea {{/str}}</a></div>
+<section class="local-crea-region w-100" id="{{histid}}" data-region="{{histid}}" data-title="{{histtitle}}"{{^showhist}} hidden{{/showhist}}>
+    {{#showhist}}<h4 class="local-crea-fh3">{{histtitle}}</h4>{{/showhist}}
+    <p class="mb-1"><b>{{text}}</b></p><p class="local-crea-small">{{id}} · {{tl}} · {{#str}} obs_ver, local_crea, {{ver}} {{/str}} · {{cat}} · {{sev}}{{#evidence}}<br>{{#str}} obs_evidence_given, local_crea, {{evidence}} {{/str}}{{/evidence}}</p>
+    <div class="table-responsive"><table class="table local-crea-stack"><thead><tr><th>{{#str}} obs_h_date, local_crea {{/str}}</th><th>{{#str}} obs_h_actor, local_crea {{/str}}</th><th>{{#str}} obs_h_state, local_crea {{/str}}</th><th>{{#str}} obs_h_evidence, local_crea {{/str}}</th><th>{{#str}} obs_h_version, local_crea {{/str}}</th></tr></thead><tbody>{{#hist}}<tr><td data-label="{{#str}} obs_h_date, local_crea {{/str}}">{{at}}</td><td data-label="{{#str}} obs_h_actor, local_crea {{/str}}">{{by}}</td><td data-label="{{#str}} obs_h_state, local_crea {{/str}}">{{act}}</td><td data-label="{{#str}} obs_h_evidence, local_crea {{/str}}">{{ev}}</td><td data-label="{{#str}} obs_h_version, local_crea {{/str}}">{{ver}}</td></tr>{{/hist}}</tbody></table></div>
+    <p class="local-crea-small mb-0">{{#str}} obs_h_note, local_crea {{/str}}</p>
+</section></div>{{/obs}}</div>{{/hasobs}}
+{{^hasobs}}<div class="local-crea-empty local-crea-empty-sm"><b>{{#str}} ficha_m_noobs, local_crea {{/str}}</b></div>{{/hasobs}}

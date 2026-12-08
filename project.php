@@ -51,7 +51,9 @@ $preview = (bool)optional_param('preview', 0, PARAM_BOOL);
 $focus = ['open' => optional_param('open', '', PARAM_ALPHANUMEXT), 'sub' => optional_param('sub', '', PARAM_ALPHA),
     'hl' => optional_param('hl', '', PARAM_ALPHANUMEXT), 'from' => optional_param('from', '', PARAM_ALPHA),
     // Without JavaScript the consistency, the versions and the decisions open in the page (P6).
-    'show' => optional_param('show', '', PARAM_ALPHA)];
+    'show' => optional_param('show', '', PARAM_ALPHA),
+    // The history of one observation, open in the page without JavaScript (P6 obs_history).
+    'obs' => optional_param('obs', '', PARAM_ALPHANUMEXT)];
 
 $PAGE->set_context($context);
 $PAGE->set_url(new moodle_url('/local/crea/project.php', ['id' => $id]));
@@ -84,6 +86,7 @@ $module = $ficha->module($key);
 $problem = $key !== '' && $module === null;
 $stages = array_merge(...array_values(array_map('array_keys', ficha::STAGES)));
 $ficha->set_tab($tab);
+$ficha->set_showobs($focus['show'] === 'obs' ? $focus['obs'] : '');
 if ($module !== null) {
     // Coming back to a module opens the tool used last in this session (PA-C03-001A).
     $remembered = $SESSION->local_crea_stage[$id][$module['key']] ?? 'explore';
@@ -98,7 +101,10 @@ if ($module !== null) {
         'local_crea/ficha_design',
         $ficha->design(in_array($space, ficha::SPACES, true) ? $space : 'pres', $preview)
     );
-} else if (in_array($tab, ['prod', 'pub', 'qa'], true)) {
+} else if ($tab === 'qa') {
+    // The «Calidad» tab: consolidated observations of the design (P6 obs_table); C06 arrives after the MVP.
+    $body = $output->render_from_template('local_crea/ficha_quality', $ficha->quality());
+} else if (in_array($tab, ['prod', 'pub'], true)) {
     $body = $output->render_from_template('local_crea/ficha_placeholder', $ficha->placeholder($tab));
 } else {
     $tab = 'sum';

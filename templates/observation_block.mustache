@@ -1,0 +1,28 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/observation_block
+
+    Local block notice (P6 block_notice, RN-011): which object and version, what is missing, who resolves it and
+    its scope. A local block is not a suspension of the project.
+
+    Example context (json):
+    {"blocks": [{"kind": "Bloqueo local", "obj": "Módulo 2 · versión 1", "what": "1 observación bloqueante abierta (OBS-024-001).",
+      "who": "Laura · DI (atiende)", "scope": "Solo este módulo. El proyecto no se suspende.", "anchor": "#local-crea-obslist",
+      "go": "Ir a la observación"}]}
+}}
+{{#blocks}}<div class="alert alert-warning local-crea-block" role="status"><b>{{kind}} · {{obj}}</b><dl class="local-crea-meta mb-1 mt-2"><dt>{{#str}} obs_blk_what, local_crea {{/str}}</dt><dd>{{what}}</dd><dt>{{#str}} obs_blk_who, local_crea {{/str}}</dt><dd>{{who}}</dd><dt>{{#str}} obs_blk_scope, local_crea {{/str}}</dt><dd>{{scope}}</dd></dl><a class="btn btn-secondary" href="{{anchor}}">{{go}}</a></div>{{/blocks}}

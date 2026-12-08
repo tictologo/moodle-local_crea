@@ -54,6 +54,12 @@ final class validation_view {
     /** @var array<int, string> Full names by user id. */
     private array $names = [];
 
+    /** @var int The person who reads. */
+    private int $userid;
+
+    /** @var observation_view|null Observations, built once. */
+    private ?observation_view $observations = null;
+
     /**
      * Constructor.
      *
@@ -64,6 +70,7 @@ final class validation_view {
     public function __construct(\stdClass $project, array $row, int $userid) {
         $this->project = $project;
         $this->row = $row;
+        $this->userid = $userid;
         foreach (val::ROLES as $role => $action) {
             $this->can[$role] = access_service::can($action, (int)$project->id, 0, $userid);
         }
@@ -100,7 +107,7 @@ final class validation_view {
         if ($state && $state['status'] === 'approved') {
             return 'ok';
         }
-        if ($state && $state['status'] === 'presented') {
+        if ($state && in_array($state['status'], ['presented', 'returned'], true)) {
             return 'rev';
         }
         if ($state && $state['status'] === 'changed' && $state['version']) {
@@ -115,10 +122,11 @@ final class validation_view {
      * @param array $m
      * @param string $title Name of the module.
      * @param \moodle_url $base URL of the review of the module.
-     * @param string $show Region shown without JavaScript: consist or versions.
+     * @param string $show Region shown without JavaScript: consist, versions or obs.
+     * @param string $showobs Observation whose history is open without JavaScript.
      * @return array
      */
-    public function module_review(array $m, string $title, \moodle_url $base, string $show): array {
+    public function module_review(array $m, string $title, \moodle_url $base, string $show, string $showobs = ''): array {
         $state = $this->module_state($m);
         $number = $state ? (int)$state['number'] : 1;
         $design = $this->design_state($m);
@@ -133,10 +141,10 @@ final class validation_view {
                 'old' => $state['changed'], 'cur' => $number];
         }
         $why = '';
-        $blocks = $m['id'] ? val::blocks('module', (int)$m['id']) : [];
+        $blocks = $m['id'] ? \local_crea\local\validation\observation_service::blocks('module', (int)$m['id'], true) : [];
         $presentable = $state && in_array($state['status'], ['none', 'changed'], true) && !$blocks;
         if ($this->canpresent && $state) {
-            if ($state['status'] === 'presented') {
+            if ($state['status'] === 'presented' || $state['status'] === 'returned') {
                 $why = get_string('val_why_presented', 'local_crea', (object)['v' => $number, 'next' => $number + 1]);
             } else if ($state['status'] === 'approved') {
                 $why = get_string('val_why_approved', 'local_crea', $number);
@@ -151,6 +159,9 @@ final class validation_view {
         $counts = $state ? $this->counts($state['row']) : ['explore' => 0, 'share' => 0, 'demonstrate' => 0, 'needs' => 0,
             'sum' => 0];
         $hours = $m['hours'] !== null ? ficha::hours($m['hours']) : '—';
+        $obsview = $this->observations();
+        $obs = $m['id'] ? $obsview->rows($base, 'module', (int)$m['id'], $show === 'obs' ? $showobs : '') : [];
+        $canobs = $obsview->can_register() && $this->project->mgmtstate === 'active' && $m['id'];
         return [
             'version' => $number,
             'key' => $m['key'],
@@ -180,6 +191,16 @@ final class validation_view {
             'consisttitle' => get_string('val_consist_title', 'local_crea', $m['n']),
             'presenttitle' => get_string('val_present_title_n', 'local_crea', $m['n']),
             'versionstitle' => get_string('val_versions_title', 'local_crea', $m['n']),
+            'obs' => $obs,
+            'hasobs' => (bool)$obs,
+            'canobs' => (bool)$canobs,
+            'obstarget' => 'module:' . $m['key'],
+            'obsnewtitle' => get_string('obs_new_title', 'local_crea'),
+            'blocks' => $m['id'] ? $obsview->block_notice('module', (int)$m['id'], get_string(
+                'obs_blk_obj_module',
+                'local_crea',
+                (object)['n' => $m['n'], 'v' => $number]
+            ), $design === 'ok', '#local-crea-obslist') : [],
         ];
     }
 
@@ -198,11 +219,30 @@ final class validation_view {
         $what = get_string('val_conf_' . $role . '_d', 'local_crea');
         $current = $state['conf'][$role] ?? null;
         $previous = $state['previous'][$role] ?? null;
+        $returned = $state && $state['version'] && !$state['changed'] && !$current
+            ? $this->returned((int)$state['version']->id, $role) : null;
         if ($current) {
+            $by = (int)$current->userid;
+            $carried = '';
+            if ($current->action === 'carry') {
+                $payload = json_decode((string)$current->payload, true) ?: [];
+                $by = (int)($payload['by'] ?? $by);
+                $carried = ' · ' . get_string('val_carried_' . ($payload['class'] ?? 'editorial'), 'local_crea');
+            }
             $row = ['st' => get_string('val_conforme', 'local_crea'), 'd' => get_string('val_conf_done', 'local_crea', (object)[
-                'by' => $this->name((int)$current->userid), 'at' => self::date((int)$current->timecreated),
+                'by' => $this->name($by), 'at' => self::date((int)$current->timecreated),
                 'v' => (int)$current->objectversion, 'copy' => $this->copy_name('module', $m['n'], (int)$current->objectversion),
-                'note' => (string)$current->reason]), 'ic' => '✓', 'icls' => ''];
+                'note' => (string)$current->reason]) . $carried, 'ic' => '✓', 'icls' => ''];
+        } else if ($returned) {
+            $row = ['st' => get_string('val_res_returned', 'local_crea'), 'd' => get_string(
+                'val_conf_returned',
+                'local_crea',
+                (object)['by' => $this->name((int)$returned->userid), 'at' => self::date((int)$returned->timecreated),
+                'v' => (int)$returned->objectversion,
+                'note' => (string)$returned->reason,
+                'what' => $what]
+            ),
+                'ic' => '!', 'icls' => 'no'];
         } else if ($previous) {
             $row = ['st' => get_string('val_st_changed', 'local_crea'),
                 'd' => get_string('val_conf_previous', 'local_crea', (object)[
@@ -232,6 +272,28 @@ final class validation_view {
             'title' => get_string('val_decide_title', 'local_crea', (object)['role' => \core_text::strtolower($label),
                 'n' => $m['n']]),
         ];
+    }
+
+    /**
+     * The last return of a role on a version, if no conformity of that role followed it.
+     *
+     * @param int $versionid
+     * @param string $role
+     * @return \stdClass|null
+     */
+    private function returned(int $versionid, string $role): ?\stdClass {
+        global $DB;
+        $acts = $DB->get_records_select(
+            'local_crea_act',
+            "objecttype = 'version' AND objectid = :id AND result = :role AND action IN ('return', 'conform', 'carry')",
+            ['id' => $versionid, 'role' => $role],
+            'id DESC',
+            '*',
+            0,
+            1
+        );
+        $act = $acts ? reset($acts) : null;
+        return $act && $act->action === 'return' ? $act : null;
     }
 
     /**
@@ -341,6 +403,13 @@ final class validation_view {
                     $decisions[] = get_string('ficha_m_conf_' . $act->result, 'local_crea') . ' · '
                         . get_string('val_conforme', 'local_crea') . ' · ' . $this->name((int)$act->userid) . ' · '
                         . self::date((int)$act->timecreated);
+                } else if ($act->action === 'carry') {
+                    $decisions[] = get_string('ficha_m_conf_' . $act->result, 'local_crea') . ' · '
+                        . get_string('val_res_carried', 'local_crea') . ' · ' . self::date((int)$act->timecreated);
+                } else if ($act->action === 'return') {
+                    $decisions[] = get_string('ficha_m_conf_' . $act->result, 'local_crea') . ' · '
+                        . get_string('val_res_returned', 'local_crea') . ' · ' . $this->name((int)$act->userid) . ' · '
+                        . self::date((int)$act->timecreated);
                 } else if ($act->action === 'approve') {
                     $decisions[] = get_string('val_fn_result', 'local_crea') . ' · ' . get_string('val_res_approved', 'local_crea')
                         . ' · ' . get_string('val_by_rule', 'local_crea') . ' · ' . self::date((int)$act->timecreated);
@@ -348,7 +417,8 @@ final class validation_view {
             }
             $current = $state && $state['version'] && (int)$state['version']->id === (int)$version->id && !$state['changed'];
             if ($current) {
-                [$st, $cls] = $version->status === 'approved' ? ['val_v_approved', 'ok'] : ['val_v_review', 'warn'];
+                [$st, $cls] = $version->status === 'approved' ? ['val_v_approved', 'ok']
+                    : ($version->status === 'returned' ? ['val_v_returned', 'warn'] : ['val_v_review', 'warn']);
             } else {
                 [$st, $cls] = ['val_v_superseded', ''];
             }
@@ -387,19 +457,43 @@ final class validation_view {
      *
      * @param string $kind presentation, evaluation or guide.
      * @param string $missinghint Language key of the hint while the component is incomplete ({$a} = who).
-     * @return array vals, prev, number.
+     * @param \moodle_url|null $base Page of the component, for its observations (S17).
+     * @param string $showobs Observation whose history is open without JavaScript.
+     * @return array vals, prev, number and the observations.
      */
-    public function component(string $kind, string $missinghint): array {
+    public function component(string $kind, string $missinghint, ?\moodle_url $base = null, string $showobs = ''): array {
         $projectid = (int)$this->project->id;
         $state = val::component_state($projectid, $kind);
         $missing = val::component_missing($projectid, $kind);
-        $blocks = $state['version'] ? val::blocks('component', (int)$state['version']->objectid) : [];
+        $blocks = val::blocks('component', val::component_id($projectid, $kind));
         $vals = [];
         foreach (val::ROLES as $role => $action) {
             $vals[] = $this->val_button($role, $state, $missing, $blocks, $missinghint, ['kind' => $kind]);
         }
-        return ['vals' => $vals, 'prev' => $this->antecedent($state), 'number' => (int)$state['number'],
+        $out = ['vals' => $vals, 'prev' => $this->antecedent($state), 'number' => (int)$state['number'],
             'approved' => $state['status'] === 'approved'];
+        if ($base) {
+            $obsview = $this->observations();
+            $id = val::component_id($projectid, $kind);
+            $out['obs'] = $id ? $obsview->rows($base, 'component', $id, $showobs) : [];
+            $out['hasobs'] = (bool)$out['obs'];
+            $out['canobs'] = $obsview->can_register() && $this->project->mgmtstate === 'active';
+            $out['obswhy'] = $out['canobs'] ? '' : $obsview->why_not();
+            $out['obstarget'] = 'component:' . $kind;
+            $out['obsnewtitle'] = get_string('obs_new_title', 'local_crea');
+            $out['blocks'] = $id ? $obsview->block_notice(
+                'component',
+                $id,
+                get_string(
+                    'obs_blk_obj_component',
+                    'local_crea',
+                    (object)['name' => get_string('val_comp_' . $kind, 'local_crea'), 'v' => (int)$state['number']]
+                ),
+                $state['status'] === 'approved',
+                '#local-crea-obslist'
+            ) : [];
+        }
+        return $out;
     }
 
     /**
@@ -524,6 +618,12 @@ final class validation_view {
             }
             if ($act->action === 'present') {
                 [$fn, $res, $cls] = ['val_fn_present', 'val_res_presented', ''];
+            } else if ($act->action === 'carry' && $act->objecttype !== 'version') {
+                [$fn, $res, $cls] = ['val_fn_editorial', 'val_res_recorded', ''];
+            } else if ($act->action === 'carry') {
+                [$fn, $res, $cls] = ['ficha_m_conf_' . $act->result, 'val_res_carried', 'ok'];
+            } else if ($act->action === 'return') {
+                [$fn, $res, $cls] = ['ficha_m_conf_' . $act->result, 'val_res_returned', 'warn'];
             } else if ($act->action === 'fix') {
                 [$fn, $res, $cls] = ['val_fn_copy', 'val_res_fixed', ''];
             } else if ($act->action === 'approve') {
@@ -532,6 +632,13 @@ final class validation_view {
                 [$fn, $res, $cls] = ['ficha_m_conf_' . $act->result, 'val_conforme', 'ok'];
             }
             $note = (string)$act->reason;
+            if ($act->action === 'carry' && $act->objecttype !== 'version') {
+                $note = get_string('val_editorial_keeps', 'local_crea');
+            } else if ($act->action === 'return') {
+                $code = $DB->get_record('local_crea_observation', ['returnactid' => $act->id]);
+                $note = ($code ? \local_crea\local\validation\observation_service::code($code) : '')
+                    . ($note !== '' ? ' · ' . $note : '');
+            }
             if ($act->action === 'approve') {
                 $payload = json_decode((string)$act->payload, true) ?: [];
                 $note = !empty($payload['needs']) ? get_string('val_needs_authorised', 'local_crea', count($payload['needs']))
@@ -585,6 +692,27 @@ final class validation_view {
             ? get_string('eval_who_expert', 'local_crea', $this->row['expert'] ?: get_string('tobeassigned', 'local_crea'))
             : get_string('eval_who_supervisor', 'local_crea', $this->row['supervisor']
                 ?: get_string('tobedesignated', 'local_crea'));
+    }
+
+    /**
+     * Observations of the project as P6 shows them.
+     *
+     * @return observation_view
+     */
+    public function observations(): observation_view {
+        if ($this->observations === null) {
+            $this->observations = new observation_view($this->project, $this, $this->userid);
+        }
+        return $this->observations;
+    }
+
+    /**
+     * «Name · DI» of the assigned DI, who attends the observations.
+     *
+     * @return string
+     */
+    public function who_di(): string {
+        return get_string('obs_who_di', 'local_crea', $this->row['di'] ?: get_string('tobeassigned', 'local_crea'));
     }
 
     /**

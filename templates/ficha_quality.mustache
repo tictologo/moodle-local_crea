@@ -1,0 +1,34 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/ficha_quality
+
+    «Calidad» (P6 obs_table, UI-C03-004): the consolidated observations of the design, each with its object and
+    version, its severity and status and the actions of the person's function. The final validation, the
+    delivery and the reception by Experiencia Virtual are C06.
+
+    Example context (json):
+    {"count": "1 observación registrada.", "obs": [{"uuid": "u1", "id": "OBS-024-001", "text": "Falta el ejemplo.",
+      "tl": "Módulo 1", "ver": 1, "cur": 1, "cat": "Disciplinar", "by": "Carlos · Experto", "at": "7/12/26, 10:00",
+      "sev": "Bloqueante", "sevcls": "warn", "st": "Abierta", "stcls": "bad", "openurl": "https://example.com",
+      "acts": []}], "hasobs": true}
+}}
+<div class="local-crea-ph mb-3"><b>{{#str}} ficha_tab_qa, local_crea {{/str}}</b> {{#str}} qa_intro, local_crea {{/str}}</div>
+<div class="local-crea-mhead"><div><h3>{{#str}} qa_title, local_crea {{/str}}</h3><p>{{count}}</p></div></div>
+<p class="local-crea-small">{{#str}} qa_rule, local_crea {{/str}}</p>
+{{#hasobs}}<div class="table-responsive local-crea-vtable"><table class="table local-crea-stack"><thead><tr><th>{{#str}} qa_col_object, local_crea {{/str}}</th><th>{{#str}} qa_col_obs, local_crea {{/str}}</th><th>{{#str}} qa_col_state, local_crea {{/str}}</th><th>{{#str}} qa_col_actions, local_crea {{/str}}</th></tr></thead><tbody>{{#obs}}<tr id="local-crea-oq-{{uuid}}"><td data-label="{{#str}} qa_col_object, local_crea {{/str}}">{{tl}}<br><small>{{#str}} obs_ver, local_crea, {{ver}} {{/str}} · {{#str}} obs_cur, local_crea, {{cur}} {{/str}}</small></td><td data-label="{{#str}} qa_col_obs, local_crea {{/str}}"><b>{{text}}</b><br><small>{{id}} · {{cat}} · {{by}} · {{at}}</small></td><td data-label="{{#str}} qa_col_state, local_crea {{/str}}"><span class="local-crea-st {{sevcls}}">{{sev}}</span> <span class="local-crea-st {{stcls}}">{{st}}</span></td><td data-label="{{#str}} qa_col_actions, local_crea {{/str}}"><div class="local-crea-acts">{{#openurl}}<a class="btn btn-secondary" href="{{openurl}}">{{#str}} qa_open, local_crea {{/str}}</a>{{/openurl}}{{#acts}}<button type="button" class="btn {{cls}}" data-action="local_crea-obsact" data-obs="{{obs}}" data-act="{{act}}" data-title="{{title}}" data-save="{{save}}">{{label}}</button>{{/acts}}</div></td></tr>{{/obs}}</tbody></table></div>{{/hasobs}}
+{{^hasobs}}<div class="local-crea-empty"><b>{{#str}} qa_none, local_crea {{/str}}</b></div>{{/hasobs}}

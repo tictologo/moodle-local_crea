@@ -57,6 +57,7 @@ final class orientation_form extends design_modal_form {
         $mform->setType('orientation', PARAM_TEXT);
         $mform->addRule('orientation', null, 'required', null, 'client');
         $this->note('design_orientation_guide');
+        $this->add_change_record(['editorial', 'tutoring']);
     }
 
     /**
@@ -79,7 +80,7 @@ final class orientation_form extends design_modal_form {
         if (!isset($errors['stale']) && trim((string)($data['orientation'] ?? '')) === '') {
             $errors['orientation'] = get_string('rule_orientationrequired', 'local_crea');
         }
-        return $errors;
+        return $this->validate_change($data, $errors);
     }
 
     /**
@@ -93,7 +94,8 @@ final class orientation_form extends design_modal_form {
             (int)$data->projectid,
             (int)$data->revision,
             $this->activityuuid(),
-            (string)$data->orientation
+            (string)$data->orientation,
+            $this->change_data($data)
         );
         return $this->back('design_orientation_saved', $activity->moment === 'explore' ? 'explore'
             : ($activity->moment === 'share' ? 'share' : 'show'), ['open' => $activity->uuid, 'sub' => 'ori']);

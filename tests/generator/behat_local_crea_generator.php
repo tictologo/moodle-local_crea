@@ -119,6 +119,12 @@ class behat_local_crea_generator extends behat_generator_base {
                 'required' => ['lesson', 'title'],
                 'switchids' => ['lesson' => 'activityid'],
             ],
+            'observations' => [
+                'singular' => 'observation',
+                'datagenerator' => 'observation',
+                'required' => ['module', 'author', 'category', 'statement'],
+                'switchids' => ['module' => 'moduleid', 'author' => 'authorid'],
+            ],
         ];
     }
 
@@ -173,6 +179,16 @@ class behat_local_crea_generator extends behat_generator_base {
      * @return int
      */
     protected function get_proposer_id(string $username): int {
+        return $this->get_user_id($username);
+    }
+
+    /**
+     * Author id by username.
+     *
+     * @param string $username
+     * @return int
+     */
+    protected function get_author_id(string $username): int {
         return $this->get_user_id($username);
     }
 }

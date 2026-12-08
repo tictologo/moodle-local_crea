@@ -56,6 +56,27 @@ final class validation_service {
     /** @var string[] Consistency checks of a module before presenting it (P6 consist). */
     public const CHECKS = ['hours', 'moments', 'pages', 'specs', 'needs', 'blocks'];
 
+    /** @var string[] Change classes the DI declares when editing a module that has a copy (P6 KINDS). */
+    public const KINDS = ['editorial', 'didactic', 'evaluative', 'tutoring'];
+
+    /** @var string[] Change classes that keep the disciplinary conformity when presenting again (P6, S17-3). */
+    public const KEEP_DISC = ['tutoring', 'evaluative'];
+
+    /** @var string[] Edits of a module => the change class they imply when nobody declared another (S17-3). */
+    public const EDIT_ACTS = ['fix_module' => 'didactic', 'add_activity' => 'didactic', 'edit_activity' => 'didactic',
+        'add_page' => 'didactic', 'edit_page' => 'didactic', 'edit_orientation' => 'tutoring',
+        'edit_contributions' => 'evaluative'];
+
+    /** @var array[] Fields of the content of a module that an editorial change may touch: only wording (S17-7). */
+    public const WORDING = ['activity' => ['title', 'intention', 'orientation'], 'page' => ['title', 'intention']];
+
+    /** @var array[] Fields a change of tutoring may touch (P6, S17-7). */
+    public const TUTORING = ['activity' => ['orientation'], 'page' => []];
+
+    /** @var array[] Fields a change of tutoring or evaluative may touch; anything else is didactic (P6, S17-7). */
+    public const KEEP_FIELDS = ['activity' => ['orientation', 'criteria', 'modality', 'evaluative', 'contributions'],
+        'page' => []];
+
     /** @var int Decisions the project list shows; older ones stay in the acts. */
     public const DECISIONS_PAGE = 100;
 
@@ -184,7 +205,7 @@ final class validation_service {
      * @param int $objectid 0 for a component that has no row yet.
      * @param array $content The content as it is now.
      * @return array version (current row or null), changed (the content differs from it), number (the version
-     *         the content is or would be), status (none, presented, approved or changed), conf (current
+     *         the content is or would be), status (none, presented, returned, approved or changed), conf (current
      *         conformities: role => act), previous (role => the last conformity that is no longer current).
      */
     public static function state(string $objecttype, int $objectid, array $content): array {
@@ -200,7 +221,7 @@ final class validation_service {
                 "SELECT a.*, v.version AS vnumber
                    FROM {local_crea_act} a
                    JOIN {local_crea_version} v ON v.id = a.objectid
-                  WHERE a.objecttype = 'version' AND a.action = 'conform'
+                  WHERE a.objecttype = 'version' AND a.action IN ('conform', 'carry')
                     AND v.objecttype = :objecttype AND v.objectid = :objectid
                ORDER BY a.id DESC",
                 ['objecttype' => $objecttype, 'objectid' => $objectid]
@@ -219,7 +240,7 @@ final class validation_service {
         } else if ($changed) {
             $status = 'changed';
         } else {
-            $status = $version->status === 'approved' ? 'approved' : 'presented';
+            $status = in_array($version->status, ['approved', 'returned'], true) ? $version->status : 'presented';
         }
         // Always in the order of the roles: disciplinary, then pedagogical.
         $order = fn(array $acts) => array_filter(array_merge(array_intersect_key(
@@ -316,20 +337,21 @@ final class validation_service {
             }
         }
         $items[] = ['code' => 'needs', 'ok' => !$uncharacterised, 'detail' => $uncharacterised];
-        $blocks = self::blocks('module', (int)$module->id);
+        // Only the open ones keep the DI from presenting: an attended one waits for its verification (P6 consist).
+        $blocks = observation_service::blocks('module', (int)$module->id, true);
         $items[] = ['code' => 'blocks', 'ok' => !$blocks, 'detail' => $blocks];
         return $items;
     }
 
     /**
-     * Open blocking observations of an object (RN-011). Observations arrive with S17: until then there are none.
+     * Local blocks of an object (RN-011): its blocking observations that are not verified (S17).
      *
      * @param string $objecttype
      * @param int $objectid
-     * @return string[] Identifiers of the open blocks.
+     * @return string[] Codes of the blocks.
      */
     public static function blocks(string $objecttype, int $objectid): array {
-        return [];
+        return observation_service::blocks($objecttype, $objectid);
     }
 
     /**
@@ -360,8 +382,25 @@ final class validation_service {
                 if (!$state['changed']) {
                     throw new rule_exception($state['status'] === 'approved' ? 'presentapproved' : 'presentunchanged');
                 }
-                $version = snapshot::present($grant, 'module', (int)$module->id, self::module_content($module));
+                $previous = $state['version'];
+                $content = self::module_content($module);
+                $class = self::change_class($module, $previous);
+                if (in_array($class, self::KEEP_DISC, true)) {
+                    // The declared class is checked against what really changed since the copy (S17-7).
+                    $before = snapshot::content($previous);
+                    if (!self::only_changed($before, $content, self::KEEP_FIELDS)) {
+                        $class = 'didactic';
+                    } else if ($class === 'tutoring' && !self::only_changed($before, $content, self::TUTORING)) {
+                        $class = 'evaluative';
+                    }
+                }
+                $version = snapshot::present($grant, 'module', (int)$module->id, $content, $class);
                 $DB->set_field('local_crea_module', 'version', (int)$version->version, ['id' => $module->id]);
+                // A change of tutoring or evaluative keeps the disciplinary conformity of the copy it replaces (P6, S17-3).
+                $disc = $state['previous']['disc'] ?? null;
+                if ($previous && in_array($class, self::KEEP_DISC, true) && $disc && (int)$disc->objectid === (int)$previous->id) {
+                    self::carry($grant, $version, 'disc', $disc, $class);
+                }
                 return $version;
             }
         );
@@ -505,6 +544,285 @@ final class validation_service {
     }
 
     /**
+     * The expert or the designated supervisor returns the copy of a module with an observation (P6 decide_form,
+     * RF-C03-007, RN-028). Returning never edits the design: the DI attends the observation. The version is
+     * marked returned; a blocking observation is a local block of the module until it is verified. A conformity
+     * the other reviewer already gave on the same copy stays current (P6, S17-3).
+     *
+     * @param int $projectid
+     * @param int $expectedrevision
+     * @param int $versionid Version the reviewer had open.
+     * @param string $role disc or ped.
+     * @param string $target Encoded target inside the module (see observation_service::resolve()).
+     * @param array $observation category, severity, statement, evidence.
+     * @param string $note Optional note of the decision.
+     * @return array version and observation.
+     */
+    public static function return_module(
+        int $projectid,
+        int $expectedrevision,
+        int $versionid,
+        string $role,
+        string $target,
+        array $observation,
+        string $note = ''
+    ): array {
+        $action = self::action($role);
+        return project_guard::write(
+            $action,
+            $projectid,
+            $expectedrevision,
+            function (\stdClass $project, grant $grant) use ($versionid, $role, $target, $observation, $note) {
+                global $DB;
+
+                $version = snapshot::require_current($grant, $versionid);
+                $module = $version->objecttype === 'module' ? $DB->get_record('local_crea_module', ['id' => $version->objectid,
+                    'projectid' => $project->id, 'status' => 'active']) : false;
+                if (!$module) {
+                    throw new \local_crea\local\access\access_denied();
+                }
+                self::check_decidable(self::module_state($module), $role, self::blocks('module', (int)$module->id));
+                if (observation_service::role((string)($observation['category'] ?? '')) !== $role) {
+                    throw new rule_exception('obscategory');
+                }
+                $resolved = observation_service::resolve((int)$project->id, $target);
+                if ($resolved['objecttype'] !== 'module' || (int)$resolved['objectid'] !== (int)$module->id) {
+                    // The observation of a return is about the module returned or one of its activities or pages.
+                    throw new rule_exception('obstarget');
+                }
+                $note = trim(clean_param($note, PARAM_TEXT));
+                if (\core_text::strlen($note) > 2000) {
+                    throw new rule_exception('notetoolong');
+                }
+                $actid = act_log::record($grant->act_fields() + [
+                    'objecttype' => 'version',
+                    'objectid' => (int)$version->id,
+                    'objectversion' => (int)$version->version,
+                    'action' => 'return',
+                    'result' => $role,
+                    'reason' => $note,
+                    'payload' => ['module' => $module->uuid, 'type' => 'module', 'sha256' => $version->sha256],
+                ]);
+                $obs = observation_service::record($grant, $project, $resolved, $observation, $actid);
+                $DB->set_field('local_crea_version', 'status', 'returned', ['id' => $version->id]);
+                return ['version' => $DB->get_record('local_crea_version', ['id' => $version->id], '*', MUST_EXIST),
+                    'observation' => $obs, 'actid' => $actid];
+            }
+        );
+    }
+
+    /**
+     * Change record of an edit of a module that already has a copy (P6 change_record, RF-C03-008). Called by the
+     * design services inside their guarded write, after the edit and its act. The DI declares the class and the
+     * reason; the class must match what changed ($allowed). An editorial change (only wording) is possible only
+     * while the content is still the one of the copy: it fixes a new version at once and carries the current
+     * conformities with acts «carry» (T1). Any other class waits for the next presentation (S17-3).
+     *
+     * @param grant $grant Grant of the edit (edit_design).
+     * @param \stdClass $module Row of the module.
+     * @param array $before State of the module before the edit ({@see self::module_state()}).
+     * @param int $editact The act of the edit.
+     * @param array $change class and reason, as the DI gave them (empty when the module has no copy).
+     * @param string[] $allowed Classes compatible with what changed.
+     * @return \stdClass|null The editorial version, if one was fixed.
+     */
+    public static function after_edit(
+        grant $grant,
+        \stdClass $module,
+        array $before,
+        int $editact,
+        array $change,
+        array $allowed
+    ): ?\stdClass {
+        global $DB;
+
+        if (!$before['version']) {
+            return null;
+        }
+        $class = (string)($change['class'] ?? '');
+        $reason = trim(clean_param((string)($change['reason'] ?? ''), PARAM_TEXT));
+        if ($class === '') {
+            throw new rule_exception('changerequired');
+        }
+        if (!in_array($class, self::KINDS, true) || !in_array($class, $allowed, true)) {
+            throw new rule_exception('changeclass');
+        }
+        if ($reason === '') {
+            throw new rule_exception('changereason');
+        }
+        if (\core_text::strlen($reason) > 2000) {
+            throw new rule_exception('notetoolong');
+        }
+        if ($class === 'editorial' && $before['changed']) {
+            throw new rule_exception('changeeditorial');
+        }
+        act_log::record($grant->act_fields() + [
+            'objecttype' => 'module',
+            'objectid' => (int)$module->id,
+            'objectversion' => (int)$before['number'],
+            'action' => 'change',
+            'result' => $class,
+            'reason' => $reason,
+            'payload' => ['module' => $module->uuid, 'act' => $editact],
+        ]);
+        if ($class !== 'editorial') {
+            return null;
+        }
+        $previous = $before['version'];
+        $content = self::module_content($module);
+        if (!self::only_changed(snapshot::content($previous), $content, self::WORDING)) {
+            // Editorial is only wording, checked on the content and not only on the fields the caller compared.
+            throw new rule_exception('changeclass');
+        }
+        $version = snapshot::present($grant, 'module', (int)$module->id, $content, 'editorial');
+        if (in_array($previous->status, ['approved', 'returned'], true)) {
+            // The new copy keeps the situation of the one it replaces: approved, or returned with its observations.
+            $DB->set_field('local_crea_version', 'status', $previous->status, ['id' => $version->id]);
+        }
+        $DB->set_field('local_crea_module', 'version', (int)$version->version, ['id' => $module->id]);
+        foreach ($before['conf'] as $role => $act) {
+            self::carry($grant, $version, $role, $act, 'editorial');
+        }
+        return $DB->get_record('local_crea_version', ['id' => $version->id], '*', MUST_EXIST);
+    }
+
+    /**
+     * Classes the DI may declare for an edit, given the module state and what changed.
+     *
+     * @param array $state State of the module before the edit.
+     * @param bool $wording Only wording changed (titles, intentions, orientations, criteria).
+     * @param string[] $also Other classes compatible with the edit (tutoring, evaluative).
+     * @return string[] Empty when the module has no copy and no record is asked.
+     */
+    public static function kinds(array $state, bool $wording, array $also = []): array {
+        if (!$state['version']) {
+            return [];
+        }
+        $kinds = ['didactic'];
+        if ($wording && !$state['changed']) {
+            $kinds[] = 'editorial';
+        }
+        return array_values(array_intersect(self::KINDS, array_merge($kinds, $also)));
+    }
+
+    /**
+     * Whether two contents of a module differ only in the given fields of its activities and pages (S17-7).
+     *
+     * @param array $before Content of the copy (decoded from its canonical JSON).
+     * @param array $after Content now.
+     * @param array[] $fields activity => fields, page => fields.
+     * @return bool
+     */
+    public static function only_changed(array $before, array $after, array $fields): bool {
+        $after = json_decode(canonical_json::encode($after), true, 512, JSON_THROW_ON_ERROR);
+        return canonical_json::encode(self::mask($before, $fields)) === canonical_json::encode(self::mask($after, $fields));
+    }
+
+    /**
+     * A content of a module without the given fields of its activities and pages.
+     *
+     * @param array $content
+     * @param array[] $fields
+     * @return array
+     */
+    private static function mask(array $content, array $fields): array {
+        foreach ($content['activities'] ?? [] as $i => $activity) {
+            foreach ($fields['activity'] as $field) {
+                unset($activity[$field]);
+            }
+            foreach ($activity['pages'] ?? [] as $j => $page) {
+                foreach ($fields['page'] as $field) {
+                    unset($page[$field]);
+                }
+                $activity['pages'][$j] = $page;
+            }
+            $content['activities'][$i] = $activity;
+        }
+        return $content;
+    }
+
+    /**
+     * Change class of the version a presentation fixes: initial for the first one; for a later one, the class of
+     * every edit since the copy, declared by the DI or implied by the edit. Only when all of them are of tutoring
+     * or evaluative does the disciplinary conformity carry (P6, S17-3); any other change is didactic.
+     *
+     * @param \stdClass $module
+     * @param \stdClass|null $previous The copy it replaces.
+     * @return string
+     */
+    public static function change_class(\stdClass $module, ?\stdClass $previous): string {
+        global $DB;
+
+        if (!$previous) {
+            return 'initial';
+        }
+        $acts = $DB->get_records_select(
+            'local_crea_act',
+            "objecttype = 'module' AND objectid = :id AND id > :after",
+            ['id' => $module->id, 'after' => (int)$previous->actid],
+            'id ASC'
+        );
+        $declared = [];
+        foreach ($acts as $act) {
+            if ($act->action === 'change') {
+                $payload = json_decode((string)$act->payload, true) ?: [];
+                $declared[(int)($payload['act'] ?? 0)] = (string)$act->result;
+            }
+        }
+        $classes = [];
+        foreach ($acts as $act) {
+            if (isset(self::EDIT_ACTS[$act->action])) {
+                $classes[] = $declared[(int)$act->id] ?? self::EDIT_ACTS[$act->action];
+            }
+        }
+        $classes = array_unique($classes);
+        if (!$classes || array_diff($classes, self::KEEP_DISC)) {
+            return 'didactic';
+        }
+        return in_array('evaluative', $classes, true) ? 'evaluative' : 'tutoring';
+    }
+
+    /**
+     * Carry a conformity to a new version (T1 «carry»): it cites both versions and the act carried.
+     *
+     * @param grant $grant
+     * @param \stdClass $version New version.
+     * @param string $role
+     * @param \stdClass $act Conformity (conform or carry) on the version replaced.
+     * @param string $class Change class that allows it.
+     */
+    private static function carry(grant $grant, \stdClass $version, string $role, \stdClass $act, string $class): void {
+        act_log::record($grant->act_fields() + [
+            'objecttype' => 'version',
+            'objectid' => (int)$version->id,
+            'objectversion' => (int)$version->version,
+            'action' => 'carry',
+            'result' => $role,
+            'reason' => (string)$act->reason,
+            'payload' => ['from' => (int)$act->id, 'fromversion' => (int)$act->objectid, 'class' => $class,
+                'by' => (int)$act->userid, 'sha256' => $version->sha256],
+        ]);
+    }
+
+    /**
+     * Approve by rule when the last block of a current version is verified (T1): both conformities current and
+     * no other block. Nothing happens otherwise, or when the version is already approved.
+     *
+     * @param grant $grant
+     * @param \stdClass $version
+     * @param int $lastact The verification just written.
+     * @return array|null
+     */
+    public static function approve_if_ready(grant $grant, \stdClass $version, int $lastact): ?array {
+        global $DB;
+        $version = $DB->get_record('local_crea_version', ['id' => $version->id], '*', MUST_EXIST);
+        if ($version->status === 'approved' || $version->status === 'superseded') {
+            return null;
+        }
+        return self::approve($grant, $version, $lastact);
+    }
+
+    /**
      * Versions of an object, newest first, with the decisions on each one.
      *
      * @param string $objecttype
@@ -562,8 +880,8 @@ final class validation_service {
                FROM {local_crea_act} a
                JOIN {local_crea_version} v ON v.projectid = a.projectid
                 AND ((a.objecttype = 'version' AND v.id = a.objectid)
-                     OR (a.action IN ('present', 'fix') AND v.actid = a.id))
-              WHERE a.projectid = :projectid AND a.action IN ('present', 'fix', 'conform', 'approve')
+                     OR (a.action IN ('present', 'fix', 'carry') AND v.actid = a.id))
+              WHERE a.projectid = :projectid AND a.action IN ('present', 'fix', 'carry', 'conform', 'return', 'approve')
            ORDER BY a.id DESC",
             ['projectid' => $projectid],
             0,
@@ -696,8 +1014,12 @@ final class validation_service {
     private static function approve(grant $grant, \stdClass $version, int $lastact): ?array {
         global $DB;
 
-        $acts = $DB->get_records('local_crea_act', ['objecttype' => 'version', 'objectid' => $version->id,
-            'action' => 'conform'], 'id ASC');
+        $acts = $DB->get_records_select(
+            'local_crea_act',
+            "objecttype = 'version' AND objectid = :id AND action IN ('conform', 'carry')",
+            ['id' => $version->id],
+            'id ASC'
+        );
         $roles = [];
         foreach ($acts as $act) {
             $roles[$act->result] = (int)$act->id;

@@ -85,6 +85,11 @@ final class lesson_form extends design_modal_form {
             'design_orientation_note',
             'local_crea'
         ), 'small text-muted'));
+        if ($this->activityuuid() !== '') {
+            $this->add_change_record(['editorial', 'didactic', 'tutoring']);
+        } else {
+            $this->add_change_record(['didactic']);
+        }
     }
 
     /**
@@ -116,7 +121,7 @@ final class lesson_form extends design_modal_form {
         if ($error = self::hours_error($data['hours'] ?? null)) {
             $errors['hours'] = $error;
         }
-        return $errors;
+        return $this->validate_change($data, $errors);
     }
 
     /**
@@ -133,7 +138,8 @@ final class lesson_form extends design_modal_form {
             $this->activityuuid(),
             ['title' => $data->title, 'intention' => $data->intention,
             'hours' => self::hundredths($data->hours),
-            'orientation' => $data->orientation ?? '']
+            'orientation' => $data->orientation ?? ''],
+            $this->change_data($data)
         );
         return $this->back(
             $this->activityuuid() === '' ? 'design_lesson_added' : 'design_lesson_saved',

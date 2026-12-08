@@ -140,4 +140,67 @@ abstract class validation_modal_form extends source_modal_form {
         $this->_form->addElement('textarea', 'decisionnote', get_string('val_note', 'local_crea'), ['rows' => 2]);
         $this->_form->setType('decisionnote', PARAM_TEXT);
     }
+    /**
+     * Fields of an observation (P6 obs_fields): object, category, severity, finding and evidence.
+     *
+     * @param string[] $targets Encoded target => label.
+     * @param string[] $categories Category => label, those of the person's function.
+     */
+    protected function add_obs_fields(array $targets, array $categories): void {
+        $mform = $this->_form;
+        $mform->addElement('select', 'obstarget', get_string('obs_f_target', 'local_crea'), $targets);
+        $mform->addElement('static', 'obstargethelp', '', \html_writer::span(
+            get_string('obs_f_target_help', 'local_crea'),
+            'small text-muted'
+        ));
+        $mform->addElement('select', 'obscategory', get_string('obs_f_category', 'local_crea'), $categories);
+        $mform->addElement('select', 'obsseverity', get_string('obs_f_severity', 'local_crea'), [
+            'blocking' => get_string('obs_sev_blocking', 'local_crea'),
+            'recommendation' => get_string('obs_sev_recommendation', 'local_crea'),
+        ]);
+        $mform->addElement('static', 'obsseverityhelp', '', \html_writer::span(
+            get_string('obs_f_severity_help', 'local_crea'),
+            'small text-muted'
+        ));
+        $mform->addElement('textarea', 'obsstatement', get_string('obs_f_statement', 'local_crea'), ['rows' => 3]);
+        $mform->setType('obsstatement', PARAM_TEXT);
+        $mform->addElement('text', 'obsevidence', get_string('obs_f_evidence', 'local_crea'), ['size' => 60,
+            'placeholder' => get_string('obs_f_evidence_ph', 'local_crea')]);
+        $mform->setType('obsevidence', PARAM_TEXT);
+        $mform->addElement('static', 'obsevidencehelp', '', \html_writer::span(
+            get_string('obs_f_evidence_help', 'local_crea'),
+            'small text-muted'
+        ));
+    }
+
+    /**
+     * Data of an observation of the submission, for the service.
+     *
+     * @param \stdClass $data
+     * @return array
+     */
+    protected static function obs_data(\stdClass $data): array {
+        return ['category' => (string)($data->obscategory ?? ''), 'severity' => (string)($data->obsseverity ?? ''),
+            'statement' => (string)($data->obsstatement ?? ''), 'evidence' => (string)($data->obsevidence ?? '')];
+    }
+
+    /**
+     * Where an observation is consulted: the review of its module or the space of its component.
+     *
+     * @param \stdClass $obs Row of local_crea_observation.
+     * @return \moodle_url
+     */
+    protected function obs_url(\stdClass $obs): \moodle_url {
+        global $DB;
+        $params = ['id' => $this->projectid()];
+        if ($obs->objecttype === 'component') {
+            $kind = (string)$DB->get_field('local_crea_component', 'kind', ['id' => $obs->objectid]);
+            $params += ['tab' => 'design', 'space' => ['presentation' => 'pres', 'evaluation' => 'eval',
+                'guide' => 'guide'][$kind] ?? 'pres'];
+        } else {
+            $uuid = $DB->get_field('local_crea_module', 'uuid', ['id' => $obs->objectid]);
+            $params += $uuid ? ['m' => $uuid, 'stage' => 'review'] : ['tab' => 'qa'];
+        }
+        return new \moodle_url('/local/crea/project.php', $params, 'local-crea-o-' . $obs->uuid);
+    }
 }

@@ -259,8 +259,15 @@ final class validation_test extends \advanced_testcase {
 
         // The DI changes the design: the copy v1 no longer matches and cannot be validated.
         $this->as('di');
-        activity_service::save_lesson($id, $this->rev(), $module->uuid, $this->lesson->uuid, ['title' => 'Lección ficticia',
-            'intention' => 'Intención ajustada (ficticia).', 'hours' => 1600, 'orientation' => 'Orientación ficticia.']);
+        activity_service::save_lesson(
+            $id,
+            $this->rev(),
+            $module->uuid,
+            $this->lesson->uuid,
+            ['title' => 'Lección ficticia',
+            'intention' => 'Intención ajustada (ficticia).', 'hours' => 1600, 'orientation' => 'Orientación ficticia.'],
+            ['class' => 'didactic', 'reason' => 'Motivo ficticio.']
+        );
         $state = validation_service::module_state($this->module(0));
         $this->assertSame('changed', $state['status']);
         $this->assertSame(2, $state['number']);

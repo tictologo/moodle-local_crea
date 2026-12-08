@@ -55,6 +55,7 @@ class provider implements
         'local_crea_template' => ['preparedby', 'publishedby', 'withdrawnby', 'usermodified'],
         'local_crea_curricular' => ['adoptedby', 'usermodified'],
         'local_crea_operation' => ['userid'],
+        'local_crea_observation' => ['authorid', 'responsibleid', 'reviewerid'],
     ];
 
     /**
@@ -165,6 +166,14 @@ class provider implements
             'userid' => 'privacy:metadata:operation:userid',
             'timecreated' => 'privacy:metadata:operation:timecreated',
         ], 'privacy:metadata:operation');
+        $collection->add_database_table('local_crea_observation', [
+            'authorid' => 'privacy:metadata:observation:authorid',
+            'responsibleid' => 'privacy:metadata:observation:responsibleid',
+            'reviewerid' => 'privacy:metadata:observation:reviewerid',
+            'statement' => 'privacy:metadata:observation:statement',
+            'evidence' => 'privacy:metadata:observation:evidence',
+            'timemodified' => 'privacy:metadata:timemodified',
+        ], 'privacy:metadata:observation');
         $collection->add_subsystem_link('core_files', [], 'privacy:metadata:filearea');
         return $collection;
     }
@@ -485,6 +494,34 @@ class provider implements
                     'privacy:curricular',
                     'local_crea'
                 )]), (object)['curricular' => $data]);
+            }
+
+            $observations = $DB->get_records_select(
+                'local_crea_observation',
+                'authorid = :u1 OR responsibleid = :u2 OR reviewerid = :u3',
+                ['u1' => $userid, 'u2' => $userid, 'u3' => $userid],
+                'projectid ASC, number ASC'
+            );
+            $data = array_values(array_map(fn($o) => (object)[
+                'projectid' => (int)$o->projectid,
+                'number' => (int)$o->number,
+                'objecttype' => $o->objecttype,
+                'version' => (int)$o->version,
+                'category' => $o->category,
+                'severity' => $o->severity,
+                'statement' => $o->statement,
+                'evidence' => $o->evidence,
+                'authorid' => (int)$o->authorid,
+                'responsibleid' => (int)$o->responsibleid,
+                'reviewerid' => (int)$o->reviewerid,
+                'status' => $o->status,
+                'timecreated' => \core_privacy\local\request\transform::datetime($o->timecreated),
+            ], $observations));
+            if ($data) {
+                writer::with_context($context)->export_data(array_merge($base, [get_string(
+                    'privacy:observations',
+                    'local_crea'
+                )]), (object)['observations' => $data]);
             }
 
             $files = $DB->get_records('local_crea_file', ['userid' => $userid], 'id ASC');
