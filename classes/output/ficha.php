@@ -1344,9 +1344,10 @@ final class ficha {
             $str[$key] = get_string($key, $component);
         }
         $str = json_encode($str, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        $guard = page::guard_js();
         $page->requires->js_amd_inline(<<<JS
 require(['core/notification', 'core_form/modalform', 'core/toast', 'core/modal'], function(Notification, ModalForm, Toast, Modal) {
-    var S = {$str};
+{$guard}    var S = {$str};
     var root = document.querySelector('[data-region="local_crea-ficha"]');
     if (!root) {
         return;
@@ -1433,6 +1434,7 @@ require(['core/notification', 'core_form/modalform', 'core/toast', 'core/modal']
             saveButtonText: button.dataset.save || S[saves[button.dataset.action] || 'design_save'],
             returnFocus: button
         });
+        localCreaGuard(form);
         form.addEventListener(form.events.FORM_SUBMITTED, function(ev) {
             Toast.add(ev.detail.message);
             var before = window.location.href.split('#')[0];

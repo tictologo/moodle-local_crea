@@ -361,7 +361,7 @@ final class commitments_view implements \renderable, \templatable {
         $page->requires->js_amd_inline("
 require(['core/modal', 'core/fragment', 'core_form/modalform', 'core/toast', 'core/notification', 'core/str'],
 function(Modal, Fragment, ModalForm, Toast, Notification, Str) {
-    var forms = {
+" . page::guard_js() . "    var forms = {
         'local_crea-reschedule': ['local_crea\\\\form\\\\reschedule_general', 'schedule_reschedulebutton'],
         'local_crea-request': ['local_crea\\\\form\\\\request_general_date', 'schedule_requesttitle'],
         'local_crea-decide': ['local_crea\\\\form\\\\decide_general', 'schedule_decidetitle'],
@@ -388,6 +388,7 @@ function(Modal, Fragment, ModalForm, Toast, Notification, Str) {
             modalConfig: {title: Str.get_string(spec[1], 'local_crea'), large: true},
             returnFocus: button
         });
+        localCreaGuard(form);
         form.addEventListener(form.events.FORM_SUBMITTED, function(e) {
             Toast.add(e.detail.message);
             window.location.reload();

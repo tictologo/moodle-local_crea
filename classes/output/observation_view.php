@@ -53,6 +53,12 @@ final class observation_view {
     /** @var array<int, string> Full names by user id. */
     private array $names = [];
 
+    /** @var array<int, \stdClass[]> Histories of the listed observations, read in one query. */
+    private array $histories = [];
+
+    /** @var array<string, array|null> State of each observed object, read once per view (volume, S20-4). */
+    private array $states = [];
+
     /**
      * Constructor.
      *
@@ -147,7 +153,10 @@ final class observation_view {
      */
     public function rows(\moodle_url $base, ?string $objecttype = null, int $objectid = 0, string $show = ''): array {
         $rows = [];
-        foreach (obs::list((int)$this->project->id, $objecttype, $objectid) as $o) {
+        $list = obs::list((int)$this->project->id, $objecttype, $objectid);
+        $this->histories += obs::histories(array_map(fn($o) => (int)$o->id, $list));
+        foreach ($list as $o) {
+            $this->histories += [(int)$o->id => []];
             $rows[] = $this->row($o, $base, $show);
         }
         return $rows;
@@ -162,8 +171,8 @@ final class observation_view {
      * @return array
      */
     public function row(\stdClass $o, \moodle_url $base, string $show = ''): array {
-        $code = obs::code($o);
-        $state = obs::object_state($o);
+        $code = obs::code($o, (string)$this->project->code);
+        $state = $this->state($o);
         $cur = $state ? (int)$state['number'] : (int)$o->version;
         $role = obs::role((string)$o->category);
         $acts = [];
@@ -232,7 +241,7 @@ final class observation_view {
      */
     private function history(\stdClass $o): array {
         $rows = [];
-        foreach (obs::history($o) as $act) {
+        foreach ($this->histories[(int)$o->id] ?? obs::history($o) as $act) {
             $rows[] = [
                 'at' => validation_view::date((int)$act->timecreated),
                 'by' => $this->name((int)$act->userid) . ' · ' . get_string('func_' . $act->func, 'local_crea'),
@@ -264,10 +273,10 @@ final class observation_view {
                 continue;
             }
             if ($o->status === 'open') {
-                $open[] = obs::code($o);
+                $open[] = obs::code($o, (string)$this->project->code);
                 $who[$this->view->who_di() . ' ' . get_string('obs_attends', 'local_crea')] = true;
             } else {
-                $attended[] = obs::code($o);
+                $attended[] = obs::code($o, (string)$this->project->code);
                 $who[$this->view->who(obs::role((string)$o->category)) . ' ' . get_string('obs_verifies', 'local_crea')] = true;
             }
         }
@@ -320,15 +329,31 @@ final class observation_view {
             if ($o->severity !== 'blocking' || $o->status === 'verified') {
                 continue;
             }
-            $state = obs::object_state($o);
+            $state = $this->state($o);
             if (!$state) {
                 continue;
             }
             $out[] = ['title' => get_string('obs_attn', 'local_crea', (object)['obj' => $this->target_label($o),
-                'v' => (int)$state['number']]), 'detail' => obs::code($o) . ' · ' . get_string('obs_st_' . $o->status, 'local_crea')
+                'v' => (int)$state['number']]), 'detail' => obs::code($o, (string)$this->project->code) . ' · '
+                . get_string('obs_st_' . $o->status, 'local_crea')
                 . ' · ' . $o->statement, 'url' => $url($o)];
         }
         return $out;
+    }
+
+    /**
+     * State of the object an observation is on, read once for all its observations: the state of a module
+     * reads its whole content (S20-4).
+     *
+     * @param \stdClass $o
+     * @return array|null
+     */
+    private function state(\stdClass $o): ?array {
+        $key = $o->objecttype . ':' . (int)$o->objectid;
+        if (!array_key_exists($key, $this->states)) {
+            $this->states[$key] = obs::object_state($o);
+        }
+        return $this->states[$key];
     }
 
     /**

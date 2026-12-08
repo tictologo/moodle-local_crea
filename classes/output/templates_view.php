@@ -229,7 +229,7 @@ final class templates_view implements \renderable, \templatable {
         $page->requires->js_amd_inline("
 require(['core/modal', 'core_form/modalform', 'core/toast', 'core/notification', 'core/str'],
 function(Modal, ModalForm, Toast, Notification, Str) {
-    var root = document.querySelector('[data-region=\"local_crea-templates\"]');
+" . page::guard_js() . "    var root = document.querySelector('[data-region=\"local_crea-templates\"]');
     if (!root) {
         return;
     }
@@ -252,6 +252,7 @@ function(Modal, ModalForm, Toast, Notification, Str) {
                 saveButtonText: Str.get_string(spec[2], 'local_crea'),
                 returnFocus: button
             });
+            localCreaGuard(form);
             form.addEventListener(form.events.FORM_SUBMITTED, function(ev) {
                 Toast.add(ev.detail.message);
                 window.location.reload();

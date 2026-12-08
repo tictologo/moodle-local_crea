@@ -21,13 +21,13 @@
     identity of each module, the content it kept and where it went.
 
     Example context (json):
-    {"hasvers": true, "sver": 2, "panelurl": "https://example.com/s", "vers": [{"v": 1, "url": "https://example.com/copy.json",
+    {"hasvers": true, "sver": 2, "panelurl": "https://example.com/s", "vers": [{"v": 1, "url": "https://example.com/copy.json", "pdf": "https://example.com/copy.php?id=1",
      "line": "Reemplazada por EST-024-01 · aplicó Persona el 8/12/26", "mods": [{"n": "1 · Fundamentos · 48 h",
      "id": "MOD-0A1B2C3D", "c": "Lección 1", "dest": "Módulo 2"}]}]}
 }}
 <div class="local-crea-structure" id="local-crea-structhist">
 <p class="local-crea-small">{{#str}} struct_hist_current, local_crea, {{sver}} {{/str}}</p>
-{{#vers}}<section class="mb-3"><h3 class="local-crea-h3m">{{#str}} struct_hist_v, local_crea, {{v}} {{/str}}</h3><p class="local-crea-small">{{line}}{{#url}} · <a href="{{url}}">{{#str}} struct_hist_copy, local_crea {{/str}}</a>{{/url}}</p>
+{{#vers}}<section class="mb-3"><h3 class="local-crea-h3m">{{#str}} struct_hist_v, local_crea, {{v}} {{/str}}</h3><p class="local-crea-small">{{line}}{{#pdf}} · <a href="{{pdf}}">{{#str}} struct_hist_pdf, local_crea {{/str}}</a>{{/pdf}}{{#url}} · <a href="{{url}}">{{#str}} struct_hist_copy, local_crea {{/str}}</a>{{/url}}</p>
 <div class="table-responsive"><table class="table local-crea-stack">
 <thead><tr><th scope="col">{{#str}} struct_c_before, local_crea {{/str}}</th><th scope="col">{{#str}} struct_c_id, local_crea {{/str}}</th><th scope="col">{{#str}} struct_c_kept, local_crea {{/str}}</th><th scope="col">{{#str}} struct_c_dest, local_crea {{/str}}</th></tr></thead>
 <tbody>{{#mods}}<tr><td>{{n}}</td><td><code>{{id}}</code></td><td>{{c}}</td><td>{{dest}}</td></tr>{{/mods}}</tbody>

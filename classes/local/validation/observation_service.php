@@ -331,7 +331,12 @@ final class observation_service {
             $params + ['objecttype' => $objecttype, 'objectid' => $objectid],
             'obsnumber ASC'
         );
-        return array_values(array_map([self::class, 'code'], $rows));
+        if (!$rows) {
+            return [];
+        }
+        // The code of the project, read once for all of them (volume, S20-4).
+        $code = (string)$DB->get_field('local_crea_project', 'code', ['id' => (int)reset($rows)->projectid]);
+        return array_values(array_map(fn($o) => self::code($o, $code), $rows));
     }
 
     /**
@@ -362,25 +367,48 @@ final class observation_service {
      * @return \stdClass[] Acts.
      */
     public static function history(\stdClass $obs): array {
+        return self::histories([(int)$obs->id])[(int)$obs->id] ?? [];
+    }
+
+    /**
+     * Insert-only histories of several observations in one query (volume, S20-4).
+     *
+     * @param int[] $ids Observation ids.
+     * @return array<int, \stdClass[]> Acts of each observation, oldest first.
+     */
+    public static function histories(array $ids): array {
         global $DB;
-        return array_values($DB->get_records_select(
-            'local_crea_act',
-            "objecttype = 'observation' AND objectid = :id AND action IN ('observe', 'attend', 'verify', 'reopen', 'remap')",
-            ['id' => $obs->id],
-            'id ASC'
-        ));
+        if (!$ids) {
+            return [];
+        }
+        [$in, $params] = $DB->get_in_or_equal(array_values(array_unique($ids)), SQL_PARAMS_NAMED);
+        $out = [];
+        foreach (
+            $DB->get_records_select(
+                'local_crea_act',
+                "objecttype = 'observation' AND objectid {$in}
+                    AND action IN ('observe', 'attend', 'verify', 'reopen', 'remap')",
+                $params,
+                'id ASC'
+            ) as $act
+        ) {
+            $out[(int)$act->objectid][] = $act;
+        }
+        return $out;
     }
 
     /**
      * Code of an observation as P6 shows it: OBS-024-001 (the digits of the code of the project).
      *
      * @param \stdClass $obs
+     * @param string|null $projectcode Code of its project when the caller already has it.
      * @return string
      */
-    public static function code(\stdClass $obs): string {
+    public static function code(\stdClass $obs, ?string $projectcode = null): string {
         global $DB;
         $pid = (int)$obs->projectid;
-        $digits = preg_replace('/[^0-9]/', '', (string)$DB->get_field('local_crea_project', 'code', ['id' => $pid]));
+        $projectcode = $projectcode ?? (string)$DB->get_field('local_crea_project', 'code', ['id' => $pid]);
+        $digits = preg_replace('/[^0-9]/', '', $projectcode);
         $code = str_pad($digits !== '' ? $digits : (string)$pid, 3, '0', STR_PAD_LEFT);
         return 'OBS-' . $code . '-' . str_pad((string)$obs->obsnumber, 3, '0', STR_PAD_LEFT);
     }

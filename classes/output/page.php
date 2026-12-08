@@ -78,6 +78,78 @@ final class page {
     }
 
     /**
+     * Script that keeps a modal form from losing typed text silently (RN-030, PA-X-006A): once the person has
+     * typed or changed a field, closing the dialogue with Cancel, the close button or Escape asks before
+     * discarding; a successful save closes it as usual. A failed save (expired session, lost connection) keeps
+     * the dialogue open with the text, as core_form/modalform does.
+     *
+     * The result defines the function «localCreaGuard(form)», to call right after «new ModalForm(...)». The page
+     * also keeps the session alive while it is open, so a long edit does not expire under the person (HU-X-006).
+     *
+     * @return string JavaScript for a js_amd_inline() block.
+     */
+    public static function guard_js(): string {
+        static $alive = false;
+        if (!$alive) {
+            \core\session\manager::keepalive();
+            $alive = true;
+        }
+        $str = json_encode([
+            'title' => get_string('guard_title', 'local_crea'),
+            'body' => get_string('guard_body', 'local_crea'),
+            'discard' => get_string('guard_discard', 'local_crea'),
+        ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        return <<<JS
+var localCreaGuard = function(form) {
+    var G = {$str};
+    form.addEventListener(form.events.LOADED, function() {
+        var modal = form.modal;
+        var dirty = false;
+        var asking = false;
+        var mark = function(e) {
+            if (e.target && e.target.closest && e.target.closest('form')) {
+                dirty = true;
+            }
+        };
+        modal.getRoot()[0].addEventListener('input', mark);
+        modal.getRoot()[0].addEventListener('change', mark);
+        form.addEventListener(form.events.FORM_SUBMITTED, function() {
+            dirty = false;
+        });
+        // Cancel, the close button and Escape all end in hide() or, for a modal form, destroy() (removeOnClose).
+        var guard = function(close) {
+            return function() {
+                if (!dirty) {
+                    return close();
+                }
+                if (asking) {
+                    return null;
+                }
+                asking = true;
+                require(['core/notification'], function(Notification) {
+                    Notification.saveCancelPromise(G.title, G.body, G.discard).then(function() {
+                        asking = false;
+                        dirty = false;
+                        close();
+                        return null;
+                    }).catch(function() {
+                        asking = false;
+                        return null;
+                    });
+                });
+                return null;
+            };
+        };
+        modal.hide = guard(modal.hide.bind(modal));
+        modal.destroy = guard(modal.destroy.bind(modal));
+    });
+    return form;
+};
+
+JS;
+    }
+
+    /**
      * Require the page script once.
      *
      * @param \moodle_page $page
@@ -88,9 +160,10 @@ final class page {
         $startform = json_encode(\local_crea\form\start_form::class);
         $starttitle = json_encode(get_string('start_title', 'local_crea'));
         $startbutton = json_encode(get_string('start_confirm', 'local_crea'));
+        $guard = self::guard_js();
         $page->requires->js_amd_inline(<<<JS
 require(['core_form/modalform', 'core/modal', 'core/notification', 'core/toast'], function(ModalForm, Modal, Notification, Toast) {
-    var root = document.querySelector('[data-region="local_crea-centre"]');
+{$guard}    var root = document.querySelector('[data-region="local_crea-centre"]');
     if (!root) {
         return;
     }
@@ -103,6 +176,7 @@ require(['core_form/modalform', 'core/modal', 'core/notification', 'core/toast']
             args: args,
             returnFocus: button
         });
+        localCreaGuard(form);
         form.addEventListener('click', function(e) {
             var target = e.target.closest('[data-wizaction]');
             var hidden = form.getFormNode() ? form.getFormNode().querySelector('input[name="wizaction"]') : null;
@@ -138,6 +212,7 @@ require(['core_form/modalform', 'core/modal', 'core/notification', 'core/toast']
             saveButtonText: {$startbutton},
             returnFocus: button
         });
+        localCreaGuard(form);
         form.addEventListener(form.events.FORM_SUBMITTED, function(e) {
             Toast.add(e.detail.message);
             window.location.href = e.detail.url;

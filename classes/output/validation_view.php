@@ -447,6 +447,9 @@ final class validation_view {
                     '/',
                     $entry['file']->filename
                 )->out(false) : '',
+                // DT-2: the PDF is generated at download from the same fixed copy (S16-6).
+                'pdf' => $entry['file'] ? (new \moodle_url('/local/crea/copy.php', ['id' => (int)$entry['file']->id]))->out(false)
+                    : '',
                 'st' => get_string($st, 'local_crea'),
                 'cls' => $cls,
             ];
