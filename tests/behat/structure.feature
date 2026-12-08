@@ -101,3 +101,37 @@ Feature: Change of course structure with content
     And I click on "Record decision" "button" in the ".modal-dialog" "css_element"
     Then I should see "Authorised" in the ".local-crea-structure" "css_element"
     And I should see "Autorizada con condiciones ficticias."
+
+  @pa_c03_009 @javascript
+  Scenario: The ID proposes a new order in its dialogue (PA-C03-009A)
+    When I log in as "laura"
+    And I am on the "VIR-024" "local_crea > project" page
+    And I click on "Course structure" "link" in the ".local-crea-pacts" "css_element"
+    And I click on "Propose change of structure" "button"
+    And I set the field "position0" to "2"
+    And I set the field "position1" to "1"
+    And I set the field "Reason and support in the adopted curricular version" to "Orden ficticio de la versión adoptada."
+    And I set the field "Inventory and treatment of content, resources, observations and Moodle associations" to "Inventario ficticio."
+    And I set the field "Impact on commitments and availability; say whether it needs a separate rescheduling" to "Sin impacto ficticio."
+    And I set the field "The retired content will stay in the previous record; Moodle associations are kept until their express check." to "1"
+    And I click on "Send to the designated supervisor" "button" in the ".modal-dialog" "css_element"
+    Then I should see "Pending decision" in the ".local-crea-structure" "css_element"
+    And "Propose change of structure" "button" should not exist
+
+  @pa_c03_009 @javascript
+  Scenario: The ID applies the authorised change and records the check in their dialogues (PA-C03-009A)
+    Given the following "local_crea > structure requests" exist:
+      | project | status     |
+      | VIR-024 | authorized |
+    When I log in as "laura"
+    And I am on the "VIR-024" "local_crea > project" page
+    And I click on "Course structure" "link" in the ".local-crea-pacts" "css_element"
+    And I click on "Apply authorised structure" "button"
+    And I set the field "Record of the application and treatment of the retired content" to "Constancia ficticia."
+    And I click on "Apply" "button" in the ".modal-dialog" "css_element"
+    Then I should see "Structure in force: version 2."
+    And I click on "Record check of associations" "button"
+    And I set the field "Later inventory, associations verified and discrepancies solved" to "Comprobación ficticia."
+    And I set the field "I checked contents, resources, activities, seed associations and the treatment of the retired elements. No discrepancy is left unsolved." to "1"
+    And I click on "Record check" "button" in the ".modal-dialog" "css_element"
+    And I should not see "General impediment"

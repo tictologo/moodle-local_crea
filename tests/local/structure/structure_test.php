@@ -343,8 +343,9 @@ final class structure_test extends \advanced_testcase {
         $this->as('di');
         $request3 = structure_service::apply($id, $this->rev(), (int)$request3->id, 'Constancia ficticia.');
         $this->assertSame('reformulate', $request3->status);
-        // The copy of every module cites the source, so the new source already makes the proposal outdated.
-        $this->assertCount(3, structure_service::payload($request3)['changed']);
+        // The modules only depend on their own objective (Codex S16–S18 H3): none changed, the total did.
+        $this->assertSame([], structure_service::payload($request3)['changed']);
+        $this->assertSame(15000, structure_service::payload($request3)['lapsedtotal']);
         $this->assertSame(1, structure_service::version($id));
     }
 
@@ -426,6 +427,88 @@ final class structure_test extends \advanced_testcase {
         $this->assertSame(2, structure_service::version($id));
         // A request of another project is never found.
         $this->assert_denied(fn() => structure_service::check((int)$this->f->otherproject->id, 0, (int)$request->id, 'C.'));
+    }
+
+    /**
+     * Boundaries of the change of structure (Codex S16–S18 H6 and H9): a damaged curricular source is never replaced
+     * by the sum of the modules; a suspended project admits none of the four acts; a former DI now supervisor never
+     * decides; a request is never found from another project where the same people have authority.
+     *
+     * Criterios: PA-C03-009B.
+     *
+     * @covers \local_crea\local\structure\structure_service::total
+     * @covers \local_crea\local\structure\structure_service::propose
+     * @covers \local_crea\local\structure\structure_service::decide
+     * @covers \local_crea\local\structure\structure_service::apply
+     * @covers \local_crea\local\structure\structure_service::check
+     */
+    public function test_boundaries(): void {
+        global $DB;
+        $id = (int)$this->f->project->id;
+        $crea = $this->getDataGenerator()->get_plugin_generator('local_crea');
+
+        // Another project of the same scope, in development, with the same DI and supervisor.
+        $other = $crea->create_project(['scopeid' => $this->f->scopea->id, 'code' => 'VIR-040', 'status' => 'development',
+            'title' => 'Otro proyecto ficticio']);
+        foreach (['di', 'supervisor'] as $func) {
+            $crea->create_assignment(['projectid' => $other->id, 'userid' => $this->f->users[$func]->id, 'func' => $func]);
+        }
+        $otherrev = fn() => (int)$DB->get_field('local_crea_project', 'revision', ['id' => $other->id]);
+        $request = $this->propose();
+        $this->as('supervisor');
+        $this->assert_denied(fn() => structure_service::decide((int)$other->id, $otherrev(), (int)$request->id, true, 'M.'));
+        structure_service::decide($id, $this->rev(), (int)$request->id, true, 'Autorizada (ficticia).');
+        $this->as('di');
+        $this->assert_denied(fn() => structure_service::apply((int)$other->id, $otherrev(), (int)$request->id, 'C.'));
+
+        // Suspended: nothing is applied, checked or proposed (deciding is covered with the validations).
+        $DB->set_field('local_crea_project', 'mgmtstate', 'suspended', ['id' => $id]);
+        $this->assert_denied(fn() => structure_service::apply($id, $this->rev(), (int)$request->id, 'C.'));
+        $this->assert_denied(fn() => structure_service::propose($id, $this->rev(), $this->rows(), 'M', 'I', 'C'));
+        $DB->set_field('local_crea_project', 'mgmtstate', 'active', ['id' => $id]);
+        structure_service::apply($id, $this->rev(), (int)$request->id, 'Constancia ficticia.');
+        $DB->set_field('local_crea_project', 'mgmtstate', 'suspended', ['id' => $id]);
+        $this->assert_denied(fn() => structure_service::check($id, $this->rev(), (int)$request->id, 'C.'));
+        $DB->set_field('local_crea_project', 'mgmtstate', 'active', ['id' => $id]);
+        structure_service::check($id, $this->rev(), (int)$request->id, 'Comprobado (ficticio).');
+
+        // The supervisor was DI of this project in the past: never decides a structure (RN-003).
+        $this->as('di');
+        $swap = [];
+        foreach (module_service::modules($id) as $i => $m) {
+            $swap[] = ['origin' => $m->uuid, 'title' => $m->title, 'hours' => (int)$m->hours,
+                'position' => $i === 0 ? 2 : ($i === 1 ? 1 : $i + 1), 'retire' => false];
+        }
+        $second = structure_service::propose(
+            $id,
+            $this->rev(),
+            $swap,
+            'Motivo ficticio.',
+            'Inventario ficticio.',
+            'Impacto ficticio.'
+        );
+        $crea->create_assignment(['projectid' => $id, 'userid' => $this->f->users['supervisor']->id, 'func' => 'di',
+            'timestart' => time() - 30 * DAYSECS, 'timeend' => time() - 20 * DAYSECS]);
+        $this->as('supervisor');
+        $this->assert_denied(fn() => structure_service::decide($id, $this->rev(), (int)$second->id, true, 'M.'));
+        $DB->delete_records('local_crea_assignment', ['projectid' => $id, 'userid' => $this->f->users['supervisor']->id,
+            'func' => 'di']);
+
+        // A damaged source: nothing is authorised nor proposed with a substitute total; a rejection stays possible.
+        $curricular = \local_crea\local\curricular\curricular_service::adopted($id);
+        $DB->set_field('local_crea_curricular', 'snapshot', '{"altered":true}', ['id' => $curricular->id]);
+        $this->assert_rule('sourcedamaged', fn() => structure_service::total($id));
+        $this->assert_rule('sourcedamaged', fn() => structure_service::decide(
+            $id,
+            $this->rev(),
+            (int)$second->id,
+            true,
+            'Autorizada (ficticia).'
+        ));
+        $rejected = structure_service::decide($id, $this->rev(), (int)$second->id, false, 'Rechazada (ficticia).');
+        $this->assertSame('rejected', $rejected->status);
+        $this->as('di');
+        $this->assert_rule('sourcedamaged', fn() => structure_service::propose($id, $this->rev(), $swap, 'M', 'I', 'C'));
     }
 
     /**

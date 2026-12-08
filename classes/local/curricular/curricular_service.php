@@ -26,6 +26,7 @@ use local_crea\local\project\project_guard;
 use local_crea\local\syllabus\gateway;
 use local_crea\local\syllabus\package_copy;
 use local_crea\local\template\template_service;
+use local_crea\local\validation\validation_service as val;
 
 /**
  * Curricular source of a project (C02, RF-C02-001, RF-C02-002, UI-C02-001, DT-1).
@@ -369,6 +370,8 @@ final class curricular_service {
                 self::insert_objectives($row, self::manual_objectives($fields));
                 if (!$previous) {
                     self::fix_template($project, $grant, $template, $row);
+                } else {
+                    val::keep($grant, (int)$project->id, $actid, 'source');
                 }
                 return $row;
             }
@@ -528,6 +531,8 @@ final class curricular_service {
                 self::insert_objectives($row, self::package_objectives($copy->to_array()));
                 if (!$previous) {
                     self::fix_template($project, $grant, $template, $row);
+                } else {
+                    val::keep($grant, (int)$project->id, $actid, 'source');
                 }
                 return $row;
             }
@@ -613,7 +618,7 @@ final class curricular_service {
                 $row->timemodified = $now;
                 $impact = self::supersede($previous, $row, self::model_of_fields($fields), 'correction');
                 $row->id = (int)$DB->insert_record('local_crea_curricular', $row);
-                act_log::record($grant->act_fields() + [
+                $actid = act_log::record($grant->act_fields() + [
                     'objecttype' => 'curricular',
                     'objectid' => (int)$row->id,
                     'objectversion' => (int)$row->version,
@@ -624,6 +629,7 @@ final class curricular_service {
                         'fileid' => (int)$row->fileid] + $impact,
                 ]);
                 self::insert_objectives($row, self::manual_objectives($fields));
+                val::keep($grant, (int)$project->id, $actid, 'source');
                 return $row;
             }
         );
@@ -753,7 +759,7 @@ final class curricular_service {
                 }
                 $template = self::adoptable_template($templateid);
                 $DB->set_field('local_crea_project', 'templateid', (int)$template->id, ['id' => $project->id]);
-                act_log::record($grant->act_fields() + [
+                $actid = act_log::record($grant->act_fields() + [
                     'objecttype' => 'template',
                     'objectid' => (int)$template->id,
                     'objectversion' => (int)$template->version,
@@ -765,6 +771,7 @@ final class curricular_service {
                         'family' => (string)$template->familyidnumber, 'version' => (int)$template->version,
                         'sha256' => (string)$template->sha256, 'scope' => $scope],
                 ]);
+                val::keep($grant, (int)$project->id, $actid, 'template');
             }
         );
         return $expectedrevision + 1;

@@ -564,7 +564,7 @@
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="projectid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="uuid" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false" COMMENT="Stable identity: navigating never creates another observation."/>
-        <FIELD NAME="number" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="1, 2, 3... per project: OBS-code-001 (P6)."/>
+        <FIELD NAME="obsnumber" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="1, 2, 3... per project: OBS-code-001 (P6). Not number: reserved word in Oracle."/>
         <FIELD NAME="objecttype" TYPE="char" LENGTH="30" NOTNULL="true" SEQUENCE="false" COMMENT="Versioned object observed: module or component."/>
         <FIELD NAME="objectid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="itemtype" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="activity or page inside the module, or null for the whole object."/>
@@ -592,7 +592,7 @@
       </KEYS>
       <INDEXES>
         <INDEX NAME="uuid" UNIQUE="true" FIELDS="uuid"/>
-        <INDEX NAME="projectid_number" UNIQUE="true" FIELDS="projectid, number"/>
+        <INDEX NAME="projectid_obsnumber" UNIQUE="true" FIELDS="projectid, obsnumber"/>
         <INDEX NAME="projectid_status" UNIQUE="false" FIELDS="projectid, status"/>
         <INDEX NAME="objecttype_objectid" UNIQUE="false" FIELDS="objecttype, objectid"/>
       </INDEXES>

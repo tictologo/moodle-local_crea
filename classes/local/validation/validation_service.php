@@ -106,17 +106,79 @@ final class validation_service {
                     'contributions' => activity_service::contributions((int)$a->id)];
             }
         }
-        $adopted = cur::adopted((int)$module->projectid);
+        $uuids = [];
+        foreach ($activities as $a) {
+            $uuids[] = $a['uuid'];
+        }
         return [
             // The position is part of the module: a change of structure that moves it asks for a new review (S18-4).
             'module' => ['uuid' => $module->uuid, 'objective' => (string)$module->objectiveuuid,
                 'position' => (int)$module->sortorder, 'title' => (string)$module->title, 'typology' => (string)$module->typology,
                 'hours' => $module->hours !== null ? (int)$module->hours : null],
             'activities' => $activities,
-            'needs' => array_map([self::class, 'need_data'], self::module_needs((int)$module->id)),
-            'source' => $adopted ? ['version' => (int)$adopted->version, 'sha256' => (string)$adopted->sha256] : null,
-            'template' => (int)$DB->get_field('local_crea_project', 'templateid', ['id' => $module->projectid]),
+            'needs' => array_map(fn($n) => self::need_data($n, $uuids), self::module_needs((int)$module->id)),
+            // Only what the module depends on: its own objective in the adopted source and the template that
+            // governs it. Another objective of a new source, or a template adopted only for the presentation or
+            // the guide, leaves its copy current (S10-3, S10-5; Codex S16–S18 H3).
+            'source' => self::objective_data((int)$module->projectid, (string)$module->objectiveuuid),
+            'template' => self::template_data((int)$module->projectid, 'all'),
         ];
+    }
+
+    /**
+     * The objective of the adopted source a copy depends on, as the source states it (Codex S16–S18 H2/H3): its
+     * statement, title, cognitive level, hours and themes. Null when the adopted source no longer has it.
+     *
+     * @param int $projectid
+     * @param string $uuid
+     * @return array|null
+     */
+    public static function objective_data(int $projectid, string $uuid): ?array {
+        global $DB;
+
+        $adopted = cur::adopted($projectid);
+        $objective = $adopted ? $DB->get_record('local_crea_objective', ['curricularid' => $adopted->id, 'uuid' => $uuid])
+            : false;
+        if (!$objective) {
+            return null;
+        }
+        return ['uuid' => $uuid, 'essential' => (bool)$objective->essential, 'statement' => (string)$objective->statement,
+            'title' => (string)$objective->title, 'cognitive' => (string)$objective->cognitive,
+            'hours' => $objective->hours !== null ? (int)$objective->hours : null,
+            'themes' => $objective->themes ? (array)json_decode((string)$objective->themes, true) : []];
+    }
+
+    /**
+     * The template version that governs a part of the project (Codex S16–S18 H2/H3): the last one adopted with
+     * a scope that covers it (`all`, or the scope of the component), or the one fixed with the source.
+     *
+     * @param int $projectid
+     * @param string $scope presentation, guide or all.
+     * @return array|null id, family and version of the template.
+     */
+    public static function template_data(int $projectid, string $scope): ?array {
+        global $DB;
+
+        $acts = $DB->get_records(
+            'local_crea_act',
+            ['projectid' => $projectid, 'objecttype' => 'template', 'action' => 'adopt_template'],
+            'id DESC'
+        );
+        $id = 0;
+        foreach ($acts as $act) {
+            $payload = json_decode((string)$act->payload, true) ?: [];
+            $covers = (string)($payload['scope'] ?? 'all');
+            if ($covers === 'all' || $covers === $scope) {
+                $id = (int)($payload['after'] ?? $act->objectid);
+                break;
+            }
+        }
+        if (!$id) {
+            $id = (int)$DB->get_field('local_crea_project', 'templateid', ['id' => $projectid]);
+        }
+        $template = $id ? $DB->get_record('local_crea_template', ['id' => $id], 'id, familyidnumber, version') : false;
+        return $template ? ['id' => (int)$template->id, 'family' => (string)$template->familyidnumber,
+            'version' => (int)$template->version] : null;
     }
 
     /**
@@ -138,11 +200,14 @@ final class validation_service {
                 fn($n) => [$n->uuid, (string)$n->title, (string)$n->typology],
                 transversal_service::resources($projectid, 'presentation')
             );
+            $content['template'] = self::template_data($projectid, 'presentation');
         } else if ($kind === 'guide') {
             $content['orientation'] = transversal_service::orientation($projectid);
+            $content['template'] = self::template_data($projectid, 'guide');
         } else {
+            // The matrix shows each objective with its statement: a new wording asks for a new review (H2).
             $content['objectives'] = array_map(
-                fn($o) => ['uuid' => $o['uuid'], 'essential' => (bool)$o['essential']],
+                fn($o) => ['uuid' => $o['uuid'], 'essential' => (bool)$o['essential'], 'statement' => (string)$o['statement']],
                 evaluation_service::objectives($projectid)
             );
         }
@@ -161,7 +226,9 @@ final class validation_service {
                     }
                 }
             }
-            $content['route'][] = ['module' => $entry['module']['key'], 'items' => $items];
+            // The name of the module is shown in the presentation, the guide and the matrix (Codex S16–S18 H2).
+            $content['route'][] = ['module' => $entry['module']['key'], 'title' => (string)$entry['module']['title'],
+                'items' => $items];
         }
         return $content;
     }
@@ -180,12 +247,23 @@ final class validation_service {
      * Fields of a need that a copy fixes: never its status, which the approval changes.
      *
      * @param \stdClass $need
+     * @param string[] $activities UUIDs of the activities of its module.
      * @return array
      */
-    private static function need_data(\stdClass $need): array {
-        return ['uuid' => $need->uuid, 'title' => (string)$need->title, 'intention' => (string)$need->intention,
+    private static function need_data(\stdClass $need, array $activities = []): array {
+        global $DB;
+
+        $data = ['uuid' => $need->uuid, 'title' => (string)$need->title, 'intention' => (string)$need->intention,
             'typology' => (string)$need->typology, 'origin' => (string)$need->origin,
             'characterization' => (string)$need->characterization];
+        if ($need->moduleid !== null) {
+            // The activity that uses it, by its stable identity and only if it is an activity of the same module
+            // (Codex S16–S18 H4). Null when it is not tied to one.
+            $uuid = !empty($need->activityid) ? (string)$DB->get_field('local_crea_activity', 'uuid', ['id' => $need->activityid,
+                'moduleid' => $need->moduleid]) : '';
+            $data['activity'] = $uuid !== '' && in_array($uuid, $activities, true) ? $uuid : null;
+        }
+        return $data;
     }
 
     /**
@@ -215,6 +293,8 @@ final class validation_service {
         $sha = hash('sha256', canonical_json::encode($content));
         $version = $objectid > 0 ? snapshot::current($objecttype, $objectid) : null;
         $changed = !$version || !hash_equals((string)$version->sha256, $sha);
+        // A fixed copy whose JSON no longer matches its fingerprint is damaged, not changed (Codex S16–S18 H1).
+        $damaged = $version && !hash_equals((string)$version->sha256, hash('sha256', (string)$version->snapshot));
         $conf = [];
         $previous = [];
         if ($version) {
@@ -254,6 +334,7 @@ final class validation_service {
             'version' => $version,
             'sha256' => $sha,
             'changed' => $changed,
+            'damaged' => $damaged,
             'number' => !$version ? 1 : ((int)$version->version + ($changed ? 1 : 0)),
             'status' => $status,
             'conf' => $conf,
@@ -428,7 +509,7 @@ final class validation_service {
         string $note = ''
     ): array {
         $action = self::action($role);
-        return project_guard::write(
+        return self::alerting($projectid, fn() => project_guard::write(
             $action,
             $projectid,
             $expectedrevision,
@@ -448,7 +529,7 @@ final class validation_service {
                 self::check_decidable($state, $role, self::blocks('module', (int)$module->id));
                 return self::conform($grant, $version, $role, $note, ['module' => $module->uuid]);
             }
-        );
+        ));
     }
 
     /**
@@ -474,7 +555,7 @@ final class validation_service {
             throw new rule_exception('componentunknown');
         }
         $action = self::action($role);
-        return project_guard::write(
+        return self::alerting($projectid, fn() => project_guard::write(
             $action,
             $projectid,
             $expectedrevision,
@@ -502,7 +583,7 @@ final class validation_service {
                 }
                 return self::conform($grant, $version, $role, $note, ['component' => $kind]);
             }
-        );
+        ));
     }
 
     /**
@@ -524,7 +605,7 @@ final class validation_service {
         string $note = ''
     ): array {
         $action = self::action($role);
-        return project_guard::write(
+        return self::alerting($projectid, fn() => project_guard::write(
             $action,
             $projectid,
             $expectedrevision,
@@ -541,7 +622,7 @@ final class validation_service {
                 $version = $state['changed'] ? snapshot::present($grant, 'need', (int)$need->id, $content) : $state['version'];
                 return self::conform($grant, $version, $role, $note, ['need' => $need->uuid]);
             }
-        );
+        ));
     }
 
     /**
@@ -569,7 +650,7 @@ final class validation_service {
         string $note = ''
     ): array {
         $action = self::action($role);
-        return project_guard::write(
+        return self::alerting($projectid, fn() => project_guard::write(
             $action,
             $projectid,
             $expectedrevision,
@@ -583,6 +664,7 @@ final class validation_service {
                     throw new \local_crea\local\access\access_denied();
                 }
                 self::check_decidable(self::module_state($module), $role, self::blocks('module', (int)$module->id));
+                self::intact($version);
                 if (observation_service::role((string)($observation['category'] ?? '')) !== $role) {
                     throw new rule_exception('obscategory');
                 }
@@ -609,7 +691,7 @@ final class validation_service {
                 return ['version' => $DB->get_record('local_crea_version', ['id' => $version->id], '*', MUST_EXIST),
                     'observation' => $obs, 'actid' => $actid];
             }
-        );
+        ));
     }
 
     /**
@@ -670,6 +752,8 @@ final class validation_service {
             return null;
         }
         $previous = $before['version'];
+        // Conformities are only carried from an intact copy (Codex S16–S18 H1).
+        self::intact($previous);
         $content = self::module_content($module);
         if (!self::only_changed(snapshot::content($previous), $content, self::WORDING)) {
             // Editorial is only wording, checked on the content and not only on the fields the caller compared.
@@ -797,6 +881,8 @@ final class validation_service {
      * @param string $class Change class that allows it.
      */
     private static function carry(grant $grant, \stdClass $version, string $role, \stdClass $act, string $class): void {
+        // The conformity keeps its author through any chain of carries: the DI only carries it (Codex S16–S18 H5).
+        $root = self::root($act);
         act_log::record($grant->act_fields() + [
             'objecttype' => 'version',
             'objectid' => (int)$version->id,
@@ -805,7 +891,7 @@ final class validation_service {
             'result' => $role,
             'reason' => (string)$act->reason,
             'payload' => ['from' => (int)$act->id, 'fromversion' => (int)$act->objectid, 'class' => $class,
-                'by' => (int)$act->userid, 'sha256' => $version->sha256],
+                'by' => (int)$root->userid, 'root' => (int)$root->id, 'sha256' => $version->sha256],
         ]);
     }
 
@@ -948,6 +1034,9 @@ final class validation_service {
         if ($state['changed']) {
             throw new rule_exception('versionsuperseded');
         }
+        if ($state['damaged']) {
+            throw new rule_exception('copydamaged', (object)['version' => (int)$state['version']->id]);
+        }
         if ($state['status'] === 'approved') {
             throw new rule_exception('versionapproved');
         }
@@ -967,6 +1056,9 @@ final class validation_service {
      * @param string[] $blocks
      */
     private static function check_fixable(array $state, string $role, array $blocks): void {
+        if (!$state['changed'] && $state['damaged']) {
+            throw new rule_exception('copydamaged', (object)['version' => (int)$state['version']->id]);
+        }
         if (!$state['changed'] && isset($state['conf'][$role])) {
             throw new rule_exception('conformitygiven');
         }
@@ -992,6 +1084,7 @@ final class validation_service {
         if (\core_text::strlen($note) > 2000) {
             throw new rule_exception('notetoolong');
         }
+        self::intact($version);
         $actid = act_log::record($grant->act_fields() + [
             'objecttype' => 'version',
             'objectid' => (int)$version->id,
@@ -1019,6 +1112,7 @@ final class validation_service {
     private static function approve(grant $grant, \stdClass $version, int $lastact): ?array {
         global $DB;
 
+        self::intact($version);
         $acts = $DB->get_records_select(
             'local_crea_act',
             "objecttype = 'version' AND objectid = :id AND action IN ('conform', 'carry')",
@@ -1055,6 +1149,139 @@ final class validation_service {
         ]);
         $DB->set_field('local_crea_version', 'status', 'approved', ['id' => $version->id]);
         return ['needs' => $needs];
+    }
+
+    /**
+     * After an adoption of a curricular source or a template, record on each current copy that it is still the
+     * one in force, with an explicit link to the adoption (Codex S16–S18 H3, question 1 approved by Alejandro):
+     * its conformities stay because what it depends on did not change, not by omission. A copy whose dependencies
+     * changed gets nothing and is reviewed again. Called inside the guarded write of the adoption.
+     *
+     * @param grant $grant Grant of the adoption.
+     * @param int $projectid
+     * @param int $actid The act of the adoption.
+     * @param string $cause source or template.
+     * @return int[] Ids of the versions kept.
+     */
+    public static function keep(grant $grant, int $projectid, int $actid, string $cause): array {
+        global $DB;
+
+        $states = [];
+        foreach ($DB->get_records('local_crea_module', ['projectid' => $projectid, 'status' => 'active'], 'sortorder, id') as $m) {
+            $states[] = self::module_state($m);
+        }
+        foreach (self::COMPONENTS as $kind) {
+            if (self::component_id($projectid, $kind)) {
+                $states[] = self::component_state($projectid, $kind);
+            }
+        }
+        $needs = $DB->get_records_select('local_crea_need', 'projectid = :p AND moduleid IS NULL', ['p' => $projectid], 'id');
+        foreach ($needs as $need) {
+            $states[] = self::need_state($need);
+        }
+        $kept = [];
+        foreach ($states as $state) {
+            $version = $state['version'];
+            if (!$version || $state['changed'] || $version->status === 'superseded') {
+                continue;
+            }
+            act_log::record($grant->act_fields() + [
+                'objecttype' => 'version',
+                'objectid' => (int)$version->id,
+                'objectversion' => (int)$version->version,
+                'action' => 'keep',
+                'result' => $cause,
+                'payload' => ['adoption' => $actid, 'type' => (string)$version->objecttype, 'sha256' => $version->sha256,
+                    'conformities' => array_map(fn($a) => (int)$a->id, $state['conf'])],
+            ]);
+            $kept[] = (int)$version->id;
+        }
+        return $kept;
+    }
+
+    /**
+     * The conformity a carry comes from, following the chain of carries back to the act «conform» (Codex
+     * S16–S18 H5). Older carries that cite another carry are resolved too; acts are never edited.
+     *
+     * @param \stdClass $act A conform or carry act.
+     * @return \stdClass The original act «conform» (the act itself when it is one, or when the chain is broken).
+     */
+    public static function root(\stdClass $act): \stdClass {
+        global $DB;
+
+        $seen = [];
+        while ($act->action === 'carry' && !isset($seen[(int)$act->id])) {
+            $seen[(int)$act->id] = true;
+            $payload = json_decode((string)$act->payload, true) ?: [];
+            $from = isset($payload['root']) ? (int)$payload['root'] : (int)($payload['from'] ?? 0);
+            $next = $from ? $DB->get_record('local_crea_act', ['id' => $from, 'projectid' => $act->projectid]) : false;
+            if (!$next || !in_array($next->action, ['conform', 'carry'], true)) {
+                break;
+            }
+            $act = $next;
+        }
+        return $act;
+    }
+
+    /**
+     * Run a validation write; when it is refused because a fixed copy is damaged, record it once as an integrity
+     * alert («version_altered») in a service write of its own, so the finding stays in the file although the act
+     * was rolled back (Codex S16–S18 H1, like file_altered in S3).
+     *
+     * @param int $projectid
+     * @param callable $write
+     * @return mixed
+     */
+    private static function alerting(int $projectid, callable $write) {
+        global $DB, $USER;
+
+        try {
+            return $write();
+        } catch (rule_exception $e) {
+            $versionid = (int)($e->a->version ?? 0);
+            if ($e->rule === 'copydamaged' && $versionid && !$DB->is_transaction_started()) {
+                try {
+                    project_guard::service($projectid, function () use ($DB, $USER, $projectid, $versionid) {
+                        $version = $DB->get_record('local_crea_version', ['id' => $versionid, 'projectid' => $projectid]);
+                        if (
+                            !$version || $DB->record_exists('local_crea_act', ['objecttype' => 'version',
+                                'objectid' => $versionid, 'action' => 'version_altered'])
+                        ) {
+                            return;
+                        }
+                        act_log::record([
+                            'projectid' => $projectid,
+                            'objecttype' => 'version',
+                            'objectid' => $versionid,
+                            'objectversion' => (int)$version->version,
+                            'action' => 'version_altered',
+                            'func' => 'service',
+                            'userid' => (int)$USER->id,
+                            'payload' => ['sha256' => (string)$version->sha256, 'type' => (string)$version->objecttype],
+                        ]);
+                    });
+                } catch (rule_exception $busy) {
+                    if ($busy->rule !== 'busy') {
+                        throw $busy;
+                    }
+                }
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Refuse an act on a fixed copy that no longer matches its fingerprint (RN-010, RN-019; Codex S16–S18 H1):
+     * the copy stays as it is, never rebuilt nor overwritten, and nothing is conformed, returned, carried or
+     * approved on it.
+     *
+     * @param \stdClass $version
+     * @throws rule_exception copydamaged
+     */
+    private static function intact(\stdClass $version): void {
+        if (!snapshot::verify($version)) {
+            throw new rule_exception('copydamaged', (object)['version' => (int)$version->id]);
+        }
     }
 
     /**

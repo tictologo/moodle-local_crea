@@ -153,19 +153,18 @@ final class structure_service {
 
     /**
      * Total of academic hours the structure must keep, in hundredths (RN-015): the one of the adopted source, or,
-     * when the source does not state it, the sum of the active modules. CREA never changes it by itself.
+     * when an intact source does not state it, the sum of the active modules. CREA never changes it by itself.
      *
      * @param int $projectid
      * @return int
+     * @throws rule_exception sourcedamaged when the adopted copy no longer matches its fingerprint.
      */
     public static function total(int $projectid): int {
         $adopted = cur::adopted($projectid);
         if ($adopted) {
-            try {
-                $hours = trim((string)(cur::model($adopted)['hours'] ?? ''));
-            } catch (rule_exception $e) {
-                $hours = '';
-            }
+            // A damaged source is never replaced by the sum of the modules: the read throws sourcedamaged and the
+            // proposal, the decision and the application are refused (S9-10; Codex S16–S18 H6).
+            $hours = trim((string)(cur::model($adopted)['hours'] ?? ''));
             $value = $hours !== '' ? unformat_float(str_replace(' ', '', $hours), true) : false;
             if ($value !== false && $value !== null && $value > 0) {
                 return (int)round($value * 100);
@@ -437,6 +436,10 @@ final class structure_service {
                 $request = self::request((int)$project->id, $requestid);
                 if ($request->status !== 'pending') {
                     throw new rule_exception('notpending');
+                }
+                if ($authorize) {
+                    // Nothing is authorised on a damaged source (Codex S16–S18 H6); a rejection stays possible.
+                    self::total((int)$project->id);
                 }
                 $changed = self::changed_since($request);
                 $status = $changed ? 'reformulate' : ($authorize ? 'authorized' : 'rejected');

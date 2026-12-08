@@ -140,7 +140,7 @@ final class structure_view {
             'mods' => $mods,
             'hasmods' => (bool)$mods,
             'total' => st::hours($sum),
-            'curr' => get_string('struct_curr', 'local_crea', (object)['total' => st::hours(st::total($pid)),
+            'curr' => get_string('struct_curr', 'local_crea', (object)['total' => $this->total($pid),
                 'source' => $adopted ? get_string('ficha_source_version', 'local_crea', (int)$adopted->version)
                     : get_string('ficha_source_none', 'local_crea'), 'sver' => st::version($pid)]),
             'req' => $request ? $this->request($request) : null,
@@ -249,6 +249,8 @@ final class structure_view {
      * @return array
      */
     public function history(\moodle_url $panelurl): array {
+        global $DB;
+
         $vers = [];
         foreach (st::history((int)$this->project->id) as $entry) {
             $version = $entry['version'];
@@ -264,7 +266,19 @@ final class structure_view {
                         : get_string('struct_dest_retired', 'local_crea'),
                 ];
             }
+            // The whole fixed copy stays consultable, read-only, with the authority of consult (Codex S16–S18,
+            // question 3): its file is served by the same path as any other copy.
+            $file = $DB->get_record('local_crea_file', ['objecttype' => 'version', 'objectid' => $version->id,
+                'purpose' => 'snapshot']);
             $vers[] = [
+                'url' => $file ? \moodle_url::make_pluginfile_url(
+                    \context_system::instance()->id,
+                    'local_crea',
+                    'snapshot',
+                    (int)$file->id,
+                    '/',
+                    $file->filename
+                )->out(false) : '',
                 'v' => (int)($content['structure'] ?? $version->version),
                 'line' => get_string('struct_hist_line', 'local_crea', (object)['req' => (string)($content['request'] ?? ''),
                     'by' => $this->name((int)$version->presentedby), 'at' => validation_view::date((int)$version->timepresented),
@@ -368,6 +382,20 @@ final class structure_view {
             $parts[] = implode('; ', $titles);
         }
         return $parts ? implode(' · ', $parts) : get_string('struct_nocontent', 'local_crea');
+    }
+
+    /**
+     * The curricular total to show, or why it cannot be read: a damaged source is never replaced (Codex S16–S18 H6).
+     *
+     * @param int $projectid
+     * @return string
+     */
+    private function total(int $projectid): string {
+        try {
+            return st::hours(st::total($projectid));
+        } catch (\local_crea\local\access\rule_exception $e) {
+            return get_string('rule_' . $e->rule, 'local_crea');
+        }
     }
 
     /**

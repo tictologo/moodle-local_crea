@@ -187,5 +187,23 @@ function xmldb_local_crea_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120800, 'local', 'crea');
     }
 
+    if ($oldversion < 2026120802) {
+        // Codex S16–S18 H7: «number» is a reserved word in Oracle. The numbers and the acts that cite them stay.
+        $table = new xmldb_table('local_crea_observation');
+        $field = new xmldb_field('number', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null, 'uuid');
+        if ($dbman->field_exists($table, $field)) {
+            $old = new xmldb_index('projectid_number', XMLDB_INDEX_UNIQUE, ['projectid', 'number']);
+            if ($dbman->index_exists($table, $old)) {
+                $dbman->drop_index($table, $old);
+            }
+            $dbman->rename_field($table, $field, 'obsnumber');
+            $new = new xmldb_index('projectid_obsnumber', XMLDB_INDEX_UNIQUE, ['projectid', 'obsnumber']);
+            if (!$dbman->index_exists($table, $new)) {
+                $dbman->add_index($table, $new);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026120802, 'local', 'crea');
+    }
+
     return true;
 }

@@ -491,8 +491,8 @@ class local_crea_generator extends component_generator_base {
             return $id ? (int)$id : null;
         };
         $row = (object)['projectid' => (int)$module->projectid, 'uuid' => \core\uuid::generate(),
-            'number' => (int)$DB->get_field_sql(
-                'SELECT MAX(number) FROM {local_crea_observation} WHERE projectid = ?',
+            'obsnumber' => (int)$DB->get_field_sql(
+                'SELECT MAX(obsnumber) FROM {local_crea_observation} WHERE projectid = ?',
                 [$module->projectid]
             ) + 1,
             'objecttype' => 'module', 'objectid' => (int)$module->id, 'itemtype' => null, 'itemuuid' => null,

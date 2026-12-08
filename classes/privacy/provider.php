@@ -500,13 +500,26 @@ class provider implements
                 'local_crea_observation',
                 'authorid = :u1 OR responsibleid = :u2 OR reviewerid = :u3',
                 ['u1' => $userid, 'u2' => $userid, 'u3' => $userid],
-                'projectid ASC, number ASC'
+                'projectid ASC, obsnumber ASC'
             );
+            // The stable identities of what was observed, so that two observations on different activities of the
+            // same version can be told apart (Codex S16–S18 H8).
+            $objectuuid = function (\stdClass $o) use ($DB): string {
+                $table = $o->objecttype === 'component' ? 'local_crea_component'
+                    : ($o->objecttype === 'need' ? 'local_crea_need' : 'local_crea_module');
+                return (string)$DB->get_field($table, 'uuid', ['id' => $o->objectid]);
+            };
             $data = array_values(array_map(fn($o) => (object)[
                 'projectid' => (int)$o->projectid,
-                'number' => (int)$o->number,
+                'uuid' => $o->uuid,
+                'number' => (int)$o->obsnumber,
                 'objecttype' => $o->objecttype,
+                'objectid' => (int)$o->objectid,
+                'objectuuid' => $objectuuid($o),
+                'itemtype' => $o->itemtype,
+                'itemuuid' => $o->itemuuid,
                 'version' => (int)$o->version,
+                'versionid' => $o->versionid !== null ? (int)$o->versionid : null,
                 'category' => $o->category,
                 'severity' => $o->severity,
                 'statement' => $o->statement,

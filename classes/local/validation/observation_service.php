@@ -146,14 +146,14 @@ final class observation_service {
         $evidence = self::text($data['evidence'] ?? '');
         $state = self::target_state($target);
         $number = (int)$DB->get_field_sql(
-            'SELECT MAX(number) FROM {local_crea_observation} WHERE projectid = ?',
+            'SELECT MAX(obsnumber) FROM {local_crea_observation} WHERE projectid = ?',
             [$project->id]
         ) + 1;
         $now = time();
         $row = (object)[
             'projectid' => (int)$project->id,
             'uuid' => \core\uuid::generate(),
-            'number' => $number,
+            'obsnumber' => $number,
             'objecttype' => $target['objecttype'],
             'objectid' => $target['objectid'],
             'itemtype' => $target['itemtype'],
@@ -329,7 +329,7 @@ final class observation_service {
             'local_crea_observation',
             "objecttype = :objecttype AND objectid = :objectid AND severity = 'blocking' AND status $in",
             $params + ['objecttype' => $objecttype, 'objectid' => $objectid],
-            'number ASC'
+            'obsnumber ASC'
         );
         return array_values(array_map([self::class, 'code'], $rows));
     }
@@ -349,9 +349,9 @@ final class observation_service {
         if ($objecttype !== null) {
             $conditions += ['objecttype' => $objecttype, 'objectid' => $objectid];
         }
-        $rows = array_values($DB->get_records('local_crea_observation', $conditions, 'number DESC'));
+        $rows = array_values($DB->get_records('local_crea_observation', $conditions, 'obsnumber DESC'));
         usort($rows, fn($a, $b) => (int)($a->status === 'verified') <=> (int)($b->status === 'verified')
-            ?: (int)$b->number <=> (int)$a->number);
+            ?: (int)$b->obsnumber <=> (int)$a->obsnumber);
         return $rows;
     }
 
@@ -382,7 +382,7 @@ final class observation_service {
         $pid = (int)$obs->projectid;
         $digits = preg_replace('/[^0-9]/', '', (string)$DB->get_field('local_crea_project', 'code', ['id' => $pid]));
         $code = str_pad($digits !== '' ? $digits : (string)$pid, 3, '0', STR_PAD_LEFT);
-        return 'OBS-' . $code . '-' . str_pad((string)$obs->number, 3, '0', STR_PAD_LEFT);
+        return 'OBS-' . $code . '-' . str_pad((string)$obs->obsnumber, 3, '0', STR_PAD_LEFT);
     }
 
     /**

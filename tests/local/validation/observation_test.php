@@ -610,7 +610,7 @@ final class observation_test extends \advanced_testcase {
         $this->assertStringContainsString('OBS-024-002', $result['message']);
 
         $this->as('di');
-        $returned = $DB->get_record('local_crea_observation', ['number' => 1]);
+        $returned = $DB->get_record('local_crea_observation', ['obsnumber' => 1]);
         $args = ['projectid' => $id, 'revision' => $this->rev(), 'obs' => $returned->uuid, 'act' => 'attend'];
         $form = new observation_act_form(null, null, 'post', '', [], true, observation_act_form::mock_ajax_submit($args), true);
         $this->assertFalse($form->is_validated());
