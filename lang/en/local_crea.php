@@ -200,6 +200,29 @@ Options:
   -h, --help   Print this help.';
 $string['cli_preparetemplate_nofile'] = 'Cannot read the file {$a}.';
 $string['cli_reconcile_help'] = 'Full reconciliation with the items admitted in Syllabus. Usage: php local/crea/cli/reconcile_syllabus.php';
+$string['cli_scopes_baddate'] = 'Invalid date «{$a}»: use YYYY-MM-DD, a day that has not passed (America/Bogota).';
+$string['cli_scopes_created'] = 'Scope {$a} created.';
+$string['cli_scopes_enabled'] = 'Enablement {$a->id}: {$a->username} as {$a->func} in {$a->scope}.';
+$string['cli_scopes_enablement'] = '[{$a->id}] {$a->username} · {$a->func} · until {$a->until}';
+$string['cli_scopes_help'] = 'Creates CREA scopes and enables people by function (D6). Runs as the main administrator and leaves an act for each change; nothing is deleted.
+
+Usage:
+  php local/crea/cli/scopes.php --list
+  php local/crea/cli/scopes.php --create --idnumber=FAC-PSI --name="Faculty of Psychology" [--units=PSI,PSI-POS] [--description="..."]
+  php local/crea/cli/scopes.php --enable --scope=FAC-PSI --user=username --func=leader|di|expert|supervisor|ev [--reason="..."] [--until=YYYY-MM-DD]
+  php local/crea/cli/scopes.php --revoke --enablement=ID --reason="..."
+
+Options:
+  --units      Syllabus units the scope serves, separated by commas (DT-4).
+  --until      Last day of the enablement (America/Bogota). Without it, the enablement has no end.
+  -h, --help   Print this help.';
+$string['cli_scopes_line'] = '{$a->idnumber} · {$a->name} · {$a->status} · Syllabus units: {$a->units}';
+$string['cli_scopes_missing'] = 'Missing options: {$a}.';
+$string['cli_scopes_none'] = 'There are no scopes yet.';
+$string['cli_scopes_noscope'] = 'There is no active scope with idnumber {$a}.';
+$string['cli_scopes_nouser'] = 'There is no user with username {$a}.';
+$string['cli_scopes_onecommand'] = 'Use exactly one of --list, --create, --enable or --revoke (see --help).';
+$string['cli_scopes_revoked'] = 'Enablement {$a} revoked. The row stays as history.';
 $string['col_action'] = 'Action';
 $string['col_general'] = 'General commitment';
 $string['col_next'] = 'Next decision or attention';

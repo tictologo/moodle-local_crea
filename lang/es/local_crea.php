@@ -200,6 +200,29 @@ Opciones:
   -h, --help   Muestra esta ayuda.';
 $string['cli_preparetemplate_nofile'] = 'No se puede leer el archivo {$a}.';
 $string['cli_reconcile_help'] = 'Conciliación completa con los ítems admitidos en Syllabus. Uso: php local/crea/cli/reconcile_syllabus.php';
+$string['cli_scopes_baddate'] = 'Fecha no válida «{$a}»: use AAAA-MM-DD, un día que no haya pasado (America/Bogota).';
+$string['cli_scopes_created'] = 'Ámbito {$a} creado.';
+$string['cli_scopes_enabled'] = 'Habilitación {$a->id}: {$a->username} como {$a->func} en {$a->scope}.';
+$string['cli_scopes_enablement'] = '[{$a->id}] {$a->username} · {$a->func} · hasta {$a->until}';
+$string['cli_scopes_help'] = 'Crea ámbitos de CREA y habilita personas por función (D6). Se ejecuta como el administrador principal y deja un acto por cada cambio; nada se borra.
+
+Uso:
+  php local/crea/cli/scopes.php --list
+  php local/crea/cli/scopes.php --create --idnumber=FAC-PSI --name="Facultad de Psicología" [--units=PSI,PSI-POS] [--description="..."]
+  php local/crea/cli/scopes.php --enable --scope=FAC-PSI --user=usuario --func=leader|di|expert|supervisor|ev [--reason="..."] [--until=AAAA-MM-DD]
+  php local/crea/cli/scopes.php --revoke --enablement=ID --reason="..."
+
+Opciones:
+  --units      Unidades de Syllabus que atiende el ámbito, separadas por comas (DT-4).
+  --until      Último día de la habilitación (America/Bogota). Sin ella, la habilitación no vence.
+  -h, --help   Muestra esta ayuda.';
+$string['cli_scopes_line'] = '{$a->idnumber} · {$a->name} · {$a->status} · Unidades de Syllabus: {$a->units}';
+$string['cli_scopes_missing'] = 'Faltan opciones: {$a}.';
+$string['cli_scopes_none'] = 'Todavía no hay ámbitos.';
+$string['cli_scopes_noscope'] = 'No hay un ámbito activo con identificador {$a}.';
+$string['cli_scopes_nouser'] = 'No hay un usuario con nombre de usuario {$a}.';
+$string['cli_scopes_onecommand'] = 'Use exactamente una de --list, --create, --enable o --revoke (vea --help).';
+$string['cli_scopes_revoked'] = 'Habilitación {$a} revocada. La fila queda como historial.';
 $string['col_action'] = 'Acción';
 $string['col_general'] = 'Compromiso general';
 $string['col_next'] = 'Próxima decisión o atención';
