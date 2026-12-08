@@ -189,7 +189,7 @@ No se simularon usuarios reales ni se enviaron mensajes reales. H2 y H7 se suste
 
 Se consultaron runs y pasos directamente en GitHub. El run inicial [48106720844](https://github.com/tictologo/moodle-local_crea/actions/runs/48106720844), de `a27a42b`, tenía las cuatro actualizaciones y `syllabus-contract` aprobados; su celda 4.5/PHP 8.1/PostgreSQL ejecutó **244 pruebas, 5173 aserciones; 63 escenarios y 1331 pasos Behat**. El control de estilo fallaba por orden de cuatro cadenas; el delta posterior ya lo corrigió, por lo que no se abre un hallazgo sobre ese fallo antiguo.
 
-Para el commit final `51e1285`, el run [48107617854](https://github.com/tictologo/moodle-local_crea/actions/runs/48107617854) tenía, en la consulta de esta revisión, **las cuatro celdas de actualización y `syllabus-contract` en verde; las cuatro celdas completas de test seguían en curso**. No se certifica 9/9 para un run todavía incompleto ni se atribuye al commit final el resultado del anterior. La liberación exige el resultado completo del commit que se vaya a etiquetar, además de las correcciones de este informe.
+Para el commit final `51e1285`, el run [48107617854](https://github.com/tictologo/moodle-local_crea/actions/runs/48107617854) tenía, al cerrar la revisión, **7/9 jobs en verde**: cuatro de actualización, `syllabus-contract` y las dos celdas completas de Moodle 4.5; las dos de Moodle 5.3 seguían en curso. En 4.5/PHP 8.1/PostgreSQL se comprobaron en el log **244 pruebas, 5173 aserciones; 63 escenarios y 1336 pasos Behat**. No se certifica 9/9 para un run todavía incompleto. La liberación exige el resultado completo del commit que se vaya a etiquetar, además de las correcciones de este informe.
 
 ### Cobertura de PA
 
