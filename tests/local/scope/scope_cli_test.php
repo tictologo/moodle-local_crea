@@ -118,6 +118,9 @@ final class scope_cli_test extends \advanced_testcase {
             'bad date' => [['enable' => true, 'scope' => 'FICT-PSI', 'user' => 'fict_laura', 'func' => 'di',
                 'until' => '2099-02-30'], 'cli_scopes_baddate'],
             'revoke without id' => [['revoke' => true, 'reason' => 'x'], 'cli_scopes_missing'],
+            'revoke unknown id' => [['revoke' => true, 'enablement' => 999999, 'reason' => 'x'], 'cli_scopes_noenablement'],
+            'idnumber with spaces' => [['create' => true, 'idnumber' => 'FICT PSI', 'name' => 'Otra (ficticia)'],
+                'cli_scopes_badidnumber'],
         ];
         foreach ($cases as $label => [$set, $code]) {
             try {
@@ -148,8 +151,22 @@ final class scope_cli_test extends \advanced_testcase {
     public function test_requires_enable_capability(): void {
         global $DB;
         $this->resetAfterTest();
+        $this->preventResetByRollback();
+        $this->setAdminUser();
+        $laura = $this->getDataGenerator()->create_user(['username' => 'fict_laura']);
+        scope_cli::run(self::opts(['create' => true, 'idnumber' => 'FICT-PSI', 'name' => 'Facultad (ficticia)']));
+        scope_cli::run(self::opts(['enable' => true, 'scope' => 'FICT-PSI', 'user' => 'fict_laura', 'func' => 'di']));
+        $id = (int)$DB->get_field('local_crea_enablement', 'id', ['userid' => $laura->id], MUST_EXIST);
+        $acts = $DB->count_records('local_crea_act');
+
         $this->setUser($this->getDataGenerator()->create_user());
-        foreach ([['list' => true], ['create' => true, 'idnumber' => 'FICT-PSI', 'name' => 'Facultad (ficticia)']] as $set) {
+        $sets = [
+            ['list' => true],
+            ['create' => true, 'idnumber' => 'FICT-OTRA', 'name' => 'Otra (ficticia)'],
+            ['enable' => true, 'scope' => 'FICT-PSI', 'user' => 'fict_laura', 'func' => 'expert'],
+            ['revoke' => true, 'enablement' => $id, 'reason' => 'Sin capacidad (ficticio).'],
+        ];
+        foreach ($sets as $set) {
             try {
                 scope_cli::run(self::opts($set));
                 $this->fail('without capability');
@@ -157,6 +174,8 @@ final class scope_cli_test extends \advanced_testcase {
                 $this->assertSame('nopermissions', $e->errorcode);
             }
         }
-        $this->assertSame(0, $DB->count_records('local_crea_scope'));
+        $this->assertSame(1, $DB->count_records('local_crea_scope'));
+        $this->assertSame(1, $DB->count_records('local_crea_enablement', ['timerevoked' => 0]));
+        $this->assertSame($acts, $DB->count_records('local_crea_act'));
     }
 }

@@ -11,7 +11,7 @@ Para quien administra el sitio Moodle. Explica qué hace falta, cómo instalar y
 | Moodle | 4.5 (2024100700) o posterior de la rama 4.5 | 5.3 |
 | PHP | 8.1 a 8.3 | 8.3 o 8.4 |
 | Base de datos | PostgreSQL 13 o posterior, o MariaDB 10.6 o posterior | PostgreSQL 17, o MariaDB 11.4 |
-| Syllabus | `local_syllabus` 1.1.0 o posterior (versión mínima declarada 2026120502, contrato 1.3.0) | igual |
+| Syllabus | `local_syllabus` 1.0.5 o posterior (versión mínima declarada 2026120502, contrato 1.3.0); la CI prueba con 1.1.0, recomendada | igual |
 
 Es la matriz que prueba la integración continua en cada cambio (decisión S1-2). Además:
 
@@ -33,7 +33,7 @@ La carpeta del plugin se llama `crea` y va en `local/` de Moodle 4.5, o en `publ
 ## 3. Instalación nueva
 
 1. Copia de seguridad de la base de datos y de `moodledata`.
-2. Instalar antes `local_syllabus` 1.1.0 o posterior, si no está.
+2. Instalar antes `local_syllabus` (recomendada 1.1.0, mínimo 1.0.5), si no está.
 3. Descomprimir el paquete en `local/crea` (`public/local/crea` en 5.3), o subirlo en *Administración del sitio > Extensiones > Instalar extensiones*.
 4. Completar la instalación en *Administración del sitio > Notificaciones*, o por línea de órdenes:
 
@@ -121,7 +121,7 @@ Los días no hábiles los registra un líder en *CREA > Calendario* (borrador, �
 
 ## 9. Comprobar la instalación
 
-1. *Administración del sitio > Extensiones > Vista general*: `local_crea` 0.5.0 (2026120806) y `local_syllabus` 1.1.0 o posterior, sin avisos de dependencia.
+1. *Administración del sitio > Extensiones > Vista general*: `local_crea` 0.5.0 (2026120806) y `local_syllabus` 1.0.5 o posterior (recomendada 1.1.0), sin avisos de dependencia.
 2. *Administración del sitio > Servidor > Tareas programadas*: `sync_admissions` (cada 15 min) y `send_reminders` (cada hora), con cron ejecutándose.
 3. `php local/crea/cli/scopes.php --list` muestra el ámbito y sus habilitaciones.
 4. El líder entra a `/local/crea/index.php` y ve el Centro de dirección de su ámbito; una persona sin habilitación ve CREA vacío y no puede abrir ningún proyecto.

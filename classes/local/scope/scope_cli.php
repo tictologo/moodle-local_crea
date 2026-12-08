@@ -113,6 +113,10 @@ final class scope_cli {
         if ($idnumber === '' || $name === '') {
             throw new \moodle_exception('cli_scopes_missing', 'local_crea', '', '--idnumber, --name');
         }
+        // The service keeps only letters, digits, hyphen and underscore: refuse instead of storing another code.
+        if (clean_param($idnumber, PARAM_ALPHANUMEXT) !== $idnumber) {
+            throw new \moodle_exception('cli_scopes_badidnumber', 'local_crea', '', $idnumber);
+        }
         $units = explode(',', (string)($options['units'] ?? ''));
         scope_service::create($name, $idnumber, (string)($options['description'] ?? ''), $units);
         return get_string('cli_scopes_created', 'local_crea', $idnumber);
@@ -125,7 +129,7 @@ final class scope_cli {
      * @return string
      */
     private static function enable(array $options): string {
-        global $DB;
+        global $CFG, $DB;
 
         foreach (['scope', 'user', 'func'] as $key) {
             if (trim((string)($options[$key] ?? '')) === '') {
@@ -138,7 +142,7 @@ final class scope_cli {
         }
         $scope = self::scope(trim((string)$options['scope']));
         $username = \core_text::strtolower(trim((string)$options['user']));
-        $user = $DB->get_record('user', ['username' => $username, 'mnethostid' => $GLOBALS['CFG']->mnet_localhost_id,
+        $user = $DB->get_record('user', ['username' => $username, 'mnethostid' => $CFG->mnet_localhost_id,
             'deleted' => 0], 'id, username');
         if (!$user) {
             throw new \moodle_exception('cli_scopes_nouser', 'local_crea', '', $username);
@@ -163,9 +167,14 @@ final class scope_cli {
      * @return string
      */
     private static function revoke(array $options): string {
+        global $DB;
+
         $id = (int)($options['enablement'] ?? 0);
         if ($id <= 0) {
-            throw new \moodle_exception('cli_scopes_missing', 'local_crea', '', '--enablement, --reason');
+            throw new \moodle_exception('cli_scopes_missing', 'local_crea', '', '--enablement');
+        }
+        if (!$DB->record_exists('local_crea_enablement', ['id' => $id])) {
+            throw new \moodle_exception('cli_scopes_noenablement', 'local_crea', '', $id);
         }
         enablement_service::revoke($id, (string)($options['reason'] ?? ''));
         return get_string('cli_scopes_revoked', 'local_crea', $id);

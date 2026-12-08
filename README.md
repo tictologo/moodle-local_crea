@@ -9,7 +9,7 @@ Plugin local de Moodle que, integrado con el plugin [Syllabus](https://github.co
 
 ## Instalación
 
-Requiere Moodle 4.5 (verificado también en 5.3) y `local_syllabus` 1.1.0 o posterior. Copiar el plugin en `local/crea` (`public/local/crea` en Moodle 5.1 o posterior) y completar la actualización desde *Administración del sitio → Notificaciones*. Después, el administrador crea los ámbitos y habilita a las personas con `cli/scopes.php`. La página de entrada es `/local/crea/index.php`.
+Requiere Moodle 4.5 (verificado también en 5.3) y `local_syllabus` 1.0.5 o posterior (recomendada 1.1.0). Copiar el plugin en `local/crea` (`public/local/crea` en Moodle 5.1 o posterior) y completar la actualización desde *Administración del sitio → Notificaciones*. Después, el administrador crea los ámbitos y habilita a las personas con `cli/scopes.php`. La página de entrada es `/local/crea/index.php`.
 
 Guía completa: `docs/guia-instalacion.md`. Demostración con datos ficticios: `docs/demostracion.md`.
 

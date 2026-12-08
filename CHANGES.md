@@ -4,7 +4,7 @@
 
 Primera versión instalable para la aceptación del MVP (madurez *beta*). Llega hasta «Diseño validado»: recursos y producción (C04), semilla y construcción en Moodle (C05) y validación final y recepción por Experiencia Virtual (C06) llegan en las fases F8 a F10 (`docs/hoja-de-ruta.md`, «Después del MVP»).
 
-Requiere Moodle 4.5 (verificado también en Moodle 5.3) y `local_syllabus` 1.1.0 o posterior (contrato 1.3.0). La guía de instalación está en `docs/guia-instalacion.md` del repositorio.
+Requiere Moodle 4.5 (verificado también en Moodle 5.3) y `local_syllabus` 1.0.5 o posterior con el contrato 1.3.0 (la CI prueba con 1.1.0, recomendada). La guía de instalación está en `docs/guia-instalacion.md` del repositorio.
 
 ### Qué incluye
 
