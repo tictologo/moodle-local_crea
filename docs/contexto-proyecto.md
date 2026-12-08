@@ -2,7 +2,7 @@
 
 Memoria del proyecto **legible por cualquier agente** (Claude Code, Codex, Antigravity). Si algo aquí contradice `docs/decisiones.md`, prevalece el registro de decisiones.
 
-Última sincronización: 2026-12-07, 19:31 Bogotá (S17 completada en PR 25, head a9c0826, pendiente de fusión; S16 fusionada como 7d31c89, S15 fusionada como b66d8d1, S14 fusionada como ab38cf5, S13 como d8ba9c5, S12 como 34810cc y S11 como 5e61af7).
+Última sincronización: 2026-12-07, 20:15 Bogotá (S18 completada en PR 26, head 7186a82, pendiente de la revisión aislada de Codex S16–S18 y de fusión; CI del head en curso; S17 fusionada como 5303017; S16 fusionada como 7d31c89, S15 fusionada como b66d8d1, S14 fusionada como ab38cf5, S13 como d8ba9c5, S12 como 34810cc y S11 como 5e61af7).
 
 ## Producto
 - **CREA - Gestión de la virtualización** (`local_crea`), plugin local de Moodle para la Universidad Católica Luis Amigó. Gestiona la virtualización de cursos desde la demanda hasta «Recibido conforme por Experiencia Virtual».
