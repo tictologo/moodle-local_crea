@@ -25,9 +25,12 @@ Guion para mostrar CREA de la demanda a «Diseño validado» en unos 40 minutos,
 
    Comprobado el 8 dic 2026 sobre Moodle 4.5.17 con PostgreSQL 16 (S22): los siete terminan sin error, y los pasos en vivo de las secciones 4 y 5 (subir la dedicación, presentar, conformidad disciplinar, observación bloqueante que impide la conformidad, atención, verificación y aprobación por regla) se ejecutaron por los mismos servicios que usa la interfaz.
 
+   Los scripts de S11 a S15 parten de la versión 1 de la familia ficticia de plantillas. Cárguelos en un sitio limpio: si antes se retiró la v1 (por ejemplo, ensayando el recorrido de S10), una versión retirada no se vuelve a publicar (RN-029) y `datos-ficticios-s11.php` se detiene sin escribir nada.
+
 4. Todas las personas usan la contraseña `Prueba.2026!`. Conviene una ventana privada por persona.
 5. Deje el cron corriendo cada minuto (o ejecute `php admin/cli/cron.php` tras cada paso): los avisos salen por una tarea ad hoc después de cada acto.
 6. Tome una copia de la base de datos y de `moodledata` para poder repetir la demostración.
+7. Entre por `/local/crea/`. Con `local_syllabus` instalado, el menú «Gestión Curricular para la oferta virtual» lleva a Syllabus, no a CREA.
 
 | Ámbito | Persona | Función | Para qué en la demostración |
 | --- | --- | --- | --- |
@@ -68,7 +71,7 @@ Muestra los ámbitos ficticios y sus habilitaciones. Explicar que el administrad
 Abrir VIR-024 «Psicología del aprendizaje (ficticio)».
 
 1. *Resumen* y selector de alcance: vista integral y tres módulos; la barra es ilustrativa, no avance global.
-2. *Diseño* · Módulo 1: Explora (dos lecciones de cuatro páginas), Comparte (foro formativo) y Demuestra (tarea sumativa que aporta 26,67 % al objetivo esencial).
+2. *Diseño* · Módulo 1: Explora (dos lecciones de cuatro páginas), Comparte (foro formativo) y Demuestra (tarea sumativa que aporta 25,00 % al objetivo esencial 1 y 10,00 % al transversal 1, como la deja el script de S14).
 3. *Sistema evaluativo*: la matriz suma 70 esenciales + 20 transversales y explica la diferencia sin corregir nada. En «Contribuciones», subir OE 2 de 20 a 30: queda 80 + 20.
 4. *Presentación*, *Guía de tutorización* y *Recursos generales*: cuatro de cinco páginas y dos recursos generales; la guía consolida con «Ir al origen».
 5. Volver al Módulo 1: la coherencia avisa que la dedicación suma 36 de 48 horas. Editar el foro de Comparte y subir la dedicación de 8 a 20 horas.
@@ -77,10 +80,10 @@ Abrir VIR-024 «Psicología del aprendizaje (ficticio)».
 ### 5. Validación · `fict11_carlos` y `fict11_andres` (10 min)
 
 1. `fict11_carlos` · *Pendientes*: la revisión del Módulo 1. Abrirla, revisar la versión presentada y dar «Conforme» (disciplinar).
-2. `fict11_andres` · Módulo 1: «Registrar observación» pedagógica **bloqueante** («Falta explicitar la retroalimentación del foro (ficticio)»). Intentar «Conforme»: CREA lo niega porque hay un bloqueo pendiente en esa versión, y solo en ese objeto (RN-011).
+2. `fict11_andres` · Módulo 1: «Registrar observación» pedagógica **bloqueante** («Falta explicitar la retroalimentación del foro (ficticio)»). El botón «Decidir» queda deshabilitado junto al aviso del bloqueo local: hay un bloqueo pendiente en esa versión, y solo en ese objeto (RN-011). El servidor también lo niega si se intenta por otra vía.
 3. `fict11_laura` · *Calidad* o *Pendientes*: «Registrar atención» con su evidencia.
 4. `fict11_andres`: «Verificar ajuste» y luego «Conforme» (pedagógica). La segunda conformidad aprueba el módulo por regla en la misma transacción.
-5. «Decisiones de validación»: versión, quién decidió, cuándo, y «Descargar la copia fija (PDF)» generado desde la instantánea, sin almacenarse.
+5. «Decisiones de validación»: versión, quién decidió y cuándo. En «Versiones y copias fijas», el PDF de la copia (`VIR-024_M1_Diseno_v1.pdf`) se genera desde la instantánea al descargarlo, sin almacenarse.
 6. Mostrar que `fict11_laura` no puede validar lo que diseñó, aunque cambie de función (RN-009).
 
 ### 6. Pendientes, avisos y calendario (4 min)

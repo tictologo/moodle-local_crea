@@ -46,6 +46,13 @@ use local_crea\local\template\template_service;
 if ($DB->record_exists('local_crea_scope', ['idnumber' => 'FICT-S11'])) {
     cli_error('Los datos ficticios de S11 ya existen (ámbito FICT-S11).');
 }
+$v1 = $DB->get_record('local_crea_template', ['familyidnumber' => 'FICT-CREA-BASE', 'version' => 1]);
+if ($v1 && !in_array($v1->status, ['prepared', 'published'], true)) {
+    // The scripts that follow build on version 1 of the fictitious family; a withdrawn version is never published
+    // again (RN-029). Stop before writing anything (Antigravity F7).
+    cli_error('La versión 1 de la familia ficticia FICT-CREA-BASE está retirada (quizá por el recorrido de S10). '
+        . 'Los datos ficticios de S11 a S15 necesitan un sitio sin ese recorrido: ver docs/demostracion.md.');
+}
 
 $generator = new testing_data_generator();
 $crea = $generator->get_plugin_generator('local_crea');

@@ -108,4 +108,43 @@ final class package_integrity_test extends \advanced_testcase {
             $this->assertStringContainsString('(ficticio)', $user->lastname);
         }
     }
+
+    /**
+     * Every page or script that answers with the File API loads it itself: Moodle does not load filelib.php for
+     * a page, and a missing copy answered with a fatal error instead of «not found» (Antigravity F7, hallazgo 1).
+     * lib.php is left out: its callbacks run from pluginfile.php, which loads it.
+     *
+     * Criterios: PA-X-009B.
+     *
+     * @coversNothing
+     */
+    public function test_pages_load_the_file_api(): void {
+        global $CFG;
+        $root = $CFG->dirroot . '/local/crea';
+        $calls = '/\b(send_file|send_file_not_found|send_stored_file|file_get_unused_draft_itemid|file_save_draft_area_files'
+            . '|file_prepare_draft_area|file_extension_in_typegroup)\s*\(/';
+        $checked = 0;
+        $files = array_merge(
+            glob($root . '/*.php'),
+            glob($root . '/cli/*.php'),
+            glob($root . '/docs/revisiones/*.php'),
+            glob($root . '/docs/revisiones/*/*.php')
+        );
+        foreach ($files as $file) {
+            if (basename($file) === 'lib.php') {
+                continue;
+            }
+            $code = file_get_contents($file);
+            if (!preg_match($calls, $code)) {
+                continue;
+            }
+            $checked++;
+            $this->assertMatchesRegularExpression(
+                '~require_once\(\$CFG->libdir\s*\.\s*\'/filelib\.php\'\)~',
+                $code,
+                basename($file) . ' uses the File API without loading filelib.php'
+            );
+        }
+        $this->assertGreaterThan(0, $checked, 'copy.php at least');
+    }
 }
