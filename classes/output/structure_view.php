@@ -338,6 +338,9 @@ final class structure_view {
      */
     private function changed(array $payload): string {
         global $DB;
+        if (isset($payload['lapsedtotal'])) {
+            return get_string('struct_changed_total', 'local_crea', st::hours((int)$payload['lapsedtotal']));
+        }
         $labels = [];
         foreach ((array)($payload['changed'] ?? []) as $uuid) {
             $title = $DB->get_field('local_crea_module', 'title', ['projectid' => (int)$this->project->id, 'uuid' => $uuid]);

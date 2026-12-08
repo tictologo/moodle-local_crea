@@ -477,6 +477,11 @@ final class structure_service {
                     return self::resolve($grant, $request, 'reformulate', '', 'apply', ['changed' => $changed]);
                 }
                 $payload = self::payload($request);
+                $total = self::total((int)$project->id);
+                if ($total !== (int)($payload['total'] ?? $total)) {
+                    // The curricular total changed since the proposal (a new source was adopted): reformulate (RN-015).
+                    return self::resolve($grant, $request, 'reformulate', '', 'apply', ['changed' => [], 'total' => $total]);
+                }
                 $rows = (array)$payload['rows'];
                 $before = module_service::modules((int)$project->id);
                 $byuuid = [];
@@ -719,6 +724,9 @@ final class structure_service {
             $payload['lapsed'] = ['by' => $grant->userid, 'at' => $now];
         }
         $payload['changed'] = $data['changed'];
+        if (isset($data['total'])) {
+            $payload['lapsedtotal'] = (int)$data['total'];
+        }
         $update = (object)['id' => $request->id, 'status' => $status, 'payload' => json_encode($payload),
             'usermodified' => $grant->userid, 'timemodified' => $now];
         if ($action === 'decide') {
@@ -771,8 +779,8 @@ final class structure_service {
      */
     private static function remap(grant $grant, \stdClass $request, \stdClass $module, int $from, int $to): void {
         global $DB;
-        $rows = $DB->get_records_select('local_crea_observation', "objecttype = 'module' AND objectid = :id
-            AND status <> 'verified'", ['id' => $module->id], 'id');
+        // Verified ones too: the whole history of the module says where it went (control-calidad S18).
+        $rows = $DB->get_records('local_crea_observation', ['objecttype' => 'module', 'objectid' => $module->id], 'id');
         foreach ($rows as $obs) {
             act_log::record($grant->act_fields() + [
                 'objecttype' => 'observation',

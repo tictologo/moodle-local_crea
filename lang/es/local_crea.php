@@ -1474,6 +1474,7 @@ $string['struct_c_proposed'] = 'Estructura propuesta';
 $string['struct_c_treat'] = 'Tratamiento';
 $string['struct_changed'] = 'El diseño cambió después de la propuesta.';
 $string['struct_changed_mods'] = 'El diseño cambió después de la propuesta ({$a}).';
+$string['struct_changed_total'] = 'El total curricular cambió después de la propuesta (ahora {$a} h).';
 $string['struct_check'] = 'Registrar comprobación de asociaciones';
 $string['struct_check_save'] = 'Registrar comprobación';
 $string['struct_check_title'] = 'Comprobar asociaciones después del cambio';

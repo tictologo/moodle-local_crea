@@ -327,6 +327,25 @@ final class structure_test extends \advanced_testcase {
         $this->assertSame(1, structure_service::version($id));
         $this->assertSame($before, $DB->get_records_menu('local_crea_module', ['projectid' => $id], 'id', 'id, sortorder'));
         $this->assertSame([], structure_service::history($id));
+
+        // Authorised, then the curricular total changes (a new source): applying does nothing either (RN-015).
+        $request3 = $this->propose();
+        $this->as('supervisor');
+        structure_service::decide($id, $this->rev(), (int)$request3->id, true, 'Autorizada (ficticia).');
+        // A new curricular reading states 150 h: the fixed copy is rewritten here only to simulate it.
+        $curricular = \local_crea\local\curricular\curricular_service::adopted($id);
+        $snapshot = json_decode($curricular->snapshot, true);
+        $snapshot['fields']['hours']['value'] = '150';
+        $json = json_encode($snapshot);
+        $DB->update_record('local_crea_curricular', (object)['id' => $curricular->id, 'snapshot' => $json,
+            'sha256' => hash('sha256', $json)]);
+        $this->assertSame(15000, structure_service::total($id));
+        $this->as('di');
+        $request3 = structure_service::apply($id, $this->rev(), (int)$request3->id, 'Constancia ficticia.');
+        $this->assertSame('reformulate', $request3->status);
+        // The copy of every module cites the source, so the new source already makes the proposal outdated.
+        $this->assertCount(3, structure_service::payload($request3)['changed']);
+        $this->assertSame(1, structure_service::version($id));
     }
 
     /**
@@ -440,7 +459,7 @@ final class structure_test extends \advanced_testcase {
         $hist = $ficha->structure_history();
         $this->assertCount(1, $hist['vers']);
         $this->assertCount(3, $hist['vers'][0]['mods']);
-        // «Decisiones de validación» lists the acts of the structure with the rest, newest first (P6).
+        // The list «Decisiones de validación» shows the acts of the structure with the rest, newest first (P6).
         $rows = array_values(array_filter($ficha->decisions()['rows'], fn($r) => $r['fn'] === get_string(
             'struct_fn',
             'local_crea'
