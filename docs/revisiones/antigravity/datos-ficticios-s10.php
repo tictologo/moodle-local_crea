@@ -35,6 +35,7 @@ define('CLI_SCRIPT', true);
 
 require(__DIR__ . '/../../../../../config.php');
 require_once($CFG->libdir . '/testing/generator/lib.php');
+require_once($CFG->libdir . '/filelib.php');
 require_once($CFG->dirroot . '/local/crea/tests/generator/lib.php');
 
 use local_crea\local\curricular\curricular_service as cur;

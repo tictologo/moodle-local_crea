@@ -11,7 +11,7 @@ Ningún merge a `main` con código sin la batería completa en verde. Nunca se d
 | 5.3 (`MOODLE_503_STABLE`) | 8.4 | PostgreSQL 17 |
 | 5.3 (`MOODLE_503_STABLE`) | 8.4 | MariaDB 11.4 |
 
-Pasos de moodle-plugin-ci 4 en cada celda: phplint, phpmd (informativo), phpcs y phpdoc con 0 avisos, validate, savepoints, mustache, grunt con 0 avisos, PHPUnit con `--fail-on-warning` y Behat (Chrome). Un trabajo aparte falla si el código cita una tabla `local_syllabus_*` (contrato Syllabus 1.3.0 §1).
+Pasos de moodle-plugin-ci 4 en cada celda: phplint, phpmd (informativo), phpcs y phpdoc con 0 avisos, validate, savepoints, mustache, grunt con 0 avisos, PHPUnit con `--fail-on-warning` y Behat (Chrome). Un trabajo aparte falla si el código cita una tabla `local_syllabus_*` (contrato Syllabus 1.3.0 §1). Desde S21, el trabajo `upgrade` ejecuta `tests/upgrade/run.sh` en las mismas cuatro celdas: instalación limpia y actualización con expedientes ficticios desde S10 y S19, con Syllabus no compatible y migración fallida antes de la recuperación (PA-X-005A/B, [`actualizacion.md`](actualizacion.md)).
 
 ## Reglas para escribir pruebas
 
