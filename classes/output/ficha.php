@@ -1125,7 +1125,8 @@ final class ficha {
      * «Validaciones y observaciones» of a module (P6 module_review, RF-C03-007).
      *
      * @param array $m
-     * @param string $show Region shown without JavaScript: consist or versions.
+     * @param string $show Region shown without JavaScript: consist, versions or obs.
+     * @param string $obs UUID of the observation whose history is shown without JavaScript.
      * @return array
      */
     private function review(array $m, string $show, string $obs = ''): array {
