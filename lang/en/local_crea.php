@@ -200,8 +200,8 @@ Options:
   -h, --help   Print this help.';
 $string['cli_preparetemplate_nofile'] = 'Cannot read the file {$a}.';
 $string['cli_reconcile_help'] = 'Full reconciliation with the items admitted in Syllabus. Usage: php local/crea/cli/reconcile_syllabus.php';
-$string['cli_scopes_badidnumber'] = 'Invalid idnumber «{$a}»: use only letters, digits, hyphen and underscore.';
 $string['cli_scopes_baddate'] = 'Invalid date «{$a}»: use YYYY-MM-DD, a day that has not passed (America/Bogota).';
+$string['cli_scopes_badidnumber'] = 'Invalid idnumber «{$a}»: use only letters, digits, hyphen and underscore.';
 $string['cli_scopes_created'] = 'Scope {$a} created.';
 $string['cli_scopes_enabled'] = 'Enablement {$a->id}: {$a->username} as {$a->func} in {$a->scope}.';
 $string['cli_scopes_enablement'] = '[{$a->id}] {$a->username} · {$a->func} · until {$a->until}';
@@ -219,8 +219,8 @@ Options:
   -h, --help   Print this help.';
 $string['cli_scopes_line'] = '{$a->idnumber} · {$a->name} · {$a->status} · Syllabus units: {$a->units}';
 $string['cli_scopes_missing'] = 'Missing options: {$a}.';
-$string['cli_scopes_none'] = 'There are no scopes yet.';
 $string['cli_scopes_noenablement'] = 'There is no enablement with id {$a} (see --list).';
+$string['cli_scopes_none'] = 'There are no scopes yet.';
 $string['cli_scopes_noscope'] = 'There is no active scope with idnumber {$a}.';
 $string['cli_scopes_nouser'] = 'There is no user with username {$a}.';
 $string['cli_scopes_onecommand'] = 'Use exactly one of --list, --create, --enable or --revoke (see --help).';

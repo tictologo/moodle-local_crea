@@ -200,8 +200,8 @@ Opciones:
   -h, --help   Muestra esta ayuda.';
 $string['cli_preparetemplate_nofile'] = 'No se puede leer el archivo {$a}.';
 $string['cli_reconcile_help'] = 'Conciliación completa con los ítems admitidos en Syllabus. Uso: php local/crea/cli/reconcile_syllabus.php';
-$string['cli_scopes_badidnumber'] = 'Identificador no válido «{$a}»: use solo letras, dígitos, guion y guion bajo.';
 $string['cli_scopes_baddate'] = 'Fecha no válida «{$a}»: use AAAA-MM-DD, un día que no haya pasado (America/Bogota).';
+$string['cli_scopes_badidnumber'] = 'Identificador no válido «{$a}»: use solo letras, dígitos, guion y guion bajo.';
 $string['cli_scopes_created'] = 'Ámbito {$a} creado.';
 $string['cli_scopes_enabled'] = 'Habilitación {$a->id}: {$a->username} como {$a->func} en {$a->scope}.';
 $string['cli_scopes_enablement'] = '[{$a->id}] {$a->username} · {$a->func} · hasta {$a->until}';
@@ -219,8 +219,8 @@ Opciones:
   -h, --help   Muestra esta ayuda.';
 $string['cli_scopes_line'] = '{$a->idnumber} · {$a->name} · {$a->status} · Unidades de Syllabus: {$a->units}';
 $string['cli_scopes_missing'] = 'Faltan opciones: {$a}.';
-$string['cli_scopes_none'] = 'Todavía no hay ámbitos.';
 $string['cli_scopes_noenablement'] = 'No hay una habilitación con id {$a} (vea --list).';
+$string['cli_scopes_none'] = 'Todavía no hay ámbitos.';
 $string['cli_scopes_noscope'] = 'No hay un ámbito activo con identificador {$a}.';
 $string['cli_scopes_nouser'] = 'No hay un usuario con nombre de usuario {$a}.';
 $string['cli_scopes_onecommand'] = 'Use exactamente una de --list, --create, --enable o --revoke (vea --help).';
