@@ -386,9 +386,11 @@ final class file_store_test extends \advanced_testcase {
         $this->assertSame($laura, (int)$DB->get_field('local_crea_act', 'userid', ['id' => $actid]));
 
         // No scheduled task of CREA deletes anything, and the store has no delete or purge operation.
-        // Since S4 the only scheduled task brings admissions from Syllabus.
+        // Since S4 a scheduled task brings admissions from Syllabus; since S19 another sends reminders (it only writes
+        // the log of the notices it sends).
         $tasks = array_map(fn($t) => get_class($t), \core\task\manager::load_default_scheduled_tasks_for_component('local_crea'));
-        $this->assertSame([\local_crea\task\sync_admissions::class], $tasks);
+        sort($tasks);
+        $this->assertSame([\local_crea\task\send_reminders::class, \local_crea\task\sync_admissions::class], $tasks);
         $methods = array_map(fn($m) => $m->getName(), (new \ReflectionClass(file_store::class))->getMethods(
             \ReflectionMethod::IS_PUBLIC
         ));

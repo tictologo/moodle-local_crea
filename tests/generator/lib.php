@@ -509,6 +509,37 @@ class local_crea_generator extends component_generator_base {
     }
 
     /**
+     * A pending item of a person, without the act that would open it (S19): for the inbox of P2.
+     *
+     * @param array $record projectid, responsibleid, action, object; optional kind, func, objecttype, objectversion,
+     *        duedate, severity, status (open, resolved, void), timeread, closecause.
+     * @return stdClass
+     */
+    public function create_pending(array $record): stdClass {
+        global $DB;
+        $now = time();
+        $kinds = ['validate_disc' => 'review', 'validate_ped' => 'review', 'attend_return' => 'review',
+            'attend_obs' => 'observation', 'verify_obs' => 'observation', 'decide' => 'decision',
+            'confirm_general' => 'date', 'confirm_operational' => 'date', 'start' => 'start'];
+        $funcs = ['validate_disc' => 'expert', 'validate_ped' => 'supervisor', 'decide' => 'supervisor',
+            'confirm_general' => 'supervisor', 'verify_obs' => 'expert'];
+        $action = (string)$record['action'];
+        $status = (string)($record['status'] ?? 'open');
+        $row = (object)['projectid' => (int)$record['projectid'],
+            'kind' => (string)($record['kind'] ?? $kinds[$action] ?? 'review'),
+            'action' => $action, 'objecttype' => (string)($record['objecttype'] ?? 'module'), 'objectid' => 0,
+            'objectversion' => (int)($record['objectversion'] ?? 1), 'objectlabel' => (string)$record['object'],
+            'func' => (string)($record['func'] ?? $funcs[$action] ?? 'di'), 'responsibleid' => (int)$record['responsibleid'],
+            'actid' => 0, 'creatorid' => (int)$record['responsibleid'], 'duedate' => (int)($record['duedate'] ?? 0),
+            'severity' => (string)($record['severity'] ?? ''), 'detail' => '{}', 'url' => '', 'status' => $status,
+            'closecause' => $status === 'open' ? null : (string)($record['closecause'] ?? 'acted'),
+            'timeread' => (int)($record['timeread'] ?? 0), 'timeresolved' => $status === 'open' ? 0 : $now,
+            'timecreated' => $now, 'timemodified' => $now];
+        $row->id = (int)$DB->insert_record('local_crea_pending', $row);
+        return $row;
+    }
+
+    /**
      * An essential objective of the adopted source that no module takes yet (S18): the curricular support of a new
      * module in a change of structure, as a new curricular version would bring it.
      *

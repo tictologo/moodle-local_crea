@@ -67,7 +67,18 @@ final class act_log {
             'timecreated' => time(),
         ];
         $act->sha256 = self::fingerprint($act);
-        return (int)$DB->insert_record('local_crea_act', $act);
+        $act->id = (int)$DB->insert_record('local_crea_act', $act);
+        // Pending items and notices of the act, in the same transaction (C07, S19-2).
+        try {
+            \local_crea\local\inbox\pending_rules::after_act($act);
+        } catch (\dml_exception $e) {
+            // A database error leaves the transaction unusable: the act cannot be kept without its items.
+            throw $e;
+        } catch (\Throwable $e) {
+            // An inbox rule never undoes the act it follows (S19-10); the failure is reported.
+            debugging('local_crea pending rule failed for act ' . $act->id . ': ' . $e->getMessage(), DEBUG_DEVELOPER);
+        }
+        return $act->id;
     }
 
     /** @var int Acts read per batch when a record of a component filters them (S15-9). */

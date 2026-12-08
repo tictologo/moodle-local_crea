@@ -1,0 +1,127 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/calendar_page
+
+    «Calendario institucional» (UI-C07-002, prototype P2 calendar_page).
+
+    Context variables required for this template:
+    * canedit, scopeid - Whether the person leads a scope, and which.
+    * version, published - Current version and its line.
+    * hasdraft, draftline - Draft of the next version.
+    * months - Two months (see local_crea/calendar_month).
+    * agendatitle, hasagenda, agenda - Dates of the two months.
+    * warncount, haswarns, warns - Dates on non-working days.
+    * hasdays, days - Non-working days registered.
+    * versions - Published versions.
+    * prev, next - URLs of the previous and next months.
+
+    Example context (json):
+    {
+        "canedit": true, "scopeid": 1, "version": 3, "published": "Versión 3 publicada · 4/12/26 · Persona",
+        "hasdraft": false, "draftline": "", "months": [], "agendatitle": "Fechas de diciembre y enero",
+        "hasagenda": false, "agenda": [], "warncount": 0, "haswarns": false, "warns": [], "hasdays": false,
+        "days": [], "versions": [], "prev": "#", "next": "#"
+    }
+}}
+<div class="local-crea-calendar" data-region="local_crea-calendar">
+    <div class="local-crea-head">
+        <p class="local-crea-intro mb-0">{{#str}} cal_intro, local_crea {{/str}}</p>
+        {{#canedit}}<button type="button" class="btn btn-primary" data-action="local_crea-calday" data-scopeid="{{scopeid}}">{{#str}} cal_register, local_crea {{/str}}</button>{{/canedit}}
+    </div>
+    <div class="local-crea-calgrid">
+        <div>
+            <div class="local-crea-panel">
+                <p class="mb-1"><span class="local-crea-pill local-crea-pill-green">{{published}}</span></p>
+                {{#hasdraft}}
+                <p class="mb-0"><span class="local-crea-pill local-crea-pill-teal">{{draftline}}</span>
+                    {{#canedit}}<button type="button" class="btn btn-primary local-crea-publish" data-action="local_crea-calpublish" data-scopeid="{{scopeid}}">{{#str}} cal_publish, local_crea {{/str}}</button>{{/canedit}}
+                </p>
+                {{/hasdraft}}
+                <ul class="local-crea-legend-row" aria-label="{{#str}} cal_legend, local_crea {{/str}}">
+                    <li><i class="local-crea-lg-we" aria-hidden="true"></i>{{#str}} cal_lg_weekend, local_crea {{/str}}</li>
+                    <li><i class="local-crea-lg-fest" aria-hidden="true"></i>{{#str}} cal_kind_holiday, local_crea {{/str}}</li>
+                    <li><i class="local-crea-lg-closure" aria-hidden="true"></i>{{#str}} cal_kind_closure, local_crea {{/str}}</li>
+                    <li><i class="local-crea-lg-g" aria-hidden="true"></i>{{#str}} cal_lg_general, local_crea {{/str}}</li>
+                    <li><i class="local-crea-lg-o" aria-hidden="true"></i>{{#str}} cal_lg_operational, local_crea {{/str}}</li>
+                    <li><i class="local-crea-lg-d" aria-hidden="true"></i>{{#str}} cal_lg_decision, local_crea {{/str}}</li>
+                    <li><i class="local-crea-lg-today" aria-hidden="true"></i>{{#str}} cal_lg_today, local_crea {{/str}}</li>
+                </ul>
+                <nav class="d-flex justify-content-between mb-2" aria-label="{{#str}} cal_months, local_crea {{/str}}">
+                    <a href="{{prev}}">{{#str}} cal_prev, local_crea {{/str}}</a>
+                    <a href="{{next}}">{{#str}} cal_next, local_crea {{/str}}</a>
+                </nav>
+                <div class="local-crea-months">{{#months}}{{> local_crea/calendar_month}}{{/months}}</div>
+            </div>
+            <h3 class="h5 mt-4" id="local-crea-agenda">{{agendatitle}}</h3>
+            {{#hasagenda}}
+            <div class="table-responsive">
+                <table class="table table-sm generaltable" aria-labelledby="local-crea-agenda">
+                    <thead><tr>
+                        <th scope="col">{{#str}} cal_col_date, local_crea {{/str}}</th>
+                        <th scope="col">{{#str}} cal_col_what, local_crea {{/str}}</th>
+                        <th scope="col">{{#str}} cal_col_who, local_crea {{/str}}</th>
+                        <th scope="col">{{#str}} cal_col_day, local_crea {{/str}}</th>
+                    </tr></thead>
+                    <tbody>
+                        {{#agenda}}<tr><td><strong>{{date}}</strong></td><td>{{what}}<small class="d-block text-muted">{{code}}</small></td><td>{{who}}</td><td>{{#nonworking}}<span class="local-crea-pill local-crea-pill-amber">{{nonworking}}</span>{{/nonworking}}{{^nonworking}}{{#str}} cal_working, local_crea {{/str}}{{/nonworking}}</td></tr>{{/agenda}}
+                    </tbody>
+                </table>
+            </div>
+            {{/hasagenda}}
+            {{^hasagenda}}<p class="text-muted">{{#str}} cal_noagenda, local_crea {{/str}}</p>{{/hasagenda}}
+        </div>
+        <aside class="local-crea-side">
+            <div class="card"><div class="card-body">
+                <h3 class="h5">{{#str}} cal_warns, local_crea, {{warncount}} {{/str}}</h3>
+                {{#warns}}
+                <div class="local-crea-warn">
+                    <p class="mb-1"><strong>{{title}}</strong></p>
+                    <p class="small text-muted mb-1">{{text}}</p>
+                    {{#canact}}<button type="button" class="btn btn-secondary" data-action="local_crea-confirmdate" data-commitmentid="{{commitmentid}}">{{#str}} cal_confirm, local_crea {{/str}}</button>{{/canact}}
+                </div>
+                {{/warns}}
+                {{^haswarns}}<p class="text-muted mb-0">{{#str}} cal_nowarns, local_crea {{/str}}</p>{{/haswarns}}
+            </div></div>
+            <div class="card"><div class="card-body">
+                <h3 class="h5" id="local-crea-days">{{#str}} cal_days, local_crea {{/str}}</h3>
+                {{#hasdays}}
+                <div class="table-responsive">
+                    <table class="table table-sm generaltable" aria-labelledby="local-crea-days">
+                        <thead><tr>
+                            <th scope="col">{{#str}} cal_col_date, local_crea {{/str}}</th>
+                            <th scope="col">{{#str}} cal_col_type, local_crea {{/str}}</th>
+                            <th scope="col">{{#str}} cal_col_by, local_crea {{/str}}</th>
+                        </tr></thead>
+                        <tbody>
+                            {{#days}}<tr><td><strong>{{date}}</strong>{{#draft}}<small class="d-block">{{#str}} cal_draft, local_crea {{/str}}</small>{{/draft}}{{#discard}}<form method="post" action="{{config.wwwroot}}/local/crea/calendar.php"><input type="hidden" name="discard" value="{{discard}}"><input type="hidden" name="sesskey" value="{{config.sesskey}}"><button type="submit" class="btn btn-link p-0">{{#str}} cal_discard, local_crea {{/str}}</button></form>{{/discard}}</td><td>{{type}}<small class="d-block text-muted">{{why}}</small></td><td>{{by}}<small class="d-block text-muted">{{version}}</small></td></tr>{{/days}}
+                        </tbody>
+                    </table>
+                </div>
+                {{/hasdays}}
+                {{^hasdays}}<p class="text-muted mb-0">{{#str}} cal_nodays, local_crea {{/str}}</p>{{/hasdays}}
+            </div></div>
+            <div class="card"><div class="card-body">
+                <h3 class="h5">{{#str}} cal_versions, local_crea {{/str}}</h3>
+                <ul class="list-unstyled mb-0">
+                    {{#versions}}<li class="mb-2"><strong>{{#str}} cal_version, local_crea, {{v}} {{/str}}</strong> · {{at}} · {{by}}<small class="d-block text-muted">{{text}}</small></li>{{/versions}}
+                    {{^versions}}<li class="text-muted">{{#str}} cal_noversion, local_crea {{/str}}</li>{{/versions}}
+                </ul>
+            </div></div>
+        </aside>
+    </div>
+</div>

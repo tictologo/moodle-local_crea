@@ -56,6 +56,8 @@ class provider implements
         'local_crea_curricular' => ['adoptedby', 'usermodified'],
         'local_crea_operation' => ['userid'],
         'local_crea_observation' => ['authorid', 'responsibleid', 'reviewerid'],
+        'local_crea_pending' => ['responsibleid', 'creatorid', 'resolvedby'],
+        'local_crea_notice_log' => ['userid'],
     ];
 
     /**
@@ -174,6 +176,19 @@ class provider implements
             'evidence' => 'privacy:metadata:observation:evidence',
             'timemodified' => 'privacy:metadata:timemodified',
         ], 'privacy:metadata:observation');
+        $collection->add_database_table('local_crea_pending', [
+            'responsibleid' => 'privacy:metadata:pending:responsibleid',
+            'creatorid' => 'privacy:metadata:pending:creatorid',
+            'resolvedby' => 'privacy:metadata:pending:resolvedby',
+            'timeread' => 'privacy:metadata:pending:timeread',
+            'timemodified' => 'privacy:metadata:timemodified',
+        ], 'privacy:metadata:pending');
+        $collection->add_database_table('local_crea_notice_log', [
+            'userid' => 'privacy:metadata:notice_log:userid',
+            'step' => 'privacy:metadata:notice_log:step',
+            'result' => 'privacy:metadata:notice_log:result',
+        ], 'privacy:metadata:notice_log');
+        $collection->add_subsystem_link('core_message', [], 'privacy:metadata:messages');
         $collection->add_subsystem_link('core_files', [], 'privacy:metadata:filearea');
         return $collection;
     }
@@ -535,6 +550,45 @@ class provider implements
                     'privacy:observations',
                     'local_crea'
                 )]), (object)['observations' => $data]);
+            }
+
+            $pending = $DB->get_records_select(
+                'local_crea_pending',
+                'responsibleid = :u1 OR creatorid = :u2 OR resolvedby = :u3',
+                ['u1' => $userid, 'u2' => $userid, 'u3' => $userid],
+                'id ASC'
+            );
+            $data = array_values(array_map(fn($p) => (object)[
+                'projectid' => (int)$p->projectid,
+                'action' => $p->action,
+                'objecttype' => $p->objecttype,
+                'objectid' => (int)$p->objectid,
+                'objectversion' => (int)$p->objectversion,
+                'object' => $p->objectlabel,
+                'func' => $p->func,
+                'responsibleid' => (int)$p->responsibleid,
+                'creatorid' => (int)$p->creatorid,
+                'resolvedby' => (int)$p->resolvedby,
+                'status' => $p->status,
+                'closecause' => $p->closecause,
+                'duedate' => $p->duedate ? \core_privacy\local\request\transform::datetime($p->duedate) : null,
+                'timeread' => $p->timeread ? \core_privacy\local\request\transform::datetime($p->timeread) : null,
+                'timecreated' => \core_privacy\local\request\transform::datetime($p->timecreated),
+            ], $pending));
+            $notices = $DB->get_records('local_crea_notice_log', ['userid' => $userid], 'id ASC');
+            $sent = array_values(array_map(fn($n) => (object)[
+                'pendingid' => (int)$n->pendingid,
+                'kind' => $n->kind,
+                'step' => $n->step,
+                'channel' => $n->channel,
+                'result' => $n->result,
+                'timesent' => $n->timesent ? \core_privacy\local\request\transform::datetime($n->timesent) : null,
+            ], $notices));
+            if ($data || $sent) {
+                writer::with_context($context)->export_data(array_merge($base, [get_string(
+                    'privacy:pending',
+                    'local_crea'
+                )]), (object)['pending' => $data, 'notices' => $sent]);
             }
 
             $files = $DB->get_records('local_crea_file', ['userid' => $userid], 'id ASC');

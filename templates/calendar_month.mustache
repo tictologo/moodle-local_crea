@@ -1,0 +1,37 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/calendar_month
+
+    One month of the institutional calendar (prototype P2 calendar_month).
+
+    Example context (json):
+    {
+        "name": "diciembre de 2026",
+        "wd": [{"s": "lun", "full": "lunes"}],
+        "weeks": [{"days": [{"out": true}, {"n": 1, "cls": "local-crea-today", "marks": [{"k": "g", "s": "EJ-001", "t": "Recepción"}], "sr": "EJ-001: Recepción"}]}]
+    }
+}}
+<section class="local-crea-month" aria-label="{{name}}">
+    <h4 class="h6">{{name}}</h4>
+    <table class="local-crea-cal">
+        <thead><tr>{{#wd}}<th scope="col" abbr="{{full}}">{{s}}</th>{{/wd}}</tr></thead>
+        <tbody>
+            {{#weeks}}<tr>{{#days}}{{#out}}<td class="local-crea-out"></td>{{/out}}{{^out}}<td class="{{cls}}"><span class="local-crea-dn">{{n}}</span>{{#marks}}<span class="local-crea-mk local-crea-mk-{{k}}" title="{{t}}" aria-hidden="true">{{s}}</span>{{/marks}}{{#sr}}<span class="local-crea-sr">{{sr}}</span>{{/sr}}</td>{{/out}}{{/days}}</tr>{{/weeks}}
+        </tbody>
+    </table>
+</section>
