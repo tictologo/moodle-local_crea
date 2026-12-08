@@ -8,8 +8,8 @@ Estados: **Cubierta** (caso con prueba automatizada que pasa), **Parcial** (cubi
 
 | PA | PHPUnit | Behat | Estado | Nota |
 | --- | --- | --- | --- | --- |
-| PA-X-001A | `access_matrix_test`, `act_log_test`, `enablement_service_test`, `hook_callbacks_test`, `provider_test` | — | Cubierta |  |
-| PA-X-001B | `access_denial_test`, `assignment_service_test`, `availability_service_test`, `calendar_service_test`, `enablement_service_test`, `file_access_test`, `gateway_syllabus_test`, `hook_callbacks_test`, `initiative_form_test`, `project_service_test`, `sync_service_test` | — | Cubierta |  |
+| PA-X-001A | `access_matrix_test`, `act_log_test`, `enablement_service_test`, `scope_cli_test`, `hook_callbacks_test`, `provider_test` | — | Cubierta |  |
+| PA-X-001B | `access_denial_test`, `access_matrix_test`, `assignment_service_test`, `availability_service_test`, `calendar_service_test`, `enablement_service_test`, `file_access_test`, `gateway_syllabus_test`, `hook_callbacks_test`, `inbox_views_test`, `initiative_form_test`, `project_service_test`, `scope_cli_test`, `sync_service_test` | — | Cubierta |  |
 | PA-X-002A | `snapshot_test` | — | Cubierta |  |
 | PA-X-002B | `assignment_service_test`, `process_test`, `decision_forms_test`, `enablement_service_test`, `initiative_form_test`, `project_service_test`, `snapshot_test`, `sync_service_test` | — | Cubierta |  |
 | PA-X-003A | `file_store_test`, `process_test`, `snapshot_test` | — | Cubierta | S21: fallo de la base de datos a mitad de escritura y proceso muerto con el lock (S21-3, S21-4) |

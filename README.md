@@ -5,14 +5,18 @@ Plugin local de Moodle que, integrado con el plugin [Syllabus](https://github.co
 - Moodle 4.5 como base, compatible con Moodle 5.3.
 - Licencia GNU GPL v3 o posterior.
 
-**Estado:** desarrollo del MVP 0.5.0 (liberación prevista el 15 dic 2026). Desde S1 el plugin es instalable pero todavía no tiene vistas de gestión; avance en `docs/hoja-de-ruta.md`.
+**Estado:** 0.5.0, MVP en aceptación (madurez *beta*). Cubre de la demanda hasta «Diseño validado»; recursos y producción, construcción en Moodle y recepción por Experiencia Virtual llegan después (`docs/hoja-de-ruta.md`). Cambios en `CHANGES.md`.
 
-## Instalación para desarrollo
+## Instalación
 
-Copiar o clonar el repositorio en `local/crea` del sitio Moodle y completar la actualización desde *Administración del sitio → Notificaciones*. La página de entrada es `/local/crea/index.php`.
+Requiere Moodle 4.5 (verificado también en 5.3) y `local_syllabus` 1.0.5 o posterior (recomendada 1.1.0). Copiar el plugin en `local/crea` (`public/local/crea` en Moodle 5.1 o posterior) y completar la actualización desde *Administración del sitio → Notificaciones*. Después, el administrador crea los ámbitos y habilita a las personas con `cli/scopes.php`. La página de entrada es `/local/crea/index.php`.
+
+Guía completa: `docs/guia-instalacion.md`. Demostración con datos ficticios: `docs/demostracion.md`.
 
 ## Documentación
 
+- `docs/guia-instalacion.md`: requisitos, instalación, actualización y puesta en marcha.
+- `docs/demostracion.md`: guion de demostración con datos ficticios.
 - `docs/hoja-de-ruta.md`: sesiones, estado y bitácora.
 - `docs/decisiones.md`: decisiones vigentes (prevalecen sobre todo lo demás).
 - `docs/diseno/t1-diseno-tecnico.md`: diseño técnico aprobado.

@@ -126,6 +126,11 @@ jobs:
         env:
           FAIL_AT: '2026120709'
 
+      - name: Upgrade from S17 failing right after the rename of 2026120802, then recovery (PA-X-005B, Codex F7 H5)
+        run: plugin/tests/upgrade/run.sh upgrade 5303017 s7,s10 "" 0 0 1
+        env:
+          FAIL_AFTER: "$dbman->rename_field($table, $field, 'obsnumber');"
+
       - name: Failed upgrade, recovery and upgrade from S19 with approvals (PA-X-005A/B)
         run: plugin/tests/upgrade/run.sh upgrade 1727b9f s7,seed "" 1 1 1
 

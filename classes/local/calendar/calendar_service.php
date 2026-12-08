@@ -190,50 +190,56 @@ final class calendar_service {
      * @param string $description Reason.
      */
     public static function add_draft(int $scopeid, int $day, string $kind, string $description): void {
-        global $DB;
+        // Under the same lock as publishing: the check, the write and the fingerprint never interleave with a
+        // publication (Codex F7 H4, RN-023).
+        self::change($scopeid, function (grant $grant) use ($day, $kind, $description) {
+            global $DB;
 
-        $grant = access_service::authorize('calendar', 0, $scopeid);
-        self::check_draft($day, $kind, $description);
-        $current = $DB->get_record('local_crea_holiday', ['day' => $day]);
-        $now = time();
-        $record = (object)[
-            'day' => $day,
-            'kind' => $kind,
-            'description' => \core_text::substr(trim(clean_param($description, PARAM_TEXT)), 0, 255),
-            'publishedby' => $grant->userid,
-            'status' => 'draft',
-            'usermodified' => $grant->userid,
-            'timemodified' => $now,
-        ];
-        if ($current) {
-            $record->id = $current->id;
-            $DB->update_record('local_crea_holiday', $record);
-        } else {
-            $record->timecreated = $now;
-            try {
+            self::check_draft($day, $kind, $description);
+            $current = $DB->get_record('local_crea_holiday', ['day' => $day]);
+            $now = time();
+            $record = (object)[
+                'day' => $day,
+                'kind' => $kind,
+                'description' => \core_text::substr(trim(clean_param($description, PARAM_TEXT)), 0, 255),
+                'publishedby' => $grant->userid,
+                'status' => 'draft',
+                'usermodified' => $grant->userid,
+                'timemodified' => $now,
+            ];
+            if ($current) {
+                $record->id = $current->id;
+                $DB->update_record('local_crea_holiday', $record);
+            } else {
+                $record->timecreated = $now;
                 $DB->insert_record('local_crea_holiday', $record);
-            } catch (\dml_write_exception $e) {
-                throw new rule_exception('duplicate');
             }
-        }
+            return 0;
+        });
     }
 
     /**
-     * Discard a day of the draft; the row stays as discarded (S3-14).
+     * Discard a day of the draft; the row stays as discarded (S3-14). Under the lock of the calendar and only
+     * while the row is still a draft: a day published meanwhile is never discarded (Codex F7 H4).
      *
      * @param int $scopeid
      * @param int $day
      */
     public static function discard_draft(int $scopeid, int $day): void {
-        global $DB;
+        self::change($scopeid, function (grant $grant) use ($day) {
+            global $DB;
 
-        $grant = access_service::authorize('calendar', 0, $scopeid);
-        $current = $DB->get_record('local_crea_holiday', ['day' => $day, 'status' => 'draft']);
-        if (!$current) {
-            throw new rule_exception('invalidday');
-        }
-        $DB->update_record('local_crea_holiday', (object)['id' => $current->id, 'status' => 'discarded',
-            'usermodified' => $grant->userid, 'timemodified' => time()]);
+            $current = $DB->get_record('local_crea_holiday', ['day' => $day, 'status' => 'draft']);
+            if (!$current) {
+                throw new rule_exception('invalidday');
+            }
+            $DB->execute(
+                "UPDATE {local_crea_holiday} SET status = 'discarded', usermodified = :userid, timemodified = :now
+                  WHERE id = :id AND status = 'draft'",
+                ['userid' => $grant->userid, 'now' => time(), 'id' => $current->id]
+            );
+            return 0;
+        });
     }
 
     /**

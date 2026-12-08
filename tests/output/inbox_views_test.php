@@ -113,4 +113,40 @@ final class inbox_views_test extends \advanced_testcase {
         $this->assertEmpty($context['follow'] ?? null, 'Nobody follows the items of another');
         $OUTPUT->render_from_template('local_crea/pending_page', $context);
     }
+
+    /**
+     * The impact of a draft day names only the projects the leader may consult; a project of another scope is
+     * counted without its code or title (Codex F7 H3, RN-008), and its people are still notified on publishing.
+     *
+     * Criterios: PA-C07-004A, PA-X-001B.
+     *
+     * @covers \local_crea\output\calendar_view::impact_html
+     */
+    public function test_impact_hides_other_scopes(): void {
+        global $DB;
+        $crea = $this->getDataGenerator()->get_plugin_generator('local_crea');
+        $other = $crea->create_project(['scopeid' => $this->f->scopeb->id, 'code' => 'VIR-900',
+            'title' => 'Proyecto de otro ámbito (ficticio)']);
+        $supervisor = $this->getDataGenerator()->create_user();
+        $crea->create_assignment(['projectid' => $other->id, 'userid' => $supervisor->id, 'func' => 'supervisor']);
+        foreach (['general', 'operational'] as $kind) {
+            $crea->create_commitment(['projectid' => $other->id, 'kind' => $kind,
+            'datecurrent' => $DB->get_field('local_crea_commitment', 'datecurrent', ['projectid' => $this->f->project->id,
+                'kind' => 'general'])]);
+        }
+
+        $this->setUser($this->f->users['leader']);
+        cal::add_draft((int)$this->f->scopea->id, $this->monday, 'closure', 'Cierre institucional ficticio');
+        $html = calendar_view::impact_html();
+        $this->assertStringContainsString($this->f->project->code, $html);
+        $this->assertStringNotContainsString('VIR-900', $html);
+        $this->assertStringNotContainsString('Proyecto de otro ámbito', $html);
+        // Two dates of one project: one project counted.
+        $this->assertStringContainsString(s(get_string('cal_impact_others', 'local_crea', 1)), $html);
+
+        $this->setUser($this->f->users['otherleader']);
+        $html = calendar_view::impact_html();
+        $this->assertStringContainsString('VIR-900', $html);
+        $this->assertStringNotContainsString($this->f->project->code, $html);
+    }
 }

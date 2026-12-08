@@ -105,6 +105,7 @@ var localCreaGuard = function(form) {
         var modal = form.modal;
         var dirty = false;
         var asking = false;
+        var question = null;
         var mark = function(e) {
             if (e.target && e.target.closest && e.target.closest('form')) {
                 dirty = true;
@@ -131,16 +132,24 @@ var localCreaGuard = function(form) {
                 if (!dirty) {
                     return close();
                 }
-                if (asking) {
+                // A question still being created or on screen is answered first; one dismissed without an
+                // answer (close button or Escape) no longer counts, so the next close asks again (S22-6).
+                if (asking && (!question || (document.body.contains(question.getRoot()[0]) && question.isVisible()))) {
                     return null;
                 }
                 asking = true;
+                question = null;
                 require(['core/notification'], function(Notification) {
-                    Notification.saveCancelPromise(G.title, G.body, G.discard).then(function() {
+                    // Discarding closes; Cancel, the close button or Escape on the question keep the text.
+                    Notification.saveCancel(G.title, G.body, G.discard, function() {
                         asking = false;
                         dirty = false;
                         close();
-                        return null;
+                    }, function() {
+                        asking = false;
+                    }).then(function(modalquestion) {
+                        question = modalquestion;
+                        return modalquestion;
                     }).catch(function() {
                         asking = false;
                         return null;

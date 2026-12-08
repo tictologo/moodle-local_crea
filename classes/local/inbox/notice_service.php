@@ -124,9 +124,11 @@ final class notice_service {
             $groups[$key][] = $row;
         }
         $sent = 0;
+        // The policy is asked once per project and person in each run.
+        $consult = [];
         foreach ($groups as $group) {
             try {
-                $sent += self::send_group($group, $now);
+                $sent += self::send_group($group, $now, $consult);
             } catch (\Throwable $e) {
                 // One broken notice never holds the others back (S19-10).
                 foreach ($group as $row) {
@@ -172,6 +174,7 @@ final class notice_service {
                  WHERE p.status = 'open' AND pr.mgmtstate = 'active'
               ORDER BY p.id ASC";
         $sent = 0;
+        $consult = [];
         $recordset = $DB->get_recordset_sql($sql);
         foreach ($recordset as $item) {
             $step = pending_service::current_step($item, $today);
@@ -187,7 +190,7 @@ final class notice_service {
                 ['p' => $item->id, 'k' => $kind, 's' => $step['step']]
             ));
             foreach (pending_service::recipients($item, $step['funcs']) as $userid) {
-                if (in_array($userid, $done, true) || !pending_service::pertinent($item, $userid)) {
+                if (in_array($userid, $done, true) || !pending_service::pertinent($item, $userid, $consult)) {
                     continue;
                 }
                 $row = (object)['pendingid' => (int)$item->id, 'userid' => $userid, 'kind' => $kind,
@@ -199,7 +202,7 @@ final class notice_service {
                     // Another run took it first: never twice (RN-023).
                     continue;
                 }
-                $sent += self::send_group([$row], $now);
+                $sent += self::send_group([$row], $now, $consult);
             }
         }
         $recordset->close();
@@ -211,15 +214,17 @@ final class notice_service {
      *
      * @param \stdClass[] $rows
      * @param int $now
+     * @param array $consult Answers of the policy in this run, by project and person.
      * @return int 1 when a message went out.
      */
-    private static function send_group(array $rows, int $now): int {
+    private static function send_group(array $rows, int $now, array &$consult): int {
         global $DB;
 
         $valid = [];
         foreach ($rows as $row) {
             $item = $row->pendingid ? $DB->get_record('local_crea_pending', ['id' => $row->pendingid]) : null;
-            $ok = $row->pendingid ? ($item && $item->status === 'open' && pending_service::pertinent($item, (int)$row->userid))
+            $ok = $row->pendingid
+                ? ($item && $item->status === 'open' && pending_service::pertinent($item, (int)$row->userid, $consult))
                 : self::event_pertinent($row);
             if (
                 $ok && $item && $row->kind !== 'event' && $DB->get_field(
@@ -290,8 +295,12 @@ final class notice_service {
             return false;
         }
         $assignment = $DB->get_record('local_crea_assignment', ['id' => $act->objectid]);
+        $now = time();
+        // A current assignment and the authority to consult its project (Codex F7 H1).
         return $assignment && (int)$assignment->userid === (int)$row->userid
-            && ((int)$assignment->timeend === 0 || (int)$assignment->timeend > time());
+            && (int)$assignment->timestart <= $now
+            && ((int)$assignment->timeend === 0 || (int)$assignment->timeend > $now)
+            && \local_crea\local\access\access_service::can('consult', (int)$assignment->projectid, 0, (int)$row->userid);
     }
 
     /**

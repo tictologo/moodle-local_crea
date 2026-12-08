@@ -201,10 +201,56 @@ final class pending_service {
         global $DB;
 
         $item = $DB->get_record('local_crea_pending', ['id' => $id]);
-        if (!$item || (int)$item->responsibleid !== $userid) {
+        if (!$item || (int)$item->responsibleid !== $userid || !self::consultable([(int)$item->projectid], $userid)) {
             throw new \local_crea\local\access\access_denied();
         }
         return $item;
+    }
+
+    /**
+     * Projects among the given ones that the person may still consult (RN-008, Codex F7 H2): keeping an item of
+     * the inbox (DT-6) gives no access to the current data of a project whose authority ended.
+     *
+     * @param int[] $projectids
+     * @param int $userid
+     * @return int[] The consultable ones.
+     */
+    public static function consultable(array $projectids, int $userid): array {
+        return array_keys(array_filter(\local_crea\local\access\access_service::can_many('consult', $projectids, $userid)));
+    }
+
+    /**
+     * Number of items of a person in projects that the person may consult.
+     *
+     * @param int $userid
+     * @param string $where Extra condition on the item.
+     * @param array $params
+     * @return int
+     */
+    private static function count_visible(int $userid, string $where, array $params = []): int {
+        global $DB;
+
+        $rows = $DB->get_records_sql_menu(
+            "SELECT projectid, COUNT(1) FROM {local_crea_pending}
+              WHERE responsibleid = :userid AND $where
+           GROUP BY projectid",
+            ['userid' => $userid] + $params
+        );
+        $total = 0;
+        foreach (self::consultable(array_keys($rows), $userid) as $projectid) {
+            $total += (int)$rows[$projectid];
+        }
+        return $total;
+    }
+
+    /**
+     * Number of resolved or void items of a person, in projects the person may consult.
+     *
+     * @param int $userid
+     * @return int
+     */
+    public static function closed_count(int $userid): int {
+        return self::count_visible($userid, "status <> 'open'");
     }
 
     /**
@@ -219,10 +265,21 @@ final class pending_service {
         global $DB;
 
         $select = 'responsibleid = :userid AND ' . ($open ? "status = 'open'" : "status <> 'open'");
+        $params = ['userid' => $userid];
+        // Only projects that the person may still consult (Codex F7 H2), filtered in SQL so the limit holds.
+        $projects = $DB->get_fieldset_sql(
+            "SELECT DISTINCT projectid FROM {local_crea_pending} WHERE $select ORDER BY projectid",
+            $params
+        );
+        $visible = self::consultable(array_map('intval', $projects), $userid);
+        if (!$visible) {
+            return [];
+        }
+        [$insql, $inparams] = $DB->get_in_or_equal($visible, SQL_PARAMS_NAMED, 'pj');
         return array_values($DB->get_records_select(
             'local_crea_pending',
-            $select,
-            ['userid' => $userid],
+            "$select AND projectid $insql",
+            $params + $inparams,
             $open ? 'timecreated DESC, id DESC' : 'timeresolved DESC, id DESC',
             '*',
             0,
@@ -239,7 +296,7 @@ final class pending_service {
     public static function unread(int $userid): int {
         global $DB;
 
-        return $DB->count_records('local_crea_pending', ['responsibleid' => $userid, 'status' => 'open', 'timeread' => 0]);
+        return self::count_visible($userid, "status = 'open' AND timeread = 0");
     }
 
     /**
@@ -384,10 +441,25 @@ final class pending_service {
      *
      * @param \stdClass $item
      * @param int $userid
+     * @param array|null $consult Answers of the policy already asked in the same sending run, by project and person.
      * @return bool
      */
-    public static function pertinent(\stdClass $item, int $userid): bool {
+    public static function pertinent(\stdClass $item, int $userid, ?array &$consult = null): bool {
         global $DB;
+
+        // Holding the function is not enough: the person must still be able to consult the project (an
+        // assignment whose enablement was revoked, or a person without local/crea:view, receives nothing;
+        // Codex F7 H1, RN-007, RN-008).
+        $key = (int)$item->projectid . ':' . $userid;
+        if ($consult === null || !isset($consult[$key])) {
+            $can = \local_crea\local\access\access_service::can('consult', (int)$item->projectid, 0, $userid);
+            if ($consult !== null) {
+                $consult[$key] = $can;
+            }
+        }
+        if (!($consult[$key] ?? $can)) {
+            return false;
+        }
 
         $leader = function () use ($DB, $item, $userid): bool {
             $scopeid = (int)$DB->get_field('local_crea_project', 'scopeid', ['id' => $item->projectid]);

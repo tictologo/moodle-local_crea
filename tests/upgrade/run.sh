@@ -26,7 +26,8 @@
 #   tests/upgrade/run.sh clean
 #   ... tests/upgrade/run.sh upgrade <ref> <seeds> [allow] [approved] [apply] [fail]
 #
-#   fail: 1 to make the upgrade fail first; FAIL_AT=<version> fails before that step instead of after the last one.
+#   fail: 1 to make the upgrade fail first; FAIL_AT=<version> fails before that step instead of after the last one;
+#   FAIL_AFTER=<text of a line of db/upgrade.php> fails right after that line, in the middle of a step.
 #   After the last one, the check that the upgrade stays pending needs version.php above the last savepoint (a
 #   release without a new step); when a release adds a step, use FAIL_AT with that step.
 #   seeds: comma separated: s7, s10 (scripts for Antigravity in the earlier version), seed (tests/upgrade/seed.php)
@@ -167,8 +168,13 @@ if [ "$FAIL" = "1" ]; then
     if [ -n "${FAIL_AT:-}" ]; then
         AT="^    if (\$oldversion < ${FAIL_AT}) {"
     fi
-    sed -i "s|${AT}|    throw new \\\\moodle_exception('generalexceptionmessage', 'error', '', 'PA-X-005B: migración fallida (prueba)');\n&|" \
-        "$TARGET/db/upgrade.php"
+    THROW="    throw new \\\\moodle_exception('generalexceptionmessage', 'error', '', 'PA-X-005B: migración fallida (prueba)');"
+    if [ -n "${FAIL_AFTER:-}" ]; then
+        # Right after a line inside a step: the changes before it stay applied without a savepoint (Codex F7 H5).
+        sed -i "s|${FAIL_AFTER}|&\n${THROW}|" "$TARGET/db/upgrade.php"
+    else
+        sed -i "s|${AT}|${THROW}\n&|" "$TARGET/db/upgrade.php"
+    fi
     grep -q "PA-X-005B" "$TARGET/db/upgrade.php"
     if upgrade; then
         cat "$WORK/upgrade.log"; echo "La actualización no debía terminar con una migración fallida"; exit 1

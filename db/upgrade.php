@@ -197,10 +197,11 @@ function xmldb_local_crea_upgrade($oldversion) {
                 $dbman->drop_index($table, $old);
             }
             $dbman->rename_field($table, $field, 'obsnumber');
-            $new = new xmldb_index('projectid_obsnumber', XMLDB_INDEX_UNIQUE, ['projectid', 'obsnumber']);
-            if (!$dbman->index_exists($table, $new)) {
-                $dbman->add_index($table, $new);
-            }
+        }
+        // Outside the rename: a retry after a failure between both changes still creates the index (Codex F7 H5).
+        $new = new xmldb_index('projectid_obsnumber', XMLDB_INDEX_UNIQUE, ['projectid', 'obsnumber']);
+        if ($dbman->table_exists($table) && !$dbman->index_exists($table, $new)) {
+            $dbman->add_index($table, $new);
         }
         upgrade_plugin_savepoint(true, 2026120802, 'local', 'crea');
     }
