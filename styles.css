@@ -1060,7 +1060,8 @@
 }
 
 .local-crea-mprog b {
-    color: #007d98;
+    /* Darker than the P4 teal: 4.5:1 also on the selected card (S20-2, WCAG 1.4.3). */
+    color: #006b82;
     font-size: 14px;
 }
 
@@ -1951,7 +1952,7 @@
 .local-crea-band .num {
     font-size: 22px;
     min-width: 30px;
-    color: #4c8593;
+    color: #3f7280; /* 4.5:1 on the band (S20-2). */
     font-weight: 600;
 }
 
@@ -1961,7 +1962,7 @@
 }
 
 .local-crea-band .meta {
-    color: #627c87;
+    color: #566e78; /* 4.5:1 on the band (S20-2). */
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.025em;

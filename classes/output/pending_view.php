@@ -36,6 +36,9 @@ final class pending_view implements \renderable, \templatable {
     /** @var string[] Full names already read, by user id. */
     private array $names = [];
 
+    /** @var \stdClass[] Acts that created the listed items, by id. */
+    private array $acts = [];
+
     /** @var array seg, fp, fk, fr, follow. */
     private array $params;
 
@@ -122,6 +125,10 @@ final class pending_view implements \renderable, \templatable {
             $fread[] = ['value' => $value, 'label' => get_string($label, 'local_crea'),
                 'selected' => $this->params['fr'] === $value];
         }
+        // The acts that created the listed items, in one query (volume, S20-4).
+        $actids = array_values(array_unique(array_filter(array_map(fn($i) => (int)$i->actid, $list))));
+        $fields = 'id, func, userid, objecttype, objectversion';
+        $this->acts = $actids ? $DB->get_records_list('local_crea_act', 'id', $actids, '', $fields) : [];
         $items = [];
         foreach ($list as $item) {
             $items[] = $this->item($item, $projects[$item->projectid] ?? null);
@@ -412,7 +419,8 @@ final class pending_view implements \renderable, \templatable {
     private function creator(\stdClass $item): string {
         global $DB;
 
-        $act = $DB->get_record('local_crea_act', ['id' => $item->actid], 'id, func, userid, objecttype, objectversion');
+        $act = !(int)$item->actid ? null : ($this->acts[(int)$item->actid]
+            ?? $DB->get_record('local_crea_act', ['id' => $item->actid], 'id, func, userid, objecttype, objectversion'));
         if ($act && $act->objecttype === 'calendar') {
             return get_string('pending_from_calendar', 'local_crea', (int)$act->objectversion);
         }

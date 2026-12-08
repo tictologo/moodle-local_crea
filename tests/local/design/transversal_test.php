@@ -35,6 +35,7 @@ use local_crea\tests\design_fixture;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_crea\local\design\transversal_service
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_crea\local\design\transversal_service::class)]
 final class transversal_test extends \advanced_testcase {
     /** @var design_fixture */
     private design_fixture $f;

@@ -279,6 +279,7 @@ final class structure_view {
                     '/',
                     $file->filename
                 )->out(false) : '',
+                'pdf' => $file ? (new \moodle_url('/local/crea/copy.php', ['id' => (int)$file->id]))->out(false) : '',
                 'v' => (int)($content['structure'] ?? $version->version),
                 'line' => get_string('struct_hist_line', 'local_crea', (object)['req' => (string)($content['request'] ?? ''),
                     'by' => $this->name((int)$version->presentedby), 'at' => validation_view::date((int)$version->timepresented),

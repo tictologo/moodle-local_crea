@@ -91,11 +91,50 @@ final class validation_service {
     public static function module_content(\stdClass $module): array {
         global $DB;
 
+        // Three queries for the whole module, whatever its size (volume, S20-4); the same order and values as
+        // activity_service::activities(), pages() and contributions(), so the copy and its fingerprint do not change.
+        $rows = $DB->get_records(
+            'local_crea_activity',
+            ['moduleid' => (int)$module->id, 'status' => 'active'],
+            'sortorder ASC, id ASC'
+        );
+        $bymoment = [];
+        foreach ($rows as $a) {
+            $bymoment[(string)$a->moment][] = $a;
+        }
+        $pagesof = [];
+        $weightsof = [];
+        if ($rows) {
+            [$in, $params] = $DB->get_in_or_equal(array_keys($rows), SQL_PARAMS_NAMED);
+            foreach (
+                $DB->get_records_select(
+                    'local_crea_page',
+                    "activityid {$in} AND status = 'active'",
+                    $params,
+                    'sortorder ASC, id ASC'
+                ) as $page
+            ) {
+                $pagesof[(int)$page->activityid][] = $page;
+            }
+            foreach (
+                $DB->get_records_select(
+                    'local_crea_contribution',
+                    "activityid {$in}",
+                    $params,
+                    'id ASC',
+                    'id, activityid, objectiveuuid, weight'
+                ) as $c
+            ) {
+                $weightsof[(int)$c->activityid][(string)$c->objectiveuuid] = (int)$c->weight;
+            }
+        }
         $activities = [];
         foreach (activity_service::MOMENTS as $moment) {
-            foreach (activity_service::activities((int)$module->id, $moment) as $a) {
+            foreach ($bymoment[$moment] ?? [] as $a) {
+                $contributions = $weightsof[(int)$a->id] ?? [];
+                ksort($contributions);
                 $pages = [];
-                foreach (activity_service::pages((int)$a->id) as $page) {
+                foreach ($pagesof[(int)$a->id] ?? [] as $page) {
                     $pages[] = ['uuid' => $page->uuid, 'title' => (string)$page->title, 'intention' => (string)$page->intention,
                         'theme' => (string)$page->theme];
                 }
@@ -103,7 +142,7 @@ final class validation_service {
                     'title' => (string)$a->title, 'intention' => (string)$a->intention, 'hours' => (int)$a->hours,
                     'orientation' => (string)$a->orientation, 'modality' => (string)$a->modality,
                     'evaluative' => (string)$a->evaluative, 'criteria' => (string)$a->criteria, 'pages' => $pages,
-                    'contributions' => activity_service::contributions((int)$a->id)];
+                    'contributions' => $contributions];
             }
         }
         $uuids = [];
@@ -191,6 +230,8 @@ final class validation_service {
      * @return array
      */
     public static function component_content(int $projectid, string $kind): array {
+        global $DB;
+
         $route = transversal_service::route(module_service::read($projectid));
         $content = ['component' => $kind];
         if ($kind === 'presentation') {
@@ -211,6 +252,23 @@ final class validation_service {
                 evaluation_service::objectives($projectid)
             );
         }
+        // The contributions of the whole project in one query (volume, S20-4), as activity_service::contributions()
+        // gives them for each activity: weight by objective identity, in key order.
+        $weightsof = [];
+        if ($kind === 'evaluation') {
+            $records = $DB->get_recordset_sql(
+                "SELECT c.id, c.activityid, c.objectiveuuid, c.weight
+                   FROM {local_crea_contribution} c
+                   JOIN {local_crea_activity} a ON a.id = c.activityid
+                   JOIN {local_crea_module} m ON m.id = a.moduleid
+                  WHERE m.projectid = ?",
+                [$projectid]
+            );
+            foreach ($records as $record) {
+                $weightsof[(int)$record->activityid][(string)$record->objectiveuuid] = (int)$record->weight;
+            }
+            $records->close();
+        }
         $content['route'] = [];
         foreach ($route as $entry) {
             $items = [];
@@ -221,8 +279,9 @@ final class validation_service {
                     } else if ($kind === 'guide') {
                         $items[] = [$a->uuid, $moment, (string)$a->title, (string)$a->orientation];
                     } else if ($moment !== 'explore') {
-                        $items[] = [$a->uuid, $moment, (string)$a->title, (string)$a->evaluative,
-                            activity_service::contributions((int)$a->id)];
+                        $weights = $weightsof[(int)$a->id] ?? [];
+                        ksort($weights);
+                        $items[] = [$a->uuid, $moment, (string)$a->title, (string)$a->evaluative, $weights];
                     }
                 }
             }

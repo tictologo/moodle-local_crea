@@ -457,7 +457,7 @@ final class syllabus_view {
     public static function require_js(\moodle_page $page): void {
         $page->requires->js_amd_inline("
 require(['core_form/modalform', 'core/toast', 'core/str'], function(ModalForm, Toast, Str) {
-    var root = document.querySelector('[data-region=\"local_crea-syllabus\"]');
+" . page::guard_js() . "    var root = document.querySelector('[data-region=\"local_crea-syllabus\"]');
     if (!root) {
         return;
     }
@@ -482,6 +482,7 @@ require(['core_form/modalform', 'core/toast', 'core/str'], function(ModalForm, T
             saveButtonText: Str.get_string(spec[2], 'local_crea'),
             returnFocus: button
         });
+        localCreaGuard(form);
         form.addEventListener(form.events.FORM_SUBMITTED, function(ev) {
             if (ev.detail.next) {
                 open(ev.detail.next === 'newdoc' ? 'local_crea-newdoc' : 'local_crea-fix', button, {field: ev.detail.field});

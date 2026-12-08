@@ -44,10 +44,11 @@ class behat_local_crea extends behat_base {
     }
 
     /**
-     * Pages with an identifier: «project» is «Abrir proyecto» of the project with that code and
-     * «syllabus» its Syllabus tab (S9).
+     * Pages with an identifier: «project» is «Abrir proyecto» of the project with that code,
+     * «syllabus» its Syllabus tab (S9) and «project view» one view of the ficha by its parameters (S20).
      *
      * Usage: I am on the "VIR-024" "local_crea > project" page
+     * Usage: I am on the "VIR-024 > tab=design&space=eval" "local_crea > project view" page
      *
      * @param string $type
      * @param string $identifier
@@ -63,6 +64,23 @@ class behat_local_crea extends behat_base {
             case 'syllabus':
                 $id = $DB->get_field('local_crea_project', 'id', ['code' => $identifier], MUST_EXIST);
                 return new moodle_url('/local/crea/syllabus.php', ['id' => $id]);
+            case 'project view':
+                // One view of the ficha by its parameters, as «VIR-024 > tab=design&space=eval» (S20).
+                [$code, $query] = array_map('trim', explode('>', $identifier, 2)) + ['', ''];
+                $id = $DB->get_field('local_crea_project', 'id', ['code' => $code], MUST_EXIST);
+                parse_str($query, $params);
+                if (isset($params['module'])) {
+                    // A module by its position: m=1 is the first active module.
+                    $modules = array_values($DB->get_records(
+                        'local_crea_module',
+                        ['projectid' => $id, 'status' => 'active'],
+                        'sortorder ASC, id ASC',
+                        'id, uuid'
+                    ));
+                    $params['m'] = $modules[(int)$params['module'] - 1]->uuid;
+                    unset($params['module']);
+                }
+                return new moodle_url('/local/crea/project.php', ['id' => $id] + $params);
             default:
                 throw new Exception('Unrecognised local_crea page type "' . $type . '."');
         }
