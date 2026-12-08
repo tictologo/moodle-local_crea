@@ -129,9 +129,11 @@ final class inbox_views_test extends \advanced_testcase {
             'title' => 'Proyecto de otro ámbito (ficticio)']);
         $supervisor = $this->getDataGenerator()->create_user();
         $crea->create_assignment(['projectid' => $other->id, 'userid' => $supervisor->id, 'func' => 'supervisor']);
-        $crea->create_commitment(['projectid' => $other->id, 'kind' => 'general',
+        foreach (['general', 'operational'] as $kind) {
+            $crea->create_commitment(['projectid' => $other->id, 'kind' => $kind,
             'datecurrent' => $DB->get_field('local_crea_commitment', 'datecurrent', ['projectid' => $this->f->project->id,
                 'kind' => 'general'])]);
+        }
 
         $this->setUser($this->f->users['leader']);
         cal::add_draft((int)$this->f->scopea->id, $this->monday, 'closure', 'Cierre institucional ficticio');
@@ -139,6 +141,7 @@ final class inbox_views_test extends \advanced_testcase {
         $this->assertStringContainsString($this->f->project->code, $html);
         $this->assertStringNotContainsString('VIR-900', $html);
         $this->assertStringNotContainsString('Proyecto de otro ámbito', $html);
+        // Two dates of one project: one project counted.
         $this->assertStringContainsString(s(get_string('cal_impact_others', 'local_crea', 1)), $html);
 
         $this->setUser($this->f->users['otherleader']);

@@ -184,14 +184,14 @@ final class calendar_view implements \renderable, \templatable {
         // the others are counted without identifying them (Codex F7 H3, RN-008). The notices still go to the
         // people of every affected project.
         $visible = array_flip(\local_crea\output\commitments_view::visible_projects((int)$USER->id));
-        $hidden = 0;
+        $hidden = [];
         foreach (cal::drafts() as $draft) {
             $date = userdate(cal::timestamp_of((int)$draft->day), get_string('strftimedaydate', 'langconfig'), cal::TIMEZONE);
             $changes[] = $date . ' · ' . get_string('cal_kind_' . $draft->kind, 'local_crea') . ' · '
                 . format_string($draft->description);
             foreach (cal::impact((int)$draft->day) as $affected) {
                 if (!isset($visible[(int)$affected['projectid']])) {
-                    $hidden++;
+                    $hidden[(int)$affected['projectid']] = true;
                     continue;
                 }
                 $project = $DB->get_record('local_crea_project', ['id' => $affected['projectid']], 'id, code, title');
@@ -211,7 +211,7 @@ final class calendar_view implements \renderable, \templatable {
             ['role' => 'note']
         );
         if ($hidden) {
-            $rows[] = get_string('cal_impact_others', 'local_crea', $hidden);
+            $rows[] = get_string('cal_impact_others', 'local_crea', count($hidden));
         }
         $list = $rows ? \html_writer::alist(array_map('s', $rows)) : \html_writer::tag('p', get_string(
             'cal_impact_none',

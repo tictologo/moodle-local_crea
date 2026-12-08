@@ -273,6 +273,29 @@ final class calendar_service_test extends \advanced_testcase {
         }
         $this->assertSame('published', $DB->get_field('local_crea_holiday', 'status', ['day' => $day]));
         $this->assertFalse(calendar_service::is_working_day($day));
+
+        // Adding a draft day while another day is published: the check runs after the publication.
+        $next = (int)(new \DateTimeImmutable('now', new \DateTimeZone(calendar_service::TIMEZONE)))
+            ->modify('+21 days')->modify('next wednesday')->format('Ymd');
+        $CFG->lock_factory = '\\local_crea\\tests\\lock_hook';
+        try {
+            \local_crea\tests\lock_hook::$before = fn() => calendar_service::publish_day(
+                $scopeid,
+                $next,
+                'holiday',
+                'Festivo ficticio'
+            );
+            try {
+                calendar_service::add_draft($scopeid, $next, 'closure', 'Cierre ficticio');
+                $this->fail('A published day went back to the draft');
+            } catch (rule_exception $e) {
+                $this->assertSame('rule_duplicate', $e->errorcode);
+            }
+        } finally {
+            \local_crea\tests\lock_hook::$before = null;
+            unset($CFG->lock_factory);
+        }
+        $this->assertSame('published', $DB->get_field('local_crea_holiday', 'status', ['day' => $next]));
         try {
             calendar_service::add_draft($scopeid, $day, 'holiday', 'Otro motivo ficticio');
             $this->fail('A published day went back to the draft');

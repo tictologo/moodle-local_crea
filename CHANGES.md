@@ -21,6 +21,7 @@ Requiere Moodle 4.5 (verificado también en Moodle 5.3) y `local_syllabus` 1.0.5
 - `cli/scopes.php`: el administrador crea ámbitos y habilita personas sin tocar código (S22-2).
 - Los servicios de archivos cargan la File API por sí mismos, así funcionan también desde la línea de órdenes (S22-3).
 - Cerrar con la X o con Esc la pregunta «¿Descartar lo escrito?» ya no deja el diálogo sin poder cerrarse (S22-6).
+- Revisión final de Codex (S22-7, S22-8): avisos, recordatorios y bandeja solo para quien todavía puede consultar el proyecto; el impacto del calendario no nombra proyectos de otros ámbitos; el borrador del calendario no puede deshacer una publicación; la actualización recuperada tras un fallo deja el esquema completo; el PDF de copia fija exige instantánea íntegra; el calendario y los recordatorios leen la autoridad por lotes.
 - Madurez *beta* y versión 0.5.0 (S22-1). Sin cambio de esquema: actualizar desde 0.4.x no migra datos.
 
 ### Limitaciones conocidas

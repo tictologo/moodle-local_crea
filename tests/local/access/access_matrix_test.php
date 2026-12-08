@@ -266,6 +266,10 @@ final class access_matrix_test extends \advanced_testcase {
         $DB->set_field('local_crea_enablement', 'timerevoked', time() - 1, ['id' => $f->enablements['expert']->id]);
         $DB->set_field('local_crea_assignment', 'timeend', time() - 1, ['projectid' => $pids[1], 'func' => 'ev']);
         $DB->set_field('local_crea_assignment', 'timestart', time() + DAYSECS, ['projectid' => $pids[4], 'func' => 'supervisor']);
+        // The DI of VIR-904 leaves the function and is then its expert: authorship still bars validating (RN-009).
+        $DB->set_field('local_crea_assignment', 'timeend', time() - 1, ['projectid' => $pids[4], 'func' => 'di']);
+        $crea->create_enablement(['scopeid' => $f->scopea->id, 'userid' => $f->users['di']->id, 'func' => 'expert']);
+        $crea->create_assignment(['projectid' => $pids[4], 'userid' => $f->users['di']->id, 'func' => 'expert']);
 
         $checked = 0;
         foreach (access_service::actions() as $action) {
@@ -280,6 +284,21 @@ final class access_matrix_test extends \advanced_testcase {
             }
         }
         $this->assertGreaterThan(20, $checked, 'Some answers are yes');
+        $this->assertFalse(access_service::can('validate_discipline', $pids[4], 0, (int)$f->users['di']->id), 'RN-009');
+
+        // Nothing of a batch survives it: not after an error, not for another person.
+        try {
+            access_service::can_many('no_such_action', $pids, (int)$f->users['leader']->id);
+            $this->fail('Unknown action accepted');
+        } catch (\coding_exception $e) {
+            $this->assertStringContainsString('no_such_action', $e->getMessage());
+        }
+        $DB->set_field('local_crea_enablement', 'timerevoked', time() - 1, ['id' => $f->enablements['leader']->id]);
+        $this->assertFalse(access_service::can('consult', $pids[0], 0, (int)$f->users['leader']->id));
+        $this->assertSame(
+            [$pids[0] => true, $pids[1] => false],
+            access_service::can_many('consult', [$pids[0], $pids[1]], (int)$f->users['di']->id)
+        );
         $this->assertSame([], access_service::can_many('consult', [], (int)$f->users['leader']->id));
     }
 }
