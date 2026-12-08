@@ -33,6 +33,13 @@ final class copy_pdf {
     /** @var string[] Name of the copy of a component as P6 shows it. */
     private const COPIES = ['presentation' => 'Presentacion', 'evaluation' => 'Evaluacion', 'guide' => 'Guia'];
 
+    /** @var array[] Positional route items of a component copy (validation_service::component_content()). */
+    private const ITEMS = [
+        'presentation' => ['uuid', 'moment', 'title', 'hours'],
+        'guide' => ['uuid', 'moment', 'title', 'orientation'],
+        'evaluation' => ['uuid', 'moment', 'title', 'evaluative', 'contributions'],
+    ];
+
     /** @var string[] Keys whose integer values are hundredths (hours and weights, S12-1 and S13). */
     private const HUNDREDTHS = ['hours', 'weight'];
 
@@ -143,7 +150,7 @@ final class copy_pdf {
             . '<table cellpadding="3" border="0">' . $head . '</table>'
             . '<p style="font-size:8pt;color:#555">' . s(get_string('copy_pdf_note', 'local_crea')) . '</p>'
             . '<h2 style="font-size:11pt">' . s(get_string('copy_pdf_content', 'local_crea')) . '</h2>'
-            . self::tree($content);
+            . self::tree($content, '', (string)($content['component'] ?? ''));
         $pdf->writeHTML($html, true, false, true, false, '');
         return $pdf->Output($name . '.pdf', 'S');
     }
@@ -154,9 +161,10 @@ final class copy_pdf {
      *
      * @param mixed $value
      * @param string $key Key of the value, to format hundredths.
+     * @param string $component Kind of a component copy, whose route items are positional lists.
      * @return string HTML for TCPDF.
      */
-    public static function tree($value, string $key = ''): string {
+    public static function tree($value, string $key = '', string $component = ''): string {
         if (!is_array($value)) {
             return self::scalar($value, $key);
         }
@@ -165,8 +173,15 @@ final class copy_pdf {
         }
         if (array_is_list($value)) {
             $items = '';
+            $labels = $key === 'items' ? (self::ITEMS[$component] ?? null) : null;
             foreach ($value as $i => $item) {
-                $items .= '<tr><td width="6%">' . ($i + 1) . '.</td><td width="94%">' . self::tree($item, $key) . '</td></tr>';
+                // A positional route item is shown with its names, so hours and weights read in units; the copy
+                // itself (and its fingerprint) stays as it was fixed.
+                if ($labels && is_array($item) && array_is_list($item) && count($item) === count($labels)) {
+                    $item = array_combine($labels, $item);
+                }
+                $items .= '<tr><td width="6%">' . ($i + 1) . '.</td><td width="94%">' . self::tree($item, $key, $component)
+                    . '</td></tr>';
             }
             return '<table cellpadding="2" border="0">' . $items . '</table>';
         }
@@ -175,7 +190,7 @@ final class copy_pdf {
             // A map of contributions is keyed by objective identity: its values are weights.
             $child = $key === 'contributions' ? 'weight' : (string)$k;
             $rows .= '<tr><td width="28%" style="color:#333"><b>' . s(self::label('copy_key_', (string)$k)) . '</b></td>'
-                . '<td width="72%">' . self::tree($item, $child) . '</td></tr>';
+                . '<td width="72%">' . self::tree($item, $child, $component) . '</td></tr>';
         }
         return '<table cellpadding="2" border="1" style="border-color:#bbb">' . $rows . '</table>';
     }

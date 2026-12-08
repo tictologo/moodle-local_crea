@@ -34,6 +34,10 @@ use local_crea\tests\design_fixture;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_crea\output\ficha
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_crea\output\ficha::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_crea\output\observation_view::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_crea\output\pending_view::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_crea\output\calendar_view::class)]
 final class volume_test extends \advanced_testcase {
     /** @var int Most queries of one reading of the ficha with a full project (S20-4). */
     private const FICHA_BUDGET = 300;

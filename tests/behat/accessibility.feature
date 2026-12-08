@@ -153,7 +153,8 @@ Feature: Accessibility and continuity of editing across the MVP
     # Keeping the text: the dialogue stays open with it.
     And I click on "Cancel" "button" in the "Discard what you typed?" "dialogue"
     And the field "Guiding question or title" matches value "¿Para qué aprendemos? (ficticia)"
-    # Escape asks the same.
+    # Escape asks the same, from inside the dialogue.
+    And I set the field "Didactic intention" to "Relacionar aprendizaje y propósito (ficticio)."
     And I press the escape key
     And I should see "Discard what you typed?"
     And I click on "Discard changes" "button" in the "Discard what you typed?" "dialogue"
@@ -164,3 +165,14 @@ Feature: Accessibility and continuity of editing across the MVP
     And I click on "Cancel" "button" in the ".modal-footer" "css_element"
     And I should not see "Discard what you typed?"
     And I should not see "Guiding question or title"
+    # The close button asks too; saving closes without asking.
+    And I press "+ Add lesson"
+    And I set the field "Guiding question or title" to "¿Para qué aprendemos? (ficticia)"
+    And I click on "Close" "button" in the ".modal-header" "css_element"
+    And I should see "Discard what you typed?"
+    And I click on "Cancel" "button" in the "Discard what you typed?" "dialogue"
+    And I set the field "Didactic intention" to "Relacionar aprendizaje y propósito (ficticio)."
+    And I set the field "Estimated dedication (hours)" to "4"
+    And I click on "Save" "button" in the ".modal-footer" "css_element"
+    And I should not see "Discard what you typed?"
+    And I should see "¿Para qué aprendemos? (ficticia)"

@@ -30,6 +30,7 @@ use local_crea\tests\design_fixture;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_crea\form\confirm_date_form
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_crea\form\confirm_date_form::class)]
 final class inbox_forms_test extends \advanced_testcase {
     /** @var design_fixture */
     private design_fixture $f;

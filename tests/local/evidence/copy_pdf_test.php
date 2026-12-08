@@ -17,6 +17,7 @@
 namespace local_crea\local\evidence;
 
 use local_crea\local\design\activity_service;
+use local_crea\local\design\evaluation_service;
 use local_crea\local\design\module_service;
 use local_crea\local\validation\validation_service;
 use local_crea\tests\design_fixture;
@@ -31,6 +32,7 @@ use local_crea\tests\design_fixture;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_crea\local\evidence\copy_pdf
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_crea\local\evidence\copy_pdf::class)]
 final class copy_pdf_test extends \advanced_testcase {
     /** @var design_fixture */
     private design_fixture $f;
@@ -144,10 +146,10 @@ final class copy_pdf_test extends \advanced_testcase {
         $this->assertNull(copy_pdf::resolve((int)$this->file->id, (int)$this->f->users['nobody']->id));
         $this->assertNull(copy_pdf::resolve((int)$this->file->id, (int)$this->f->users['otherleader']->id));
         $this->assertNull(copy_pdf::resolve((int)$this->file->id + 1000, (int)$this->f->users['di']->id));
+        // The document of the adopted source is a cited file of the project, but not a fixed copy.
         $other = $DB->get_record_select('local_crea_file', "purpose <> 'snapshot'", [], '*', IGNORE_MULTIPLE);
-        if ($other) {
-            $this->assertNull(copy_pdf::resolve((int)$other->id, (int)$this->f->users['di']->id));
-        }
+        $this->assertNotFalse($other);
+        $this->assertNull(copy_pdf::resolve((int)$other->id, (int)$this->f->users['di']->id));
 
         // A version row whose fingerprint does not match the bytes is not this copy.
         $DB->set_field('local_crea_version', 'sha256', str_repeat('0', 64), ['id' => $this->version->id]);
@@ -164,5 +166,89 @@ final class copy_pdf_test extends \advanced_testcase {
         $this->assertNull(copy_pdf::resolve((int)$this->file->id, (int)$this->f->users['di']->id));
         $this->assertSame(1, $DB->count_records('local_crea_act', ['action' => 'file_altered',
             'objectid' => (int)$this->file->id]));
+    }
+
+    /**
+     * A component copy keeps its route items as positional lists: the PDF names them and shows hours and weights in
+     * units; a structure and a general resource are named as P6 does.
+     *
+     * Criterios: PA-C03-007A.
+     *
+     * @covers \local_crea\local\evidence\copy_pdf::tree
+     * @covers \local_crea\local\evidence\copy_pdf::name
+     */
+    public function test_component_copies(): void {
+        $id = (int)$this->f->project->id;
+        $evaluation = validation_service::component_content($id, 'evaluation');
+        $html = copy_pdf::tree($evaluation, '', 'evaluation');
+        $this->assertStringContainsString(format_float(26.67, 2, true, true), $html);
+        $this->assertStringNotContainsString('>2667<', $html);
+        $this->assertStringContainsString(s(get_string('copy_key_contributions', 'local_crea')), $html);
+        $presentation = validation_service::component_content($id, 'presentation');
+        $html = copy_pdf::tree($presentation, '', 'presentation');
+        $this->assertStringContainsString(format_float(16, 2, true, true), $html);
+        $this->assertStringNotContainsString('>1600<', $html);
+
+        $project = $this->f->project();
+        $structure = (object)['objecttype' => 'structure', 'objectid' => 1, 'version' => 2];
+        $this->assertSame(
+            validation_service::copy_name((string)$project->code, 'Estructura', 2),
+            copy_pdf::name($structure, $project, [])
+        );
+        $need = (object)['objecttype' => 'need', 'objectid' => 7, 'version' => 1];
+        $this->assertSame(
+            validation_service::copy_name((string)$project->code, 'Recurso7', 1),
+            copy_pdf::name($need, $project, [])
+        );
+    }
+
+    /**
+     * Reading a module in three queries (S20-4) gives exactly the content of the reading by activity, so the
+     * fingerprint of every copy already presented stays the same: same order, types and keys, without inactive
+     * activities, with contributions to several objectives.
+     *
+     * Criterios: PA-X-002A.
+     *
+     * @covers \local_crea\local\validation\validation_service::module_content
+     * @covers \local_crea\local\validation\validation_service::component_content
+     */
+    public function test_content_is_unchanged(): void {
+        global $DB;
+        $id = (int)$this->f->project->id;
+        $module = module_service::modules($id)[0];
+        $crea = $this->getDataGenerator()->get_plugin_generator('local_crea');
+        $crea->create_transversal(['projectid' => $id, 'statement' => 'Transversal ficticio.']);
+        $extra = $crea->create_activity(['moduleid' => $module->id, 'moment' => 'demonstrate', 'modkind' => 'assign',
+            'title' => 'Entrega ficticia', 'evaluative' => 'summative', 'weight' => 12.5, 'ot1' => 7]);
+        $inactive = $crea->create_activity(['moduleid' => $module->id, 'moment' => 'share', 'title' => 'Retirada ficticia']);
+        $DB->set_field('local_crea_activity', 'status', 'retired', ['id' => $inactive->id]);
+
+        $activities = [];
+        foreach (activity_service::MOMENTS as $moment) {
+            foreach (activity_service::activities((int)$module->id, $moment) as $a) {
+                $pages = [];
+                foreach (activity_service::pages((int)$a->id) as $page) {
+                    $pages[] = ['uuid' => $page->uuid, 'title' => (string)$page->title,
+                        'intention' => (string)$page->intention, 'theme' => (string)$page->theme];
+                }
+                $activities[] = ['uuid' => $a->uuid, 'moment' => $a->moment, 'modkind' => (string)$a->modkind,
+                    'title' => (string)$a->title, 'intention' => (string)$a->intention, 'hours' => (int)$a->hours,
+                    'orientation' => (string)$a->orientation, 'modality' => (string)$a->modality,
+                    'evaluative' => (string)$a->evaluative, 'criteria' => (string)$a->criteria, 'pages' => $pages,
+                    'contributions' => activity_service::contributions((int)$a->id)];
+            }
+        }
+        $content = validation_service::module_content($module);
+        $this->assertSame(json_encode($activities), json_encode($content['activities']));
+        $this->assertNotContains((string)$inactive->uuid, array_column($content['activities'], 'uuid'));
+
+        $evaluation = validation_service::component_content($id, 'evaluation');
+        foreach ($evaluation['route'] as $entry) {
+            foreach ($entry['items'] as $item) {
+                $activity = $DB->get_record('local_crea_activity', ['uuid' => $item[0]], 'id', MUST_EXIST);
+                $this->assertSame(json_encode(activity_service::contributions((int)$activity->id)), json_encode($item[4]));
+            }
+        }
+        $this->assertNotEmpty(evaluation_service::objectives($id));
     }
 }

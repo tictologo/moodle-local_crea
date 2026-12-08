@@ -33,6 +33,7 @@ use local_crea\tests\design_fixture;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_crea\local\design\evaluation_service
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_crea\local\design\evaluation_service::class)]
 final class evaluation_matrix_test extends \advanced_testcase {
     /** @var design_fixture */
     private design_fixture $f;

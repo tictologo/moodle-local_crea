@@ -70,6 +70,8 @@ Feature: Comparte and Demuestra of a module
     And I click on "Save" "button" in the ".modal-footer" "css_element"
     Then I should see "A formative activity does not contribute to the integral matrix." in the ".modal-dialog" "css_element"
     And I click on "Cancel" "button" in the ".modal-footer" "css_element"
+    # The refused value is discarded on purpose (S20-1).
+    And I click on "Discard changes" "button" in the "Discard what you typed?" "dialogue"
     And I click on "Demonstrate" "link" in the ".local-crea-mnav" "css_element"
     And I press "Expand all"
     And I click on "Edit" "button" in the "//section[contains(., 'Evidencia del objetivo esencial (ficticia)')]" "xpath_element"

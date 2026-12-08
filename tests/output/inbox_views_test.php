@@ -30,6 +30,7 @@ use local_crea\tests\design_fixture;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_crea\output\pending_view
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_crea\output\pending_view::class)]
 final class inbox_views_test extends \advanced_testcase {
     /** @var design_fixture */
     private design_fixture $f;

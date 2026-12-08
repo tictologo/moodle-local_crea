@@ -154,9 +154,13 @@ final class observation_view {
     public function rows(\moodle_url $base, ?string $objecttype = null, int $objectid = 0, string $show = ''): array {
         $rows = [];
         $list = obs::list((int)$this->project->id, $objecttype, $objectid);
-        $this->histories += obs::histories(array_map(fn($o) => (int)$o->id, $list));
+        // Read again on every list: a view is built for one reading of a request, never reused after a write.
+        $this->histories = array_replace(
+            $this->histories,
+            array_fill_keys(array_map(fn($o) => (int)$o->id, $list), []),
+            obs::histories(array_map(fn($o) => (int)$o->id, $list))
+        );
         foreach ($list as $o) {
-            $this->histories += [(int)$o->id => []];
             $rows[] = $this->row($o, $base, $show);
         }
         return $rows;

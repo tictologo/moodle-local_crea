@@ -83,21 +83,20 @@ final class page {
      * discarding; a successful save closes it as usual. A failed save (expired session, lost connection) keeps
      * the dialogue open with the text, as core_form/modalform does.
      *
-     * The result defines the function «localCreaGuard(form)», to call right after «new ModalForm(...)». The page
-     * also keeps the session alive while it is open, so a long edit does not expire under the person (HU-X-006).
+     * The result defines the function «localCreaGuard(form)», to call right after «new ModalForm(...)». While the
+     * dialogue is open the session is kept alive, so a long edit does not expire under the person (HU-X-006); a page
+     * left open without a dialogue expires as usual.
      *
      * @return string JavaScript for a js_amd_inline() block.
      */
     public static function guard_js(): string {
-        static $alive = false;
-        if (!$alive) {
-            \core\session\manager::keepalive();
-            $alive = true;
-        }
+        global $CFG;
         $str = json_encode([
             'title' => get_string('guard_title', 'local_crea'),
             'body' => get_string('guard_body', 'local_crea'),
             'discard' => get_string('guard_discard', 'local_crea'),
+            // While a dialogue is open the session is touched a few times per timeout, never once it closes (S20-1).
+            'touch' => max(60, min(600, (int)floor(((int)$CFG->sessiontimeout) / 3))) * 1000,
         ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         return <<<JS
 var localCreaGuard = function(form) {
@@ -115,6 +114,16 @@ var localCreaGuard = function(form) {
         modal.getRoot()[0].addEventListener('change', mark);
         form.addEventListener(form.events.FORM_SUBMITTED, function() {
             dirty = false;
+        });
+        var timer = window.setInterval(function() {
+            require(['core/ajax'], function(Ajax) {
+                Ajax.call([{methodname: 'core_session_touch', args: {}}])[0].catch(function() {
+                    return null;
+                });
+            });
+        }, G.touch);
+        modal.getRoot().on('modal:hidden modal:destroyed', function() {
+            window.clearInterval(timer);
         });
         // Cancel, the close button and Escape all end in hide() or, for a modal form, destroy() (removeOnClose).
         var guard = function(close) {
