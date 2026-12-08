@@ -37,7 +37,7 @@ use local_crea\local\project\project_guard;
 final class snapshot {
     /** @var string[] Objects with their own version (T1: module, each cross-cutting component and, S16-3, each
      * general resource, which P6 validates one by one). */
-    public const OBJECTTYPES = ['module', 'component', 'need'];
+    public const OBJECTTYPES = ['module', 'component', 'need', 'structure'];
 
     /** @var array[] Guarded writes that may fix a version, with the act they record and the objects they may fix:
      * the DI presents a module; an expert or a supervisor fixes the copy of a component or general resource that
@@ -49,10 +49,12 @@ final class snapshot {
         'edit_design' => ['act' => 'carry', 'types' => ['module']],
         'validate_discipline' => ['act' => 'fix', 'types' => ['component', 'need']],
         'validate_pedagogy' => ['act' => 'fix', 'types' => ['component', 'need']],
+        // Applying a change of structure keeps the whole previous structure as a fixed copy (RF-C03-009, S18-3).
+        'apply_structure' => ['act' => 'preserve', 'types' => ['structure']],
     ];
 
     /** @var string[] Change classes (P5): initial, editorial carries conformities, the rest do not. */
-    public const CHANGECLASSES = ['initial', 'editorial', 'didactic', 'evaluative', 'tutoring', 'resource'];
+    public const CHANGECLASSES = ['initial', 'editorial', 'didactic', 'evaluative', 'tutoring', 'resource', 'structure'];
 
     /**
      * Present a new version of an object. Runs inside project_guard::write() with action «present», or with a

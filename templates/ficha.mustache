@@ -32,7 +32,8 @@
         "title": "Módulo", "bar": true, "pct": 0, "line": "48 horas académicas · Sin iniciar", "current": false}],
         "integral": true, "tabs": [{"url": "https://example.com", "label": "Resumen", "icon": "", "current": true}],
         "regionlabel": "Resumen", "consult": "", "notices": [], "body": "<p>Panel</p>",
-        "decisionsurl": "https://example.com/d", "decisions": null
+        "decisionsurl": "https://example.com/d", "decisions": null,
+        "structureurl": "https://example.com/s", "structurebadge": false, "badgeclass": "badge badge-danger"
     }
 }}
 <div class="local-crea local-crea-fichapage" data-region="local_crea-ficha" data-projectid="{{projectid}}" data-revision="{{revision}}" data-module="{{modulekey}}">
@@ -56,7 +57,7 @@
                 </form>
                 {{/others.0}}
                 <button type="button" class="btn btn-primary" disabled title="{{#str}} ficha_act_env_why, local_crea {{/str}}">{{#str}} ficha_act_env, local_crea {{/str}}</button>
-                <button type="button" class="btn btn-secondary" disabled title="{{#str}} ficha_act_structure_why, local_crea {{/str}}">{{#str}} ficha_act_structure, local_crea {{/str}}</button>
+                <a class="btn btn-secondary" href="{{structureurl}}">{{#str}} ficha_act_structure, local_crea {{/str}}{{#structurebadge}} <span class="{{badgeclass}}">1</span><span class="{{srclass}}">{{#str}} struct_badge, local_crea {{/str}}</span>{{/structurebadge}}</a>
                 <a class="btn btn-secondary" href="{{decisionsurl}}" data-action="local_crea-region" data-target="local_crea-decisions">{{#str}} ficha_act_validation, local_crea {{/str}}</a>
             </div>
         </div>

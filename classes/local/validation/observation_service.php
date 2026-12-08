@@ -365,7 +365,7 @@ final class observation_service {
         global $DB;
         return array_values($DB->get_records_select(
             'local_crea_act',
-            "objecttype = 'observation' AND objectid = :id AND action IN ('observe', 'attend', 'verify', 'reopen')",
+            "objecttype = 'observation' AND objectid = :id AND action IN ('observe', 'attend', 'verify', 'reopen', 'remap')",
             ['id' => $obs->id],
             'id ASC'
         ));

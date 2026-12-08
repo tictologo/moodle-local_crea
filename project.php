@@ -96,6 +96,17 @@ if ($module !== null) {
 } else if ($focus['show'] === 'decisions') {
     $body = $output->render_from_template('local_crea/validation_decisions', $ficha->decisions(true));
     $body = html_writer::tag('h3', get_string('ficha_act_validation', 'local_crea'), ['id' => 'local-crea-decisions']) . $body;
+} else if ($focus['show'] === 'structure' || $focus['show'] === 'structurehist') {
+    // The panel «Estructura del curso» and its previous versions (P6 struct_panel, struct_hist), in the page.
+    $hist = $focus['show'] === 'structurehist';
+    $body = html_writer::tag(
+        'h3',
+        get_string($hist ? 'struct_hist_title' : 'ficha_act_structure', 'local_crea'),
+        ['id' => 'local-crea-structure-h']
+    ) . $output->render_from_template(
+        $hist ? 'local_crea/structure_history' : 'local_crea/structure_panel',
+        $hist ? $ficha->structure_history() : $ficha->structure()
+    );
 } else if ($tab === 'design') {
     $body = $output->render_from_template(
         'local_crea/ficha_design',

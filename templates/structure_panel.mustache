@@ -1,0 +1,53 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/structure_panel
+
+    «Estructura del curso» (P6 struct_panel, RF-C03-009): the structure in force with the identity of each module,
+    the current request (rows, reasons, decision, application, check), the retired modules kept in the record and
+    the acts of the person (D5). Moodle is never changed from here.
+
+    Example context (json):
+    {"mods": [{"n": 1, "title": "Fundamentos", "id": "MOD-0A1B2C3D", "hours": "48", "design": "Aprobado · v1", "cls": "ok"}],
+     "hasmods": true, "total": "48", "curr": "Total curricular adoptado: 48 h (fuente v1). Estructura vigente: versión 1.",
+     "req": null, "impediment": null, "retired": [], "why": "", "histurl": "https://example.com/h",
+     "buttons": [{"label": "Proponer cambio de estructura", "action": "local_crea-structure", "primary": true, "request": 0}],
+     "hasbuttons": true}
+}}
+<div class="local-crea-structure" id="local-crea-structure">
+<p>{{#str}} struct_intro, local_crea {{/str}}</p>
+{{#impediment}}<div class="alert alert-{{tone}}" role="status"><b>{{title}}</b><br>{{text}}<div class="local-crea-who">{{who}}</div></div>{{/impediment}}
+{{#hasmods}}<div class="table-responsive"><table class="table local-crea-stack">
+<thead><tr><th scope="col">{{#str}} struct_c_pos, local_crea {{/str}}</th><th scope="col">{{#str}} struct_c_mod, local_crea {{/str}}</th><th scope="col">{{#str}} struct_c_id, local_crea {{/str}}</th><th scope="col">{{#str}} struct_c_hours, local_crea {{/str}}</th><th scope="col">{{#str}} struct_c_design, local_crea {{/str}}</th></tr></thead>
+<tbody>{{#mods}}<tr><td>{{n}}</td><td>{{title}}</td><td><code>{{id}}</code></td><td>{{#str}} struct_h, local_crea, {{hours}} {{/str}}</td><td><span class="local-crea-st {{cls}}">{{design}}</span></td></tr>{{/mods}}
+<tr><td></td><td><b>{{#str}} struct_total, local_crea {{/str}}</b></td><td></td><td><b>{{#str}} struct_h, local_crea, {{total}} {{/str}}</b></td><td></td></tr></tbody>
+</table></div>{{/hasmods}}
+{{^hasmods}}<div class="local-crea-empty">{{#str}} struct_nomods, local_crea {{/str}}</div>{{/hasmods}}
+<p class="local-crea-small">{{curr}}</p>
+{{#req}}
+<h3 class="local-crea-h3m">{{#str}} struct_req, local_crea, {{id}} {{/str}} · <span class="local-crea-st {{cls}}">{{state}}</span></h3>
+<div class="table-responsive"><table class="table local-crea-stack">
+<thead><tr><th scope="col">{{#str}} struct_c_origin, local_crea {{/str}}</th><th scope="col">{{#str}} struct_c_proposed, local_crea {{/str}}</th><th scope="col">{{#str}} struct_c_hours, local_crea {{/str}}</th><th scope="col">{{#str}} struct_c_treat, local_crea {{/str}}</th></tr></thead>
+<tbody>{{#rows}}<tr><td>{{o}}</td><td>{{t}}</td><td>{{h}}</td><td>{{x}}</td></tr>{{/rows}}</tbody>
+</table></div>
+<dl class="local-crea-meta"><dt>{{#str}} struct_m_reason, local_crea {{/str}}</dt><dd>{{reason}}</dd><dt>{{#str}} struct_m_inventory, local_crea {{/str}}</dt><dd>{{inventory}}</dd><dt>{{#str}} struct_m_impact, local_crea {{/str}}</dt><dd>{{impact}}</dd><dt>{{#str}} struct_m_by, local_crea {{/str}}</dt><dd>{{by}} · {{at}}</dd><dt>{{#str}} struct_m_decision, local_crea {{/str}}</dt><dd>{{dec}}</dd>{{#applied}}<dt>{{#str}} struct_m_applied, local_crea {{/str}}</dt><dd>{{applied}}</dd>{{/applied}}{{#checked}}<dt>{{#str}} struct_m_checked, local_crea {{/str}}</dt><dd>{{checked}}</dd>{{/checked}}</dl>
+{{/req}}
+{{#retired.0}}<h3 class="local-crea-h3m">{{#str}} struct_retired, local_crea {{/str}}</h3><ul>{{#retired}}<li>{{.}}</li>{{/retired}}</ul>{{/retired.0}}
+{{#why}}<p class="local-crea-vhint">{{why}}</p>{{/why}}
+<p class="local-crea-structacts"><a class="btn btn-secondary" href="{{histurl}}">{{#str}} struct_hist, local_crea {{/str}}</a>
+{{#buttons}} <button type="button" class="btn {{#primary}}btn-primary{{/primary}}{{^primary}}btn-secondary{{/primary}}" data-action="{{action}}" data-request="{{request}}" data-title="{{label}}">{{label}}</button>{{/buttons}}</p>
+</div>

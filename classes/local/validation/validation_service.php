@@ -65,7 +65,7 @@ final class validation_service {
     /** @var string[] Edits of a module => the change class they imply when nobody declared another (S17-3). */
     public const EDIT_ACTS = ['fix_module' => 'didactic', 'add_activity' => 'didactic', 'edit_activity' => 'didactic',
         'add_page' => 'didactic', 'edit_page' => 'didactic', 'edit_orientation' => 'tutoring',
-        'edit_contributions' => 'evaluative'];
+        'edit_contributions' => 'evaluative', 'restructure' => 'structure'];
 
     /** @var array[] Fields of the content of a module that an editorial change may touch: only wording (S17-7). */
     public const WORDING = ['activity' => ['title', 'intention', 'orientation'], 'page' => ['title', 'intention']];
@@ -108,8 +108,9 @@ final class validation_service {
         }
         $adopted = cur::adopted((int)$module->projectid);
         return [
+            // The position is part of the module: a change of structure that moves it asks for a new review (S18-4).
             'module' => ['uuid' => $module->uuid, 'objective' => (string)$module->objectiveuuid,
-                'title' => (string)$module->title, 'typology' => (string)$module->typology,
+                'position' => (int)$module->sortorder, 'title' => (string)$module->title, 'typology' => (string)$module->typology,
                 'hours' => $module->hours !== null ? (int)$module->hours : null],
             'activities' => $activities,
             'needs' => array_map([self::class, 'need_data'], self::module_needs((int)$module->id)),
@@ -776,6 +777,10 @@ final class validation_service {
             }
         }
         $classes = array_unique($classes);
+        if (in_array('structure', $classes, true) && !in_array('didactic', $classes, true)) {
+            // A change of structure keeps no conformity: both functions review the moved module again (P6, S18-4).
+            return 'structure';
+        }
         if (!$classes || array_diff($classes, self::KEEP_DISC)) {
             return 'didactic';
         }
