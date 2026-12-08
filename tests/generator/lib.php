@@ -320,7 +320,9 @@ class local_crea_generator extends component_generator_base {
         $curricular = $DB->get_record('local_crea_curricular', ['projectid' => $projectid, 'status' => 'adopted']);
         if (!$curricular) {
             $now = time();
-            $snapshot = '{}';
+            // An intact minimal record: its fixed copy identifies its (absent) document, as the service checks (S9-10).
+            $snapshot = json_encode(['document' => ['docdate' => 0, 'docversion' => '', 'fileid' => 0, 'filesha256' => '',
+                'link' => '']]);
             $curricular = (object)['projectid' => $projectid, 'version' => 1, 'origin' => 'manual', 'snapshot' => $snapshot,
                 'sha256' => hash('sha256', $snapshot), 'status' => 'adopted', 'timeadopted' => $now, 'timecreated' => $now,
                 'timemodified' => $now];
