@@ -2,7 +2,7 @@
 
 Memoria del proyecto **legible por cualquier agente** (Claude Code, Codex, Antigravity). Si algo aquí contradice `docs/decisiones.md`, prevalece el registro de decisiones.
 
-Última sincronización: 2026-12-08 (S17 en PR; S16 fusionada como 7d31c89, S15 fusionada como b66d8d1, S14 fusionada como ab38cf5, S13 como d8ba9c5, S12 como 34810cc y S11 como 5e61af7).
+Última sincronización: 2026-12-07, 19:31 Bogotá (S17 completada en PR 25, head a9c0826, pendiente de fusión; S16 fusionada como 7d31c89, S15 fusionada como b66d8d1, S14 fusionada como ab38cf5, S13 como d8ba9c5, S12 como 34810cc y S11 como 5e61af7).
 
 ## Producto
 - **CREA - Gestión de la virtualización** (`local_crea`), plugin local de Moodle para la Universidad Católica Luis Amigó. Gestiona la virtualización de cursos desde la demanda hasta «Recibido conforme por Experiencia Virtual».
@@ -41,7 +41,7 @@ C01 Centro de dirección · C02 Syllabus y plantillas · C03 Diseño instruccion
 DT-6 resuelta (6 dic): se conserva toda la información; la Privacy API no borra nada (S3-14). D7 aprobada (7 dic, S8-6). Abiertas: DT-7 respaldo (confirmar con TI) · D9 matrícula en la semilla (etapa 5).
 
 ## Pendiente de Alejandro
-Cuenta de servicio creada (6 dic) con `local/syllabus:readadmitted` y `local/crea:syncsyllabus`; `adoptpackage` en el rol de los líderes. Falta pasarla de `nologin` a autenticación manual (Syllabus rechaza `nologin`, S4-2) y escribir su nombre de usuario en el ajuste `local_crea/serviceuser`. Visto bueno para fusionar la PR 20 (S13) con la CI en verde. Confirmar o cambiar las propuestas de S9-14 a S9-17 (zona Bogotá, corte, volumen del MVP de 200 proyectos por ámbito y 20 versiones por familia, D4 sin EV en el hook hasta C06).
+Cuenta de servicio creada (6 dic) con `local/syllabus:readadmitted` y `local/crea:syncsyllabus`; `adoptpackage` en el rol de los líderes. Falta pasarla de `nologin` a autenticación manual (Syllabus rechaza `nologin`, S4-2) y escribir su nombre de usuario en el ajuste `local_crea/serviceuser`. Visto bueno para fusionar la PR 25 (S17) con la CI en verde. Confirmar o cambiar las propuestas de S9-14 a S9-17 (zona Bogotá, corte, volumen del MVP de 200 proyectos por ámbito y 20 versiones por familia, D4 sin EV en el hook hasta C06).
 
 ## Agentes
 Puntos de revisión externa: Codex al cerrar S3, S9, S15, S18 y F7; Antigravity al cerrar S7, S10 y F7. La sesión que cierra el punto entrega a Alejandro las instrucciones para el agente. Antigravity S7 cerrada (PR 12 y 13). Codex S4–S9 cerrada (PR 14, corregida en la PR 11). Antigravity S10 cerrada (PR 17, aplicada en la PR 16). Codex S10–S15 cerrada (PR 23, aplicada en la PR 22). Después: Codex aislado al cerrar S18.
