@@ -1,0 +1,82 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/pending_page
+
+    «Pendientes y avisos» (UI-C07-001, prototype P2 pending_page). Reading a notice never resolves the item:
+    the act in its origin does (RF-C07-001).
+
+    Context variables required for this template:
+    * segs - Segments with url, label, current.
+    * seg - Current segment.
+    * action - URL of the filter form.
+    * fproj, fkind, fread - Options with value, label, selected.
+    * shown - Count line.
+    * hasitems, items - Items (see local_crea/pending_item).
+    * emptytitle, emptytext - Empty state.
+    * prefs - URL of the notification preferences of Moodle.
+    * follow - Follow-up of an item (see local_crea/pending_followup) or null.
+    * sesskey - Session key.
+
+    Example context (json):
+    {
+        "segs": [{"url": "#", "label": "Por atender (1)", "current": true}],
+        "seg": "open", "action": "#", "sesskey": "x", "prefs": "#",
+        "fproj": [{"value": 0, "label": "Todos", "selected": true}],
+        "fkind": [{"value": "", "label": "Todos", "selected": true}],
+        "fread": [{"value": "", "label": "Leídos y no leídos", "selected": true}],
+        "shown": "1 de 1 en esta vista", "hasitems": true, "emptytitle": "", "emptytext": "", "follow": null,
+        "items": [{"id": 1, "unread": true, "canread": true, "tags": [{"cls": "", "text": "Revisión"}],
+            "title": "Validar la disciplina del Módulo 1", "code": "EJ-001", "pname": "Curso de ejemplo",
+            "object": "Módulo 1 · v1", "resp": "Persona · Experto", "created": "4 dic · Persona · DI",
+            "due": "Sin fecha", "duepill": null, "readon": "", "why": "", "esc": "", "closed": "",
+            "actions": [{"primary": true, "url": "#", "label": "Ir al origen"}], "channel": "Aviso en Moodle y correo"}]
+    }
+}}
+<div class="local-crea-pending" data-region="local_crea-pending">
+    <div class="local-crea-head">
+        <p class="local-crea-intro mb-0">{{#str}} pending_intro, local_crea {{/str}}</p>
+        <a class="btn btn-link" href="{{prefs}}">{{#str}} pending_prefs, local_crea {{/str}}</a>
+    </div>
+    <p class="local-crea-note">{{#str}} pending_channels, local_crea {{/str}}</p>
+    {{#follow}}{{> local_crea/pending_followup}}{{/follow}}
+    <nav class="local-crea-segs" aria-label="{{#str}} pending_view, local_crea {{/str}}">
+        {{#segs}}<a class="local-crea-seg" href="{{url}}"{{#current}} aria-current="page"{{/current}}>{{label}}</a>{{/segs}}
+    </nav>
+    <form class="local-crea-filters" method="get" action="{{action}}" role="search">
+        <input type="hidden" name="seg" value="{{seg}}">
+        <label>{{#str}} pending_f_project, local_crea {{/str}}
+            <select class="form-control" name="fp">{{#fproj}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/fproj}}</select>
+        </label>
+        <label>{{#str}} pending_f_kind, local_crea {{/str}}
+            <select class="form-control" name="fk">{{#fkind}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/fkind}}</select>
+        </label>
+        <label>{{#str}} pending_f_read, local_crea {{/str}}
+            <select class="form-control" name="fr">{{#fread}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/fread}}</select>
+        </label>
+        <button type="submit" class="btn btn-secondary">{{#str}} pending_filter, local_crea {{/str}}</button>
+    </form>
+    <p class="small text-muted" aria-live="polite">{{shown}}</p>
+    {{#hasitems}}
+    <div class="list-group">
+        {{#items}}{{> local_crea/pending_item}}{{/items}}
+    </div>
+    {{/hasitems}}
+    {{^hasitems}}
+    <div class="local-crea-empty"><strong>{{emptytitle}}</strong> {{emptytext}}</div>
+    {{/hasitems}}
+</div>

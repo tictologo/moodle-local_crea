@@ -369,12 +369,15 @@ function(Modal, Fragment, ModalForm, Toast, Notification, Str) {
         'local_crea-institutional': ['local_crea\\\\form\\\\institutional_form', 'inst_button'],
         'local_crea-requestinst': ['local_crea\\\\form\\\\request_institutional', 'instreq_button'],
         'local_crea-assign': ['local_crea\\\\form\\\\assign_form', 'assign_button'],
-        'local_crea-availability': ['local_crea\\\\form\\\\availability_form', 'avail_register']
+        'local_crea-availability': ['local_crea\\\\form\\\\availability_form', 'avail_register'],
+        'local_crea-confirmdate': ['local_crea\\\\form\\\\confirm_date_form', 'confirm_title'],
+        'local_crea-calday': ['local_crea\\\\form\\\\calendar_day_form', 'cal_register'],
+        'local_crea-calpublish': ['local_crea\\\\form\\\\calendar_publish_form', 'cal_publish']
     };
     var openForm = function(button) {
         var spec = forms[button.dataset.action];
         var args = {};
-        ['projectid', 'decisionid', 'scopeid', 'userid', 'func'].forEach(function(key) {
+        ['projectid', 'decisionid', 'scopeid', 'userid', 'func', 'commitmentid'].forEach(function(key) {
             if (button.dataset[key]) {
                 args[key] = button.dataset[key];
             }

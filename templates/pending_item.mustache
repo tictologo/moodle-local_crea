@@ -1,0 +1,59 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_crea/pending_item
+
+    One pending item (prototype P2 pending_item).
+
+    Example context (json):
+    {
+        "id": 1, "unread": true, "canread": true, "tags": [{"cls": "", "text": "Revisión"}],
+        "title": "Validar la disciplina del Módulo 1", "code": "EJ-001", "pname": "Curso de ejemplo",
+        "object": "Módulo 1 · v1", "resp": "Persona · Experto", "created": "4 dic · Persona · DI",
+        "due": "11 dic 2026", "duepill": {"cls": "local-crea-pill-red", "text": "Vencido"}, "readon": "",
+        "why": "", "esc": "", "closed": "", "confirm": 0,
+        "actions": [{"primary": true, "url": "#", "label": "Ir al origen"}], "channel": "Aviso en Moodle y correo"
+    }
+}}
+<article class="list-group-item local-crea-pend{{#unread}} local-crea-unread{{/unread}}" data-pending="{{id}}">
+    <div class="local-crea-pend-main">
+        <div>{{#tags}}<span class="local-crea-pill {{cls}}">{{text}}</span> {{/tags}}</div>
+        <h3 class="h5">{{title}}{{#unread}} <span class="local-crea-unread-l">· {{#str}} pending_unread, local_crea {{/str}}</span>{{/unread}}</h3>
+        <p class="local-crea-ctx">{{code}} · {{pname}} · <strong>{{object}}</strong></p>
+        <p class="local-crea-kv">
+            <span>{{#str}} pending_resp, local_crea {{/str}} <strong>{{resp}}</strong></span>
+            <span>{{#str}} pending_created, local_crea {{/str}} <strong>{{created}}</strong></span>
+            <span>{{#str}} pending_due, local_crea {{/str}} <strong>{{due}}</strong>{{#duepill}} <span class="local-crea-pill {{cls}}">{{text}}</span>{{/duepill}}</span>
+            {{#readon}}<span>{{readon}}</span>{{/readon}}
+        </p>
+        {{#why}}<p class="local-crea-why">{{why}}</p>{{/why}}
+        {{#esc}}<p class="local-crea-esc">{{esc}}</p>{{/esc}}
+        {{#closed}}<p class="local-crea-closed">{{closed}}</p>{{/closed}}
+    </div>
+    <div class="local-crea-pend-acts">
+        {{#confirm}}<button type="button" class="btn btn-primary" data-action="local_crea-confirmdate" data-commitmentid="{{confirm}}">{{#str}} cal_confirm, local_crea {{/str}}</button>{{/confirm}}
+        {{#actions}}<a class="btn {{#primary}}btn-primary{{/primary}}{{^primary}}btn-secondary{{/primary}}" href="{{url}}">{{label}}</a>{{/actions}}
+        {{#canread}}
+        <form method="post" action="{{config.wwwroot}}/local/crea/pending.php">
+            <input type="hidden" name="read" value="{{id}}">
+            <input type="hidden" name="sesskey" value="{{config.sesskey}}">
+            <button type="submit" class="btn btn-link">{{#str}} pending_markread, local_crea {{/str}}</button>
+        </form>
+        {{/canread}}
+        <small>{{channel}}</small>
+    </div>
+</article>

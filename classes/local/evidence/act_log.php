@@ -67,7 +67,10 @@ final class act_log {
             'timecreated' => time(),
         ];
         $act->sha256 = self::fingerprint($act);
-        return (int)$DB->insert_record('local_crea_act', $act);
+        $act->id = (int)$DB->insert_record('local_crea_act', $act);
+        // Pending items and notices of the act, in the same transaction (C07, S19-2).
+        \local_crea\local\inbox\pending_rules::after_act($act);
+        return $act->id;
     }
 
     /** @var int Acts read per batch when a record of a component filters them (S15-9). */

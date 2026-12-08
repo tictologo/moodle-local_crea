@@ -166,17 +166,171 @@ final class calendar_service {
     }
 
     /**
-     * Current version of the calendar: the number of publications and withdrawals.
+     * Current version of the calendar: each publication or withdrawal, or each batch of drafts published
+     * together (S19-5), is one version.
      *
      * @return int
      */
     public static function version(): int {
         global $DB;
 
-        return $DB->count_records_select(
-            'local_crea_act',
-            "objecttype = 'calendar' AND (action = 'calendar_publish' OR action = 'calendar_withdraw')"
+        return (int)$DB->get_field_sql(
+            "SELECT MAX(objectversion) FROM {local_crea_act}
+              WHERE objecttype = 'calendar' AND (action = 'calendar_publish' OR action = 'calendar_withdraw')"
         );
+    }
+
+    /**
+     * Add a non-working day to the draft of the next version (P2 «Registrar día no hábil»). A draft changes
+     * no notice and no date until it is published (S19-5).
+     *
+     * @param int $scopeid Scope whose leader acts.
+     * @param int $day YYYYMMDD, after today.
+     * @param string $kind holiday or closure.
+     * @param string $description Reason.
+     */
+    public static function add_draft(int $scopeid, int $day, string $kind, string $description): void {
+        global $DB;
+
+        $grant = access_service::authorize('calendar', 0, $scopeid);
+        self::check_draft($day, $kind, $description);
+        $current = $DB->get_record('local_crea_holiday', ['day' => $day]);
+        $now = time();
+        $record = (object)[
+            'day' => $day,
+            'kind' => $kind,
+            'description' => \core_text::substr(trim(clean_param($description, PARAM_TEXT)), 0, 255),
+            'publishedby' => $grant->userid,
+            'status' => 'draft',
+            'usermodified' => $grant->userid,
+            'timemodified' => $now,
+        ];
+        if ($current) {
+            $record->id = $current->id;
+            $DB->update_record('local_crea_holiday', $record);
+        } else {
+            $record->timecreated = $now;
+            try {
+                $DB->insert_record('local_crea_holiday', $record);
+            } catch (\dml_write_exception $e) {
+                throw new rule_exception('duplicate');
+            }
+        }
+    }
+
+    /**
+     * Discard a day of the draft; the row stays as discarded (S3-14).
+     *
+     * @param int $scopeid
+     * @param int $day
+     */
+    public static function discard_draft(int $scopeid, int $day): void {
+        global $DB;
+
+        $grant = access_service::authorize('calendar', 0, $scopeid);
+        $current = $DB->get_record('local_crea_holiday', ['day' => $day, 'status' => 'draft']);
+        if (!$current) {
+            throw new rule_exception('invalidday');
+        }
+        $DB->update_record('local_crea_holiday', (object)['id' => $current->id, 'status' => 'discarded',
+            'usermodified' => $grant->userid, 'timemodified' => time()]);
+    }
+
+    /**
+     * Days of the draft, by day.
+     *
+     * @return \stdClass[]
+     */
+    public static function drafts(): array {
+        global $DB;
+
+        return array_values($DB->get_records('local_crea_holiday', ['status' => 'draft'], 'day ASC'));
+    }
+
+    /**
+     * Publish every day of the draft as one new version (P2 «Revisar y publicar»). Each day keeps its own
+     * act with the commitments that fall on it; no date moves (RN-021) and whoever coordinates each one is
+     * asked to confirm or move it (PA-C07-004A).
+     *
+     * @param int $scopeid Scope whose leader acts.
+     * @param int $expected Version the leader reviewed: a newer one refuses (RN-023).
+     * @return int The new version.
+     */
+    public static function publish_drafts(int $scopeid, int $expected): int {
+        return self::change($scopeid, function (grant $grant) use ($expected) {
+            global $DB;
+
+            $version = self::version();
+            if ($version !== $expected) {
+                throw new rule_exception('calendarstale');
+            }
+            $drafts = $DB->get_records('local_crea_holiday', ['status' => 'draft'], 'day ASC');
+            if (!$drafts) {
+                throw new rule_exception('nodraft');
+            }
+            $version++;
+            $today = self::today();
+            foreach ($drafts as $draft) {
+                if ((int)$draft->day <= $today) {
+                    // The facts already recorded do not change: a day that is now past is not published.
+                    throw new rule_exception('pastday');
+                }
+                $before = self::state($draft);
+                $draft->status = 'published';
+                $draft->publishedby = $grant->userid;
+                $draft->usermodified = $grant->userid;
+                $draft->timemodified = time();
+                $DB->update_record('local_crea_holiday', $draft);
+                act_log::record($grant->act_fields() + [
+                    'objecttype' => 'calendar',
+                    'objectid' => (int)$draft->id,
+                    'objectversion' => $version,
+                    'action' => 'calendar_publish',
+                    'result' => (string)$draft->kind,
+                    'reason' => (string)$draft->description,
+                    'payload' => ['before' => $before, 'after' => self::state($draft),
+                        'affected' => self::affected((int)$draft->day)],
+                ]);
+            }
+            return $version;
+        });
+    }
+
+    /**
+     * Commitments that a day would affect, for the impact shown before publishing.
+     *
+     * @param int $day
+     * @return array[]
+     */
+    public static function impact(int $day): array {
+        return self::affected($day);
+    }
+
+    /**
+     * Check a day for the draft.
+     *
+     * @param int $day
+     * @param string $kind
+     * @param string $description
+     */
+    public static function check_draft(int $day, string $kind, string $description): void {
+        global $DB;
+
+        if (!in_array($kind, self::KINDS, true) || !self::valid_day($day)) {
+            throw new rule_exception('invalidday');
+        }
+        if ($day <= self::today()) {
+            throw new rule_exception('pastday');
+        }
+        if ((int)self::date_of($day)->format('N') >= 6) {
+            throw new rule_exception('weekend');
+        }
+        if ($DB->record_exists_select('local_crea_holiday', "day = :day AND status IN ('published', 'draft')", ['day' => $day])) {
+            throw new rule_exception('duplicate');
+        }
+        if (trim(clean_param($description, PARAM_TEXT)) === '') {
+            throw new rule_exception('reasonrequired');
+        }
     }
 
     /**

@@ -276,7 +276,8 @@ final class project_history implements \renderable, \templatable {
                     'title' => self::plain((string)($payload['after']['title'] ?? '')),
                     'date' => commitments_view::date((int)($payload['after']['datecurrent'] ?? 0))]);
             case 'confirm_date':
-                return get_string('history_confirm', 'local_crea', (object)[
+                $key = $act->result === 'general' ? 'history_confirm_general' : 'history_confirm';
+                return get_string($key, 'local_crea', (object)[
                     'title' => self::plain((string)($payload['after']['title'] ?? '')),
                     'date' => commitments_view::date((int)($payload['after']['datecurrent'] ?? 0)), 'reason' => $reason]);
             case 'reschedule':

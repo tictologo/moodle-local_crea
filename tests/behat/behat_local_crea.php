@@ -28,6 +28,22 @@ require_once(__DIR__ . '/../../../../lib/behat/behat_base.php');
  */
 class behat_local_crea extends behat_base {
     /**
+     * Named selectors: «pending item» is one item of «Pendientes y avisos» by a text of its title (S19).
+     *
+     * Usage: I click on "Mark as read" "button" in the "Validate the discipline" "local_crea > pending item"
+     *
+     * @return behat_component_named_selector[]
+     */
+    public static function get_partial_named_selectors(): array {
+        return [
+            new behat_component_named_selector('pending item', [
+                ".//article[contains(concat(' ', normalize-space(@class), ' '), ' local-crea-pend ')]"
+                    . "[.//h3[contains(normalize-space(.), %locator%)]]",
+            ]),
+        ];
+    }
+
+    /**
      * Pages with an identifier: «project» is «Abrir proyecto» of the project with that code and
      * «syllabus» its Syllabus tab (S9).
      *

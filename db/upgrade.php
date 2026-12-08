@@ -205,5 +205,15 @@ function xmldb_local_crea_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120802, 'local', 'crea');
     }
 
+    if ($oldversion < 2026120803) {
+        // S19: inbox of pending items and log of notices (RF-C07-001 a 003, T1 «Avisos», S19-1).
+        foreach (['local_crea_pending', 'local_crea_notice_log'] as $name) {
+            if (!$dbman->table_exists($name)) {
+                $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', $name);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026120803, 'local', 'crea');
+    }
+
     return true;
 }

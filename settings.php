@@ -38,5 +38,20 @@ if ($hassiteconfig || has_capability('local/crea:configure', context_system::ins
         '',
         PARAM_USERNAME
     ));
+    // Values of RN-022 in working days of America/Bogota (RF-C07-003, T1 «configure»).
+    $settings->add(new admin_setting_heading(
+        'local_crea/remindersheading',
+        get_string('settings_reminders', 'local_crea'),
+        get_string('settings_reminders_desc', 'local_crea')
+    ));
+    foreach (['before' => 1, 'plus1' => 1, 'plus3' => 3, 'repeat' => 3, 'nodate' => 3] as $name => $default) {
+        $settings->add(new admin_setting_configtext(
+            'local_crea/reminder_' . $name,
+            get_string('settings_reminder_' . $name, 'local_crea'),
+            get_string('settings_reminder_' . $name . '_desc', 'local_crea'),
+            $default,
+            PARAM_INT
+        ));
+    }
     $ADMIN->add('localplugins', $settings);
 }

@@ -137,6 +137,12 @@ class behat_local_crea_generator extends behat_generator_base {
                 'required' => ['module', 'author', 'category', 'statement'],
                 'switchids' => ['module' => 'moduleid', 'author' => 'authorid'],
             ],
+            'pending items' => [
+                'singular' => 'pending item',
+                'datagenerator' => 'pending',
+                'required' => ['project', 'responsible', 'action', 'object'],
+                'switchids' => ['project' => 'projectid', 'responsible' => 'responsibleid'],
+            ],
         ];
     }
 
@@ -191,6 +197,16 @@ class behat_local_crea_generator extends behat_generator_base {
      * @return int
      */
     protected function get_proposer_id(string $username): int {
+        return $this->get_user_id($username);
+    }
+
+    /**
+     * Responsible id by username.
+     *
+     * @param string $username
+     * @return int
+     */
+    protected function get_responsible_id(string $username): int {
         return $this->get_user_id($username);
     }
 

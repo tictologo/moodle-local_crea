@@ -87,6 +87,45 @@ final class schedule_service {
     }
 
     /**
+     * Keep the general commitment on a day that became non-working (designated supervisor, P2 «Confirmar o
+     * reprogramar», PA-C07-004A). The date never moves by itself (RN-021): keeping it is an act with its
+     * reason and the real time of the act, never back-dated (PA-C07-004B).
+     *
+     * @param int $projectid
+     * @param int $expectedrevision
+     * @param string $reason
+     * @return int New revision.
+     */
+    public static function confirm_general(int $projectid, int $expectedrevision, string $reason): int {
+        $reason = self::reason($reason);
+        project_guard::write(
+            'authorize_general_date',
+            $projectid,
+            $expectedrevision,
+            function (\stdClass $project, grant $grant) use ($reason) {
+                $general = self::general((int)$project->id);
+                $day = cal::day_of((int)$general->datecurrent);
+                if (cal::is_working_day($day)) {
+                    // Only a date on a non-working day needs to be confirmed.
+                    throw new rule_exception('workingday');
+                }
+                $state = self::commitment_state($general);
+                act_log::record($grant->act_fields() + [
+                    'objecttype' => 'commitment',
+                    'objectid' => (int)$general->id,
+                    'objectversion' => (int)$project->revision + 1,
+                    'action' => 'confirm_date',
+                    'result' => 'general',
+                    'reason' => $reason,
+                    'payload' => ['before' => $state, 'after' => $state, 'keptnonworking' => true,
+                        'calendar' => cal::version()],
+                ]);
+            }
+        );
+        return $expectedrevision + 1;
+    }
+
+    /**
      * Ask the designated supervisor to move the general commitment (DI, P1 «Solicitar cambio del
      * compromiso general»). The current date stays until someone authorises (PA-C01-007B).
      *

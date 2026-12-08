@@ -33,19 +33,45 @@ final class page {
      * for leaders (P3).
      *
      * @param bool $leader
-     * @param string $current mine, centre or templates.
+     * @param string $current mine, centre, pending, templates or calendar.
      * @return string HTML.
      */
     public static function nav(bool $leader, string $current): string {
+        global $USER;
+
         $items = ['mine' => new \moodle_url('/local/crea/index.php', ['view' => 'mine'])];
         if ($leader) {
             $items['centre'] = new \moodle_url('/local/crea/index.php');
+        }
+        // Pendientes for everyone, with the unread count (P2, UI-C07-001); Calendario for leaders (UI-C07-002).
+        $items['pending'] = new \moodle_url('/local/crea/pending.php');
+        if ($leader) {
             $items['templates'] = new \moodle_url('/local/crea/templates.php');
+            $items['calendar'] = new \moodle_url('/local/crea/calendar.php');
         }
         $html = '';
         foreach ($items as $key => $url) {
             $attributes = ['class' => 'local-crea-soft'] + ($key === $current ? ['aria-current' => 'page'] : []);
-            $html .= \html_writer::link($url, get_string('nav_' . $key, 'local_crea'), $attributes);
+            $label = get_string('nav_' . $key, 'local_crea');
+            if ($key === 'pending') {
+                $unread = \local_crea\local\inbox\pending_service::unread((int)$USER->id);
+                if ($unread) {
+                    $bs5 = ficha::bs5();
+                    $label = s($label) . ' ' . \html_writer::span(
+                        $unread,
+                        'badge ' . ($bs5 ? 'bg-warning text-dark' : 'badge-warning'),
+                        ['aria-hidden' => 'true']
+                    ) . \html_writer::span(
+                        get_string('nav_unread', 'local_crea', $unread),
+                        $bs5 ? 'visually-hidden' : 'sr-only'
+                    );
+                } else {
+                    $label = s($label);
+                }
+                $html .= \html_writer::link($url, $label, $attributes);
+                continue;
+            }
+            $html .= \html_writer::link($url, s($label), $attributes);
         }
         $attributes = ['class' => 'local-crea-pnav', 'aria-label' => get_string('pluginname', 'local_crea')];
         return \html_writer::tag('nav', $html, $attributes);
