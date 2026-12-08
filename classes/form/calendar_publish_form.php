@@ -62,6 +62,8 @@ final class calendar_publish_form extends \core_form\dynamic_form {
             $mform->addElement('hidden', $field);
             $mform->setType($field, PARAM_INT);
         }
+        $mform->addElement('hidden', 'drafthash');
+        $mform->setType('drafthash', PARAM_ALPHANUM);
         $mform->addElement('html', \local_crea\output\calendar_view::impact_html());
     }
 
@@ -69,7 +71,8 @@ final class calendar_publish_form extends \core_form\dynamic_form {
      * Current data: the version the leader reviews.
      */
     public function set_data_for_dynamic_submission(): void {
-        $this->set_data(['scopeid' => (int)$this->optional_param('scopeid', 0, PARAM_INT), 'version' => cal::version()]);
+        $this->set_data(['scopeid' => (int)$this->optional_param('scopeid', 0, PARAM_INT), 'version' => cal::version(),
+            'drafthash' => cal::drafts_hash()]);
     }
 
     /**
@@ -79,7 +82,7 @@ final class calendar_publish_form extends \core_form\dynamic_form {
      */
     public function process_dynamic_submission() {
         $data = $this->get_data();
-        $version = cal::publish_drafts((int)$data->scopeid, (int)$data->version);
+        $version = cal::publish_drafts((int)$data->scopeid, (int)$data->version, (string)$data->drafthash);
         return ['message' => get_string('cal_published', 'local_crea', $version)];
     }
 }

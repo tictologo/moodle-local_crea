@@ -108,7 +108,7 @@
                             <th scope="col">{{#str}} cal_col_by, local_crea {{/str}}</th>
                         </tr></thead>
                         <tbody>
-                            {{#days}}<tr><td><strong>{{date}}</strong>{{#draft}}<small class="d-block">{{#str}} cal_draft, local_crea {{/str}}</small>{{/draft}}</td><td>{{type}}<small class="d-block text-muted">{{why}}</small></td><td>{{by}}<small class="d-block text-muted">{{version}}</small></td></tr>{{/days}}
+                            {{#days}}<tr><td><strong>{{date}}</strong>{{#draft}}<small class="d-block">{{#str}} cal_draft, local_crea {{/str}}</small>{{/draft}}{{#discard}}<form method="post" action="{{config.wwwroot}}/local/crea/calendar.php"><input type="hidden" name="discard" value="{{discard}}"><input type="hidden" name="sesskey" value="{{config.sesskey}}"><button type="submit" class="btn btn-link p-0">{{#str}} cal_discard, local_crea {{/str}}</button></form>{{/discard}}</td><td>{{type}}<small class="d-block text-muted">{{why}}</small></td><td>{{by}}<small class="d-block text-muted">{{version}}</small></td></tr>{{/days}}
                         </tbody>
                     </table>
                 </div>

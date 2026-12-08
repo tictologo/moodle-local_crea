@@ -212,9 +212,10 @@ final class pending_service {
      *
      * @param int $userid
      * @param bool $open true: open (por atender); false: resolved or void.
+     * @param int $limit Most recent items to read, 0 for all.
      * @return \stdClass[]
      */
-    public static function for_user(int $userid, bool $open): array {
+    public static function for_user(int $userid, bool $open, int $limit = 0): array {
         global $DB;
 
         $select = 'responsibleid = :userid AND ' . ($open ? "status = 'open'" : "status <> 'open'");
@@ -222,7 +223,10 @@ final class pending_service {
             'local_crea_pending',
             $select,
             ['userid' => $userid],
-            $open ? 'timecreated DESC, id DESC' : 'timeresolved DESC, id DESC'
+            $open ? 'timecreated DESC, id DESC' : 'timeresolved DESC, id DESC',
+            '*',
+            0,
+            $limit
         ));
     }
 
@@ -389,14 +393,26 @@ final class pending_service {
             $scopeid = (int)$DB->get_field('local_crea_project', 'scopeid', ['id' => $item->projectid]);
             return (bool)\local_crea\local\access\access_service::current_enablement($scopeid, $userid, [inc::LEADER]);
         };
-        if ($item->func === inc::LEADER && $userid === (int)$item->responsibleid) {
-            return $leader();
+        $projectid = (int)$item->projectid;
+        if ($userid === (int)$item->responsibleid) {
+            // The responsible still holds the very function of the item; another function in the project is not
+            // enough (an expert who is also supervisor stops receiving disciplinary notices with the first).
+            if ($item->func === inc::LEADER) {
+                return $leader();
+            }
+            foreach (\local_crea\local\access\access_service::current_assignments($projectid, $userid) as $assignment) {
+                if ($assignment->func === $item->func) {
+                    return true;
+                }
+            }
+            return false;
         }
-        if (\local_crea\local\access\access_service::current_assignments((int)$item->projectid, $userid)) {
+        if (in_array($userid, [self::holder($projectid, inc::DI), self::holder($projectid, inc::SUPERVISOR)], true)) {
             return true;
         }
         // The requester of an item without date may be a leader of the scope (RF-C07-003).
-        return $userid !== (int)$item->responsibleid && $userid === (int)$item->creatorid && $leader();
+        return $userid === (int)$item->creatorid && ($leader()
+            || \local_crea\local\access\access_service::current_assignments($projectid, $userid));
     }
 
     /**

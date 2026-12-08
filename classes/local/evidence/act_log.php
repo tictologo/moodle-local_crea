@@ -69,7 +69,15 @@ final class act_log {
         $act->sha256 = self::fingerprint($act);
         $act->id = (int)$DB->insert_record('local_crea_act', $act);
         // Pending items and notices of the act, in the same transaction (C07, S19-2).
-        \local_crea\local\inbox\pending_rules::after_act($act);
+        try {
+            \local_crea\local\inbox\pending_rules::after_act($act);
+        } catch (\dml_exception $e) {
+            // A database error leaves the transaction unusable: the act cannot be kept without its items.
+            throw $e;
+        } catch (\Throwable $e) {
+            // An inbox rule never undoes the act it follows (S19-10); the failure is reported.
+            debugging('local_crea pending rule failed for act ' . $act->id . ': ' . $e->getMessage(), DEBUG_DEVELOPER);
+        }
         return $act->id;
     }
 

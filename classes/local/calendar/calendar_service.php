@@ -248,33 +248,63 @@ final class calendar_service {
     }
 
     /**
+     * Fingerprint of the current draft: day, kind, reason and last change of each draft row.
+     *
+     * @return string SHA-256.
+     */
+    public static function drafts_hash(): string {
+        $rows = array_map(
+            fn($d) => [(int)$d->day, (string)$d->kind, (string)$d->description, (int)$d->timemodified],
+            self::drafts()
+        );
+        return hash('sha256', json_encode($rows));
+    }
+
+    /**
      * Publish every day of the draft as one new version (P2 «Revisar y publicar»). Each day keeps its own
      * act with the commitments that fall on it; no date moves (RN-021) and whoever coordinates each one is
      * asked to confirm or move it (PA-C07-004A).
      *
      * @param int $scopeid Scope whose leader acts.
      * @param int $expected Version the leader reviewed: a newer one refuses (RN-023).
+     * @param string|null $drafthash Fingerprint of the draft the leader reviewed ({@see self::drafts_hash()}): a
+     *        draft changed meanwhile refuses, so nobody publishes a day whose impact they did not see.
      * @return int The new version.
      */
-    public static function publish_drafts(int $scopeid, int $expected): int {
-        return self::change($scopeid, function (grant $grant) use ($expected) {
+    public static function publish_drafts(int $scopeid, int $expected, ?string $drafthash = null): int {
+        return self::change($scopeid, function (grant $grant) use ($expected, $drafthash) {
             global $DB;
 
             $version = self::version();
             if ($version !== $expected) {
                 throw new rule_exception('calendarstale');
             }
-            $drafts = $DB->get_records('local_crea_holiday', ['status' => 'draft'], 'day ASC');
+            if ($drafthash !== null && $drafthash !== self::drafts_hash()) {
+                throw new rule_exception('calendarstale');
+            }
+            $today = self::today();
+            $drafts = [];
+            $past = 0;
+            foreach ($DB->get_records('local_crea_holiday', ['status' => 'draft'], 'day ASC') as $draft) {
+                if ((int)$draft->day <= $today) {
+                    // The facts already recorded do not change: a day that is now past leaves the draft and the
+                    // rest is published (S19-10).
+                    $DB->update_record('local_crea_holiday', (object)['id' => $draft->id, 'status' => 'discarded',
+                        'usermodified' => $grant->userid, 'timemodified' => time()]);
+                    $past++;
+                    continue;
+                }
+                $drafts[] = $draft;
+            }
             if (!$drafts) {
+                if ($past) {
+                    // Only past days were left: they leave the draft and no version is published.
+                    return $version;
+                }
                 throw new rule_exception('nodraft');
             }
             $version++;
-            $today = self::today();
             foreach ($drafts as $draft) {
-                if ((int)$draft->day <= $today) {
-                    // The facts already recorded do not change: a day that is now past is not published.
-                    throw new rule_exception('pastday');
-                }
                 $before = self::state($draft);
                 $draft->status = 'published';
                 $draft->publishedby = $grant->userid;

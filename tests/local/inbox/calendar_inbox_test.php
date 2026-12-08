@@ -184,4 +184,55 @@ final class calendar_inbox_test extends \advanced_testcase {
         $this->assertSame('void', $item->status);
         $this->assertSame('withdrawn', $item->closecause);
     }
+
+    /**
+     * The warning about an operational date goes to the current DI; a draft changed after the review refuses; a
+     * discarded day stays recorded; a day that became past leaves the draft and nothing else is published.
+     *
+     * Criterios: PA-C07-004A, PA-C07-004B, PA-C07-002B.
+     *
+     * @covers \local_crea\local\calendar\calendar_service::publish_drafts
+     * @covers \local_crea\local\calendar\calendar_service::discard_draft
+     */
+    public function test_current_holder_and_draft_integrity(): void {
+        global $DB;
+        $id = (int)$this->f->project->id;
+        $scopeid = (int)$this->f->scopea->id;
+        $tuesday = (int)(new \DateTimeImmutable((string)$this->monday, new \DateTimeZone(cal::TIMEZONE)))->modify('-6 days')
+            ->format('Ymd');
+        $this->setUser($this->f->users['di']);
+        $operational = schedule_service::set_operational($id, $this->rev(), 0, 'Entrega ficticia', cal::timestamp_of($tuesday)
+            + 17 * HOURSECS);
+
+        // A new DI takes the project before the leader publishes.
+        $nueva = $this->getDataGenerator()->create_user(['firstname' => 'Paula', 'lastname' => 'Gómez (ficticia)']);
+        $crea = $this->getDataGenerator()->get_plugin_generator('local_crea');
+        $crea->create_enablement(['scopeid' => $scopeid, 'userid' => $nueva->id, 'func' => 'di']);
+        $this->setUser($this->f->users['leader']);
+        \local_crea\local\assignment\assignment_service::assign($id, (int)$nueva->id, 'di', $this->rev(), 'Cambio ficticio.');
+
+        cal::add_draft($scopeid, $tuesday, 'holiday', 'Festivo ficticio');
+        $hash = cal::drafts_hash();
+        cal::add_draft($scopeid, $this->monday, 'closure', 'Cierre ficticio');
+        $this->assert_rule('calendarstale', fn() => cal::publish_drafts($scopeid, cal::version(), $hash));
+        cal::discard_draft($scopeid, $this->monday);
+        $this->assertSame('discarded', $DB->get_field('local_crea_holiday', 'status', ['day' => $this->monday]));
+        $version = cal::publish_drafts($scopeid, cal::version(), cal::drafts_hash());
+
+        $item = $DB->get_record('local_crea_pending', ['action' => 'confirm_operational', 'objectid' => $operational]);
+        $this->assertSame((int)$nueva->id, (int)$item->responsibleid);
+        $this->assertSame($version, (int)$item->objectversion);
+
+        cal::withdraw_day($scopeid, $tuesday, 'Retiro ficticio.');
+        $this->assertSame('void', $DB->get_field('local_crea_pending', 'status', ['id' => $item->id]));
+
+        // A day that became past leaves the draft; the rest is published.
+        $DB->insert_record('local_crea_holiday', (object)['day' => (int)date('Ymd', time() - 2 * DAYSECS), 'kind' => 'holiday',
+            'description' => 'Pasado ficticio', 'publishedby' => $this->f->users['leader']->id, 'status' => 'draft',
+            'usermodified' => 0, 'timecreated' => time(), 'timemodified' => time()]);
+        $current = cal::version();
+        $this->assertSame($current, cal::publish_drafts($scopeid, $current), 'Nothing left to publish');
+        $this->assertSame([], cal::drafts());
+        $this->assertSame('discarded', $DB->get_field('local_crea_holiday', 'status', ['description' => 'Pasado ficticio']));
+    }
 }

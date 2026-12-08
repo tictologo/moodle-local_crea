@@ -30,6 +30,12 @@ final class pending_view implements \renderable, \templatable {
     /** @var int Person. */
     private int $userid;
 
+    /** @var int Resolved or void items read for the second segment. */
+    public const CLOSED_LIMIT = 100;
+
+    /** @var string[] Full names already read, by user id. */
+    private array $names = [];
+
     /** @var array seg, fp, fk, fr, follow. */
     private array $params;
 
@@ -73,7 +79,13 @@ final class pending_view implements \renderable, \templatable {
         global $DB;
 
         $open = pending_service::for_user($this->userid, true);
-        $closed = pending_service::for_user($this->userid, false);
+        // Nothing is deleted (DT-6): the closed ones are read up to the latest CLOSED_LIMIT (S19-10).
+        $closed = pending_service::for_user($this->userid, false, self::CLOSED_LIMIT);
+        $closedcount = $DB->count_records_select(
+            'local_crea_pending',
+            "responsibleid = :u AND status <> 'open'",
+            ['u' => $this->userid]
+        );
         $all = array_merge($open, $closed);
         $current = $this->params['seg'] === 'open' ? $open : $closed;
         $fp = (int)$this->params['fp'];
@@ -92,7 +104,7 @@ final class pending_view implements \renderable, \templatable {
         $segs = [];
         foreach (['open' => $open, 'closed' => $closed] as $key => $items) {
             $segs[] = ['url' => (new \moodle_url('/local/crea/pending.php', $key === 'open' ? [] : ['seg' => $key]))->out(false),
-                'label' => get_string('pending_seg_' . $key, 'local_crea', count($items)),
+                'label' => get_string('pending_seg_' . $key, 'local_crea', $key === 'open' ? count($items) : $closedcount),
                 'current' => $this->params['seg'] === $key];
         }
         $fproj = [['value' => 0, 'label' => get_string('pending_all', 'local_crea'), 'selected' => !$this->params['fp']]];
@@ -300,6 +312,8 @@ final class pending_view implements \renderable, \templatable {
         }
         $rows = [];
         $steps = pending_service::steps($item);
+        $sup = array_values(array_filter($steps, fn($st) => in_array('supervisor', $st['funcs'], true)));
+        $firstsup = $sup[0] ?? null;
         $previous = null;
         foreach ($steps as $step) {
             if ($previous !== null && (int)$item->duedate) {
@@ -341,7 +355,7 @@ final class pending_view implements \renderable, \templatable {
                 'local_crea',
                 (object)['n' => (int)preg_replace('/\D/', '', $step['step'])]
             ) . (in_array('supervisor', $step['funcs'], true)
-                && $label === 'plus' && $step === $steps[3] ? ' · ' . get_string('follow_addsup', 'local_crea') : ''),
+                && $label === 'plus' && $step === $firstsup ? ' · ' . get_string('follow_addsup', 'local_crea') : ''),
                 'to' => implode(', ', $names), 'dedup' => count($names) < count($step['funcs'])
                 && count($step['funcs']) > 1 && $step['step'] !== 'nodate' ? get_string('follow_dedup', 'local_crea') : '',
                 'state' => get_string($state, 'local_crea'), 'cls' => $cls];
@@ -382,8 +396,11 @@ final class pending_view implements \renderable, \templatable {
      * @return string
      */
     private function name(int $userid): string {
-        $user = \core_user::get_user($userid);
-        return $user ? fullname($user) : '';
+        if (!array_key_exists($userid, $this->names)) {
+            $user = $userid ? \core_user::get_user($userid) : null;
+            $this->names[$userid] = $user ? fullname($user) : '';
+        }
+        return $this->names[$userid];
     }
 
     /**

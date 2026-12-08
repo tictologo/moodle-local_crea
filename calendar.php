@@ -48,6 +48,19 @@ foreach ($scopes as $scope) {
         break;
     }
 }
+$discard = optional_param('discard', 0, PARAM_INT);
+if ($discard && $scopeid) {
+    // Remove from the draft («Quitar del borrador»): the day stays as discarded (S3-14); the service
+    // authorises the leader again.
+    require_sesskey();
+    \local_crea\local\calendar\calendar_service::discard_draft($scopeid, $discard);
+    redirect(
+        new moodle_url('/local/crea/calendar.php'),
+        get_string('cal_discarded', 'local_crea'),
+        null,
+        \core\output\notification::NOTIFY_SUCCESS
+    );
+}
 if ($enabled) {
     \local_crea\output\commitments_view::require_js($PAGE);
 }

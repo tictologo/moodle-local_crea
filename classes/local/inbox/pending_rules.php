@@ -481,10 +481,15 @@ final class pending_rules {
             }
             $general = $commitment->kind === 'general';
             $func = $general ? inc::SUPERVISOR : inc::DI;
-            $responsible = $general ? pending_service::holder($projectid, inc::SUPERVISOR) : (int)$commitment->responsibleid;
+            // The current holder, not whoever registered the date: a new DI coordinates it (RN-007).
+            $responsible = pending_service::holder($projectid, $general ? inc::SUPERVISOR : inc::DI);
+            $action = $general ? 'confirm_general' : 'confirm_operational';
+            $older = array_keys($DB->get_records_select('local_crea_pending', "projectid = :p AND objecttype = 'commitment'
+                AND objectid = :o AND action = :a AND status = 'open' AND objectversion < :v", ['p' => $projectid,
+                'o' => $commitment->id, 'a' => $action, 'v' => (int)$act->objectversion], 'id ASC', 'id'));
             $day = cal::day_of((int)$commitment->datecurrent);
-            pending_service::open($act, [
-                'projectid' => $projectid, 'kind' => 'date', 'action' => $general ? 'confirm_general' : 'confirm_operational',
+            $new = pending_service::open($act, [
+                'projectid' => $projectid, 'kind' => 'date', 'action' => $action,
                 'objecttype' => 'commitment', 'objectid' => (int)$commitment->id, 'objectversion' => (int)$act->objectversion,
                 'objectlabel' => self::commitment_label($commitment), 'func' => $func, 'responsibleid' => $responsible,
                 'duedate' => (int)$commitment->datecurrent,
@@ -498,6 +503,10 @@ final class pending_rules {
                 ), 'day' => $day],
                 'url' => '/local/crea/calendar.php',
             ]);
+            foreach ($older as $id) {
+                // A newer version of the calendar replaces the warning of the previous one.
+                pending_service::close($act, ['id' => (int)$id, 'projectid' => $projectid], 'void', 'superseded', $new ?: null);
+            }
         }
     }
 

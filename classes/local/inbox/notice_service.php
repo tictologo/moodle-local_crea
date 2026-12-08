@@ -80,9 +80,38 @@ final class notice_service {
      * @return int Messages sent.
      */
     public static function flush(?int $now = null): int {
+        return self::locked(fn() => self::do_flush($now ?? time()));
+    }
+
+    /**
+     * Run a sending inside the lock of the notices: two runs at once (the ad hoc task and the hourly one, or two
+     * crons) never read the same queued rows (RN-023). A run that finds the lock taken sends nothing; the other one
+     * does it.
+     *
+     * @param callable $send
+     * @return int
+     */
+    private static function locked(callable $send): int {
+        $lock = \core\lock\lock_config::get_lock_factory('local_crea_notices')->get_lock('send', 0);
+        if (!$lock) {
+            return 0;
+        }
+        try {
+            return $send();
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Send the queued notices that are due.
+     *
+     * @param int $now
+     * @return int Messages sent.
+     */
+    private static function do_flush(int $now): int {
         global $DB;
 
-        $now = $now ?? time();
         $rows = $DB->get_records_select(
             'local_crea_notice_log',
             "result = 'queued' AND (channel <> 'observation' OR timecreated <= :limit)",
@@ -96,7 +125,15 @@ final class notice_service {
         }
         $sent = 0;
         foreach ($groups as $group) {
-            $sent += self::send_group($group, $now);
+            try {
+                $sent += self::send_group($group, $now);
+            } catch (\Throwable $e) {
+                // One broken notice never holds the others back (S19-10).
+                foreach ($group as $row) {
+                    $DB->set_field('local_crea_notice_log', 'result', 'failed', ['id' => $row->id]);
+                }
+                debugging('local_crea notice ' . $group[0]->id . ' failed: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            }
         }
         $left = $DB->get_field_sql("SELECT MIN(timecreated) FROM {local_crea_notice_log} WHERE result = 'queued'");
         if ($left) {
@@ -116,9 +153,18 @@ final class notice_service {
      * @return int Messages sent.
      */
     public static function reminders(?int $now = null): int {
+        return self::locked(fn() => self::do_reminders($now ?? time()));
+    }
+
+    /**
+     * Send the reminders and escalations of today.
+     *
+     * @param int $now
+     * @return int Messages sent.
+     */
+    private static function do_reminders(int $now): int {
         global $DB;
 
-        $now = $now ?? time();
         $today = cal::day_of($now);
         $sql = "SELECT p.*
                   FROM {local_crea_pending} p
@@ -133,19 +179,20 @@ final class notice_service {
                 continue;
             }
             $kind = in_array('supervisor', $step['funcs'], true) ? 'escalation' : 'reminder';
+            // The step already sent costs one query, before resolving recipients (S19-10).
+            $done = array_map('intval', $DB->get_fieldset_select(
+                'local_crea_notice_log',
+                'userid',
+                'pendingid = :p AND kind = :k AND step = :s',
+                ['p' => $item->id, 'k' => $kind, 's' => $step['step']]
+            ));
             foreach (pending_service::recipients($item, $step['funcs']) as $userid) {
-                if (!pending_service::pertinent($item, $userid)) {
+                if (in_array($userid, $done, true) || !pending_service::pertinent($item, $userid)) {
                     continue;
                 }
                 $row = (object)['pendingid' => (int)$item->id, 'userid' => $userid, 'kind' => $kind,
                     'step' => $step['step'], 'channel' => 'reminder', 'actid' => 0, 'groupkey' => '',
                     'result' => 'queued', 'timecreated' => $now, 'timesent' => 0];
-                if (
-                    $DB->record_exists('local_crea_notice_log', ['pendingid' => $row->pendingid, 'userid' => $userid,
-                        'kind' => $kind, 'step' => $row->step])
-                ) {
-                    continue;
-                }
                 try {
                     $row->id = (int)$DB->insert_record('local_crea_notice_log', $row);
                 } catch (\dml_write_exception $e) {

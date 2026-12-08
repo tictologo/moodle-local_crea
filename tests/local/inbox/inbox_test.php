@@ -400,4 +400,26 @@ final class inbox_test extends \advanced_testcase {
         $this->assertSame(['plus9'], $steps);
         $this->assertSame(0, notice_service::reminders($this->noon(2026, 12, 28)));
     }
+
+    /**
+     * Pertinence is per function: a person who holds another function in the project does not keep receiving the
+     * notices of the one they left; the DI and the supervisor are reached as current holders.
+     *
+     * Criterios: PA-C07-002B.
+     *
+     * @covers \local_crea\local\inbox\pending_service::pertinent
+     */
+    public function test_pertinence_by_function(): void {
+        $supervisor = (int)$this->f->users['supervisor']->id;
+        $item = $this->item(0);
+        $item->responsibleid = $supervisor;
+        $item->func = 'expert';
+        $this->assertFalse(pending_service::pertinent($item, $supervisor), 'Supervisor, but not expert any more');
+        $item->func = 'supervisor';
+        $this->assertTrue(pending_service::pertinent($item, $supervisor));
+        $item->func = 'expert';
+        $item->responsibleid = (int)$this->f->users['expert']->id;
+        $this->assertTrue(pending_service::pertinent($item, (int)$this->f->users['di']->id), 'The DI as holder');
+        $this->assertFalse(pending_service::pertinent($item, (int)$this->f->users['nobody']->id));
+    }
 }

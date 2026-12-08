@@ -606,15 +606,15 @@
         <FIELD NAME="objecttype" TYPE="char" LENGTH="30" NOTNULL="true" SEQUENCE="false" COMMENT="Object the action is about: module, observation, decision, commitment, project."/>
         <FIELD NAME="objectid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="objectversion" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Version of the object the pending item is about (RN-011)."/>
-        <FIELD NAME="objectlabel" TYPE="char" LENGTH="255" NOTNULL="true" DEFAULT="" SEQUENCE="false" COMMENT="Object and version as shown when created, e.g. Módulo 2 · v1."/>
+        <FIELD NAME="objectlabel" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Object and version as shown when created, e.g. Módulo 2 · v1."/>
         <FIELD NAME="func" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="Function that must act: di, expert, supervisor or leader."/>
         <FIELD NAME="responsibleid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="actid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Act that created it."/>
         <FIELD NAME="creatorid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Person whose act created it (the requester)."/>
         <FIELD NAME="duedate" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Local midnight of the due day in America/Bogota; 0 = no date (never overdue)."/>
-        <FIELD NAME="severity" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="" SEQUENCE="false" COMMENT="blocking, recommendation or empty. A recommendation does not escalate."/>
+        <FIELD NAME="severity" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="blocking, recommendation or empty. A recommendation does not escalate."/>
         <FIELD NAME="detail" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON with the parameters of the title and the reason."/>
-        <FIELD NAME="url" TYPE="char" LENGTH="255" NOTNULL="true" DEFAULT="" SEQUENCE="false" COMMENT="Local path of the origin, relative to wwwroot."/>
+        <FIELD NAME="url" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Local path of the origin, relative to wwwroot."/>
         <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="open" SEQUENCE="false" COMMENT="open, resolved or void."/>
         <FIELD NAME="resolvedby" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Person whose act resolved or voided it."/>
         <FIELD NAME="resolvedact" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Act that resolved or voided it."/>
@@ -646,7 +646,7 @@
         <FIELD NAME="step" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="event: the act; reminder: before, due, plus1, plus3, plus6...; nodate."/>
         <FIELD NAME="channel" TYPE="char" LENGTH="30" NOTNULL="true" SEQUENCE="false" COMMENT="Message provider of db/messages.php."/>
         <FIELD NAME="actid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Act announced (event)."/>
-        <FIELD NAME="groupkey" TYPE="char" LENGTH="100" NOTNULL="true" DEFAULT="" SEQUENCE="false" COMMENT="Notices of a person with the same key go in one message (findings of one review)."/>
+        <FIELD NAME="groupkey" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false" COMMENT="Notices of a person with the same key go in one message (findings of one review)."/>
         <FIELD NAME="messageid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="result" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="queued" SEQUENCE="false" COMMENT="queued, sent, grouped, skipped or failed."/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>

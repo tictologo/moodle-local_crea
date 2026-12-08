@@ -39,7 +39,13 @@ class send_reminders extends \core\task\scheduled_task {
      * Run it: first the notices left queued, then the step of today of each open item.
      */
     public function execute() {
-        $sent = notice_service::flush() + notice_service::reminders();
+        $sent = 0;
+        try {
+            $sent += notice_service::flush();
+        } finally {
+            // The reminders of today go even when a queued notice failed (S19-10).
+            $sent += notice_service::reminders();
+        }
         mtrace(get_string('task_sent', 'local_crea', $sent));
     }
 }

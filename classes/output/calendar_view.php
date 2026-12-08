@@ -109,7 +109,8 @@ final class calendar_view implements \renderable, \templatable {
             $user = \core_user::get_user((int)$record->publishedby);
             $days[] = ['date' => $this->label((int)$record->day), 'draft' => $record->status === 'draft',
                 'type' => get_string('cal_kind_' . $record->kind, 'local_crea'), 'why' => format_string($record->description),
-                'by' => $user ? fullname($user) : '', 'version' => $this->version_of((int)$record->id)];
+                'by' => $user ? fullname($user) : '', 'version' => $this->version_of((int)$record->id),
+                'discard' => $record->status === 'draft' && $this->scopeid ? (int)$record->day : 0];
         }
         $version = cal::version();
         $last = $DB->get_records_select(
