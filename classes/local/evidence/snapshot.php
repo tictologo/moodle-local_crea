@@ -41,9 +41,12 @@ final class snapshot {
 
     /** @var array[] Guarded writes that may fix a version, with the act they record and the objects they may fix:
      * the DI presents a module; an expert or a supervisor fixes the copy of a component or general resource that
-     * they validate, which has no presentation (S16-2). A validator never fixes a design version of the DI. */
+     * they validate, which has no presentation (S16-2); an editorial change of the DI fixes the next version of its
+     * module (S17-3). A validator never fixes a design version of the DI. */
     private const FIXERS = [
         'present' => ['act' => 'present', 'types' => ['module']],
+        // An editorial change of the DI fixes the next version at once and carries the conformities (T1, S17-3).
+        'edit_design' => ['act' => 'carry', 'types' => ['module']],
         'validate_discipline' => ['act' => 'fix', 'types' => ['component', 'need']],
         'validate_pedagogy' => ['act' => 'fix', 'types' => ['component', 'need']],
     ];

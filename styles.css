@@ -2386,3 +2386,45 @@ ul.local-crea-diff {
 .local-crea-region {
     margin-top: 16px;
 }
+
+/* S17 · Observaciones, bloqueo local y Calidad (P6 obs_list, block_notice, obs_table). */
+.local-crea-obs {
+    border: 1px solid #d9e6ea;
+    border-radius: 10px;
+    background: #fff;
+    padding: 0 16px;
+}
+
+.local-crea-obsrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid #d9e6ea;
+}
+
+.local-crea-obsrow:first-child {
+    border-top: 0;
+}
+
+.local-crea-obsrow-t {
+    flex: 1 1 300px;
+}
+
+.local-crea-obsrow-t b {
+    color: #00465c;
+}
+
+.local-crea-obsrow-t div {
+    font-size: 14px;
+    color: #5f6f77;
+}
+
+.local-crea-obsrow .local-crea-st {
+    align-self: flex-start;
+}
+
+.local-crea-block .local-crea-meta {
+    margin-bottom: 8px;
+}

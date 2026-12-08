@@ -179,5 +179,13 @@ function xmldb_local_crea_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120712, 'local', 'crea');
     }
 
+    if ($oldversion < 2026120800) {
+        // S17: observations with their cycle, returns and local blocks (RF-C03-008, RN-028, S17-1).
+        if (!$dbman->table_exists('local_crea_observation')) {
+            $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', 'local_crea_observation');
+        }
+        upgrade_plugin_savepoint(true, 2026120800, 'local', 'crea');
+    }
+
     return true;
 }

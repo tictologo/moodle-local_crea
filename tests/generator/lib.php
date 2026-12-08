@@ -467,4 +467,42 @@ class local_crea_generator extends component_generator_base {
         $row->id = (int)$DB->insert_record('local_crea_need', $row);
         return $row;
     }
+
+    /**
+     * A fictitious observation of a module (S17), as a reviewer would register it (without its act).
+     *
+     * @param array $record moduleid, authorid, category, statement, severity (blocking), status (open), evidence.
+     * @return stdClass
+     */
+    public function create_observation(array $record): stdClass {
+        global $DB;
+        $now = time();
+        $module = $DB->get_record('local_crea_module', ['id' => $record['moduleid']], '*', MUST_EXIST);
+        $category = (string)$record['category'];
+        $disc = $category === 'disc';
+        $holder = function (string $func) use ($DB, $module): ?int {
+            $id = $DB->get_field_select(
+                'local_crea_assignment',
+                'userid',
+                'projectid = ? AND func = ? AND timeend = 0',
+                [$module->projectid, $func],
+                IGNORE_MULTIPLE
+            );
+            return $id ? (int)$id : null;
+        };
+        $row = (object)['projectid' => (int)$module->projectid, 'uuid' => \core\uuid::generate(),
+            'number' => (int)$DB->get_field_sql(
+                'SELECT MAX(number) FROM {local_crea_observation} WHERE projectid = ?',
+                [$module->projectid]
+            ) + 1,
+            'objecttype' => 'module', 'objectid' => (int)$module->id, 'itemtype' => null, 'itemuuid' => null,
+            'version' => max(1, (int)$module->version), 'versionid' => null, 'category' => $category,
+            'severity' => (string)($record['severity'] ?? 'blocking'), 'statement' => (string)$record['statement'],
+            'evidence' => isset($record['evidence']) ? (string)$record['evidence'] : null,
+            'authorid' => (int)$record['authorid'], 'responsibleid' => $holder('di'),
+            'reviewerid' => $holder($disc ? 'expert' : 'supervisor'), 'status' => (string)($record['status'] ?? 'open'),
+            'returnactid' => null, 'timecreated' => $now, 'timemodified' => $now];
+        $row->id = (int)$DB->insert_record('local_crea_observation', $row);
+        return $row;
+    }
 }

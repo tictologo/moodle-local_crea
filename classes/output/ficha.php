@@ -102,6 +102,9 @@ final class ficha {
     /** @var validation_view Validations of the design (P6). */
     private validation_view $validation;
 
+    /** @var string Observation whose history is open without JavaScript (P6). */
+    private string $showobs = '';
+
     /** @var bool Whether the decisions of validation are the panel of the page (no second copy in the head). */
     private bool $decisionsshown = false;
 
@@ -141,7 +144,16 @@ final class ficha {
     }
 
     /**
-     * Tab of the integral view kept while a module is open (PA-C03-001A: the way back keeps the tab).
+     * Observation whose history opens in the page without JavaScript.
+     *
+     * @param string $uuid
+     */
+    public function set_showobs(string $uuid): void {
+        $this->showobs = $uuid;
+    }
+
+    /**
+     * Tab being shown.
      *
      * @param string $tab
      */
@@ -311,8 +323,8 @@ final class ficha {
                     'desc' => get_string('ficha_ind_qa', 'local_crea'), 'url' => $this->url(['tab' => 'qa'])->out(false),
                     'text' => true],
             ],
-            // Observations and restrictions arrive with S17; until then there are none.
-            'attention' => [],
+            // Local blocks of the observations (P6 «Requiere atención», RN-011).
+            'attention' => $this->validation->observations()->attention(fn($o) => $this->obs_url($o)),
             'hasroutes' => (bool)$routes,
             'routes' => $routes,
             'spaces' => $spaces,
@@ -507,7 +519,12 @@ final class ficha {
     private function component_validation(string $kind): array {
         global $DB;
         $projectid = (int)$this->project->id;
-        $validation = $this->validation->component($kind, 'trans_hint_missing_' . $kind);
+        $validation = $this->validation->component(
+            $kind,
+            'trans_hint_missing_' . $kind,
+            $this->url(['tab' => 'design', 'space' => $kind === 'presentation' ? 'pres' : 'guide']),
+            $this->showobs
+        );
         $numbers = [];
         foreach ($this->modules as $m) {
             $numbers[$m['key']] = $m['n'];
@@ -622,7 +639,12 @@ final class ficha {
      */
     private function eval_validation(): array {
         global $DB;
-        $validation = $this->validation->component('evaluation', 'eval_hint_missing');
+        $validation = $this->validation->component(
+            'evaluation',
+            'eval_hint_missing',
+            $this->url(['tab' => 'design', 'space' => 'eval']),
+            $this->showobs
+        );
         $columns = [];
         foreach (evaluation::objectives((int)$this->project->id) as $objective) {
             $columns[$objective['uuid']] = self::column_key($objective);
@@ -686,6 +708,46 @@ final class ficha {
     }
 
     /**
+     * Link to the object of an observation: the review of its module or the space of its component.
+     *
+     * @param \stdClass $o
+     * @return string
+     */
+    private function obs_url(\stdClass $o): string {
+        if ($o->objecttype === 'component') {
+            global $DB;
+            $kind = (string)$DB->get_field('local_crea_component', 'kind', ['id' => $o->objectid]);
+            $space = array_search($kind, self::SPACE_COMPONENTS, true) ?: 'pres';
+            return $this->url(['tab' => 'design', 'space' => $space])->out(false) . '#local-crea-o-' . $o->uuid;
+        }
+        $m = $this->validation->observations()->module((int)$o->objectid);
+        return $m ? $this->url(['m' => $m['key'], 'stage' => 'review'])->out(false) . '#local-crea-o-' . $o->uuid
+            : $this->url(['tab' => 'qa'])->out(false);
+    }
+
+    /**
+     * Context of local_crea/ficha_quality: the consolidated observations of the design (P6 obs_table).
+     *
+     * @return array
+     */
+    public function quality(): array {
+        global $DB;
+        $objects = $DB->get_records(
+            'local_crea_observation',
+            ['projectid' => $this->project->id],
+            '',
+            'uuid, objecttype, objectid'
+        );
+        $rows = $this->validation->observations()->rows($this->url(['tab' => 'qa']));
+        foreach ($rows as $i => $row) {
+            $rows[$i]['openurl'] = isset($objects[$row['uuid']]) ? $this->obs_url($objects[$row['uuid']]) : '';
+        }
+        $n = count($rows);
+        return ['obs' => $rows, 'hasobs' => (bool)$rows,
+            'count' => get_string($n === 1 ? 'qa_count1' : 'qa_count', 'local_crea', $n)];
+    }
+
+    /**
      * Context of local_crea/ficha_placeholder: Producción, Publicación and Calidad, outside the MVP.
      *
      * @param string $tab prod, pub or qa.
@@ -746,7 +808,7 @@ final class ficha {
                 'produrl' => $stage === 'prod' ? $this->url(['tab' => 'prod'])->out(false) : '',
             ];
         } else if ($stage === 'review') {
-            $context['review'] = $this->review($m, (string)($focus['show'] ?? ''));
+            $context['review'] = $this->review($m, (string)($focus['show'] ?? ''), (string)($focus['obs'] ?? ''));
         } else {
             $context['guide'] = ['modules' => [$this->design('guide')['modules'][$m['n'] - 1]]];
         }
@@ -1066,12 +1128,13 @@ final class ficha {
      * @param string $show Region shown without JavaScript: consist or versions.
      * @return array
      */
-    private function review(array $m, string $show): array {
+    private function review(array $m, string $show, string $obs = ''): array {
         return $this->validation->module_review(
             $m,
             $this->module_title($m),
             $this->url(['m' => $m['key'], 'stage' => 'review']),
-            $show
+            $show,
+            $obs
         );
     }
 
@@ -1225,7 +1288,8 @@ final class ficha {
                 'design_activity_new' => 'local_crea', 'design_save' => 'local_crea',
                 'eval_contrib' => 'local_crea', 'guide_general_modal' => 'local_crea', 'res_modal' => 'local_crea',
                 'res_add_button' => 'local_crea', 'val_present_title' => 'local_crea', 'val_present_button' => 'local_crea',
-                'val_decide_save' => 'local_crea', 'val_conf_save' => 'local_crea'] as $key => $component
+                'val_decide_save' => 'local_crea', 'val_conf_save' => 'local_crea',
+                'obs_new_title' => 'local_crea'] as $key => $component
         ) {
             $str[$key] = get_string($key, $component);
         }
@@ -1283,10 +1347,12 @@ require(['core/notification', 'core_form/modalform', 'core/toast', 'core/modal']
         'local_crea-need': ['need_form', 'res_modal', 'res_modal'],
         'local_crea-present': ['present_form', 'val_present_title', 'val_present_title'],
         'local_crea-decide': ['decide_form', 'val_decide_save', 'val_decide_save'],
-        'local_crea-conf': ['conformity_form', 'val_conf_save', 'val_conf_save']
+        'local_crea-conf': ['conformity_form', 'val_conf_save', 'val_conf_save'],
+        'local_crea-obsnew': ['observation_form', 'obs_new_title', 'obs_new_title'],
+        'local_crea-obsact': ['observation_act_form', 'obs_new_title', 'obs_new_title']
     };
     var saves = {'local_crea-need': 'res_add_button', 'local_crea-present': 'val_present_button',
-        'local_crea-decide': 'val_decide_save', 'local_crea-conf': 'val_conf_save'};
+        'local_crea-decide': 'val_decide_save', 'local_crea-conf': 'val_conf_save', 'local_crea-obsnew': 'obs_new_title'};
     var escape = function(value) {
         return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     };
@@ -1305,9 +1371,10 @@ require(['core/notification', 'core_form/modalform', 'core/toast', 'core/modal']
                 module: button.dataset.module || root.dataset.module,
                 activity: button.dataset.activity || '', page: button.dataset.page || '', moment: button.dataset.moment || '',
                 role: button.dataset.role || '', version: button.dataset.version || '', kind: button.dataset.kind || '',
-                need: button.dataset.need || ''},
+                need: button.dataset.need || '', target: button.dataset.target || '', obs: button.dataset.obs || '',
+                act: button.dataset.act || ''},
             modalConfig: {title: title, large: true},
-            saveButtonText: S[saves[button.dataset.action] || 'design_save'],
+            saveButtonText: button.dataset.save || S[saves[button.dataset.action] || 'design_save'],
             returnFocus: button
         });
         form.addEventListener(form.events.FORM_SUBMITTED, function(ev) {

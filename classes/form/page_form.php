@@ -110,6 +110,7 @@ final class page_form extends design_modal_form {
             'local_crea',
             (object)['lesson' => s($lesson->title), 'pos' => $position ?: $total, 'total' => $total]
         ), 'small text-muted'));
+        $this->add_change_record($this->pageuuid() !== '' ? ['editorial', 'didactic'] : ['didactic']);
     }
 
     /**
@@ -139,7 +140,7 @@ final class page_form extends design_modal_form {
                 $errors[$field] = get_string('rule_pageincomplete', 'local_crea');
             }
         }
-        return $errors;
+        return $this->validate_change($data, $errors);
     }
 
     /**
@@ -154,7 +155,8 @@ final class page_form extends design_modal_form {
             (int)$data->revision,
             $this->activityuuid(),
             $this->pageuuid(),
-            ['title' => $data->title, 'intention' => $data->intention, 'theme' => $data->theme ?? '']
+            ['title' => $data->title, 'intention' => $data->intention, 'theme' => $data->theme ?? ''],
+            $this->change_data($data)
         );
         return $this->back(
             $this->pageuuid() === '' ? 'design_page_added' : 'design_page_saved',

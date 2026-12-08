@@ -19,8 +19,9 @@
 
     «Validaciones y observaciones» of a module (P6 module_review, UI-C03-004, RF-C03-007): the proposal of
     the version with its fixed copy, «Presentar propuesta», «Consultar consistencia», «Versiones y copias
-    fijas», the two conformities with «Decidir» for the person who gives each one, and the observations
-    (S17). Without JavaScript the consistency and the versions open in the page.
+    fijas», the two conformities with «Decidir» for the person who gives each one, the local block notice and the
+    observations with their cycle (S17). Without JavaScript the consistency, the versions and the history of an
+    observation open in the page.
 
     Example context (json):
     {
@@ -32,10 +33,13 @@
         "consist": [{"l": "Los tres momentos", "d": "", "ic": "✓", "icls": ""}], "consisturl": "https://example.com",
         "showconsist": false, "versions": {"title": "Módulo", "cur": "v1", "curst": "", "rows": [], "hasrows": false},
         "versionsurl": "https://example.com", "showversions": false, "consisttitle": "Consistencia · Módulo 1",
-        "versionstitle": "Versiones · Módulo 1", "presenttitle": "Presentar propuesta · Módulo 1"
+        "versionstitle": "Versiones · Módulo 1", "presenttitle": "Presentar propuesta · Módulo 1",
+        "obs": [], "hasobs": false, "canobs": true, "obstarget": "module:u1", "obsnewtitle": "Registrar observación",
+        "blocks": []
     }
 }}
 <div class="local-crea-mhead"><div><h3>{{#str}} ficha_m_review, local_crea {{/str}}</h3><p>{{#str}} ficha_m_review_sub, local_crea {{/str}}</p></div></div>
+{{> local_crea/observation_block}}
 <div class="local-crea-mhead"><h4 class="local-crea-fh3 mb-0">{{#str}} ficha_m_mediation_v, local_crea, {{version}} {{/str}}</h4><span class="local-crea-st {{stcls}}">{{st}}</span></div>
 <p>{{summary}}</p>
 {{#copy}}<p class="local-crea-copy"><span class="local-crea-tag">{{#str}} val_copy_tag, local_crea, {{v}} {{/str}}</span> <b>{{name}}</b> · {{line}}{{#old}}<br><span class="local-crea-small">{{#str}} val_copy_old, local_crea, {{cur}} {{/str}}</span>{{/old}}</p>{{/copy}}
@@ -45,8 +49,8 @@
 {{#presentwhy}}<p class="local-crea-vhint mb-3">{{presentwhy}}</p>{{/presentwhy}}
 <h4 class="local-crea-fh3">{{#str}} ficha_m_conformities, local_crea {{/str}}</h4>
 <ul class="local-crea-conf local-crea-conf2">{{#conf}}<li><span class="local-crea-ico {{icls}}" aria-hidden="true">{{ic}}</span><div class="local-crea-cbody"><b>{{l}}</b> · {{st}}<small>{{d}}</small>{{#hint}}<small class="local-crea-vhint">{{hint}}</small>{{/hint}}</div>{{#btn}}<button type="button" class="btn {{#enabled}}btn-primary{{/enabled}}{{^enabled}}btn-secondary{{/enabled}}" data-action="local_crea-decide" data-role="{{role}}" data-version="{{versionid}}" data-title="{{title}}"{{^enabled}} disabled{{/enabled}}>{{#str}} val_decide, local_crea {{/str}}</button>{{/btn}}</li>{{/conf}}</ul>
-<h4 class="local-crea-fh3">{{#str}} ficha_m_observations, local_crea {{/str}}</h4>
-<div class="local-crea-empty local-crea-empty-sm"><b>{{#str}} ficha_m_noobs, local_crea {{/str}}</b></div>
+<div class="local-crea-mhead" id="local-crea-obslist"><h4 class="local-crea-fh3 mb-0">{{#str}} ficha_m_observations, local_crea {{/str}}</h4>{{#canobs}}<button type="button" class="btn btn-secondary" data-action="local_crea-obsnew" data-target="{{obstarget}}" data-title="{{obsnewtitle}}">{{#str}} obs_new, local_crea {{/str}}</button>{{/canobs}}</div>
+{{> local_crea/observation_list}}
 <p class="local-crea-small mt-3">{{#str}} val_obs_cycle, local_crea {{/str}}</p>
 <section class="local-crea-region" id="local-crea-consist" data-region="local_crea-consist" data-title="{{consisttitle}}"{{^showconsist}} hidden{{/showconsist}}>
     {{#showconsist}}<h4 class="local-crea-fh3">{{consisttitle}}</h4>{{/showconsist}}

@@ -559,5 +559,43 @@
         <INDEX NAME="uuid" UNIQUE="true" FIELDS="uuid"/>
       </INDEXES>
     </TABLE>
+    <TABLE NAME="local_crea_observation" COMMENT="Finding of a review on a versioned object of the design (T1, RF-C03-008, RN-028): one table, history only in insert-only acts observe, attend, verify and reopen.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="projectid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="uuid" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false" COMMENT="Stable identity: navigating never creates another observation."/>
+        <FIELD NAME="number" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="1, 2, 3... per project: OBS-code-001 (P6)."/>
+        <FIELD NAME="objecttype" TYPE="char" LENGTH="30" NOTNULL="true" SEQUENCE="false" COMMENT="Versioned object observed: module or component."/>
+        <FIELD NAME="objectid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="itemtype" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="activity or page inside the module, or null for the whole object."/>
+        <FIELD NAME="itemuuid" TYPE="char" LENGTH="36" NOTNULL="false" SEQUENCE="false" COMMENT="Identity of the activity or page: it follows the item if the structure changes (RF-C03-009)."/>
+        <FIELD NAME="version" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Number of the version observed."/>
+        <FIELD NAME="versionid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Fixed copy observed, when the content observed has one."/>
+        <FIELD NAME="category" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="disc (expert verifies), ped or com (designated supervisor verifies)."/>
+        <FIELD NAME="severity" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="blocking or recommendation."/>
+        <FIELD NAME="statement" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="Finding and expected adjustment."/>
+        <FIELD NAME="evidence" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Evidence or reference given when registering; never edited."/>
+        <FIELD NAME="authorid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="responsibleid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="DI assigned when it was registered; whoever is DI attends."/>
+        <FIELD NAME="reviewerid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Holder of the function of the category when it was registered; whoever holds it verifies."/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="open" SEQUENCE="false" COMMENT="open, attended or verified. Its history is in the acts."/>
+        <FIELD NAME="returnactid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The act return that this observation came with, if any."/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="projectid" TYPE="foreign" FIELDS="projectid" REFTABLE="local_crea_project" REFFIELDS="id"/>
+        <KEY NAME="versionid" TYPE="foreign" FIELDS="versionid" REFTABLE="local_crea_version" REFFIELDS="id"/>
+        <KEY NAME="authorid" TYPE="foreign" FIELDS="authorid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="returnactid" TYPE="foreign" FIELDS="returnactid" REFTABLE="local_crea_act" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="uuid" UNIQUE="true" FIELDS="uuid"/>
+        <INDEX NAME="projectid_number" UNIQUE="true" FIELDS="projectid, number"/>
+        <INDEX NAME="projectid_status" UNIQUE="false" FIELDS="projectid, status"/>
+        <INDEX NAME="objecttype_objectid" UNIQUE="false" FIELDS="objecttype, objectid"/>
+      </INDEXES>
+    </TABLE>
   </TABLES>
 </XMLDB>

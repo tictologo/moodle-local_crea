@@ -20,6 +20,7 @@ use local_crea\local\access\grant;
 use local_crea\local\access\rule_exception;
 use local_crea\local\evidence\act_log;
 use local_crea\local\project\project_guard;
+use local_crea\local\validation\validation_service;
 
 /**
  * Design of a module by its DI (RF-C03-002, RF-C03-003, HU-C03-002, HU-C03-003, D2): the dedication and
@@ -117,6 +118,7 @@ final class activity_service {
      * @param string $moduleuuid
      * @param string $activityuuid Empty to add.
      * @param array $data title, intention, hours (hundredths), orientation.
+     * @param array $change class and reason of the change when the module has a copy (S17-3).
      * @return \stdClass The lesson.
      */
     public static function save_lesson(
@@ -124,7 +126,8 @@ final class activity_service {
         int $expectedrevision,
         string $moduleuuid,
         string $activityuuid,
-        array $data
+        array $data,
+        array $change = []
     ): \stdClass {
         $title = self::text($data['title'] ?? '', 255);
         $intention = self::text($data['intention'] ?? '');
@@ -147,11 +150,14 @@ final class activity_service {
                 $title,
                 $intention,
                 $orientation,
-                $hours
+                $hours,
+                $change
             ) {
                 global $DB;
 
                 $module = self::module((int)$project->id, $moduleuuid);
+                $state = validation_service::module_state($module);
+                $kinds = ['didactic'];
                 $now = time();
                 $fields = ['title' => $title, 'intention' => $intention, 'hours' => $hours,
                     'orientation' => $orientation !== '' ? $orientation : null];
@@ -185,8 +191,13 @@ final class activity_service {
                     $DB->update_record('local_crea_activity', (object)($fields + ['id' => $row->id, 'timemodified' => $now]));
                     $action = 'edit_activity';
                     $payload = ['module' => $module->uuid, 'uuid' => $row->uuid, 'before' => $before, 'after' => $fields];
+                    $kinds = validation_service::kinds(
+                        $state,
+                        $before['hours'] === $fields['hours'],
+                        self::only($before, $fields, ['orientation']) ? ['tutoring'] : []
+                    );
                 }
-                act_log::record($grant->act_fields() + [
+                $actid = act_log::record($grant->act_fields() + [
                     'objecttype' => 'module',
                     'objectid' => (int)$module->id,
                     'objectversion' => (int)$module->version,
@@ -194,9 +205,30 @@ final class activity_service {
                     'result' => 'saved',
                     'payload' => $payload,
                 ]);
+                validation_service::after_edit($grant, $module, $state, $actid, $change, $kinds);
                 return $DB->get_record('local_crea_activity', ['id' => $row->id], '*', MUST_EXIST);
             }
         );
+    }
+
+    /**
+     * Whether two sets of fields differ only in the given keys (and differ at all).
+     *
+     * @param array|null $before
+     * @param array $after
+     * @param string[] $keys
+     * @return bool
+     */
+    private static function only(?array $before, array $after, array $keys): bool {
+        if ($before === null || $before === $after) {
+            return false;
+        }
+        foreach ($after as $key => $value) {
+            if (!in_array($key, $keys, true) && ($before[$key] ?? null) !== $value) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -218,6 +250,7 @@ final class activity_service {
      * @param string $activityuuid Empty to add.
      * @param array $data title, intention, hours (hundredths), modkind, modality, evaluative, orientation,
      *                    criteria (Demuestra), weight (hundredths of a percentage point).
+     * @param array $change class and reason of the change when the module has a copy (S17-3).
      * @return \stdClass The activity.
      */
     public static function save_activity(
@@ -226,7 +259,8 @@ final class activity_service {
         string $moduleuuid,
         string $moment,
         string $activityuuid,
-        array $data
+        array $data,
+        array $change = []
     ): \stdClass {
         if ($moment !== 'share' && $moment !== 'demonstrate') {
             throw new rule_exception('designnotfound');
@@ -263,10 +297,22 @@ final class activity_service {
             'edit_design',
             $projectid,
             $expectedrevision,
-            function (\stdClass $project, grant $grant) use ($moduleuuid, $moment, $activityuuid, $fields, $weight, $weights) {
+            function (
+                \stdClass $project,
+                grant $grant
+            ) use (
+                $moduleuuid,
+                $moment,
+                $activityuuid,
+                $fields,
+                $weight,
+                $weights,
+                $change
+            ) {
                 global $DB;
 
                 $module = self::module((int)$project->id, $moduleuuid);
+                $state = validation_service::module_state($module);
                 $objective = (string)$module->objectiveuuid;
                 $now = time();
                 if ($activityuuid === '') {
@@ -311,7 +357,26 @@ final class activity_service {
                     $DB->update_record('local_crea_activity', (object)($fields + ['id' => $row->id, 'timemodified' => $now]));
                 }
                 self::write_contributions((int)$row->id, $contributions, $after, $now);
-                act_log::record($grant->act_fields() + [
+                $kinds = ['didactic'];
+                if ($before !== null) {
+                    $same = fn(array $keys) => !array_diff_assoc(
+                        array_intersect_key($fields, array_flip($keys)),
+                        array_intersect_key($before, array_flip($keys))
+                    );
+                    $also = [];
+                    if (self::only($before, $fields, ['orientation']) && $after === $contributions) {
+                        $also[] = 'tutoring';
+                    }
+                    if ($same(['title', 'intention', 'hours', 'modkind', 'orientation'])) {
+                        $also[] = 'evaluative';
+                    }
+                    $kinds = validation_service::kinds(
+                        $state,
+                        $same(['hours', 'modkind', 'modality', 'evaluative']) && $after === $contributions,
+                        $also
+                    );
+                }
+                $actid = act_log::record($grant->act_fields() + [
                     'objecttype' => 'module',
                     'objectid' => (int)$module->id,
                     'objectversion' => (int)$module->version,
@@ -321,6 +386,7 @@ final class activity_service {
                         'title' => $fields['title'], 'modkind' => $fields['modkind'], 'before' => $before, 'after' => $fields,
                         'contributionsbefore' => $contributions, 'contributionsafter' => $after],
                 ]);
+                validation_service::after_edit($grant, $module, $state, $actid, $change, $kinds);
                 return $DB->get_record('local_crea_activity', ['id' => $row->id], '*', MUST_EXIST);
             }
         );
@@ -548,13 +614,15 @@ final class activity_service {
      * @param int $expectedrevision
      * @param string $activityuuid
      * @param string $orientation
+     * @param array $change class and reason of the change when the module has a copy (S17-3).
      * @return \stdClass The activity.
      */
     public static function save_orientation(
         int $projectid,
         int $expectedrevision,
         string $activityuuid,
-        string $orientation
+        string $orientation,
+        array $change = []
     ): \stdClass {
         $orientation = self::text($orientation);
         if ($orientation === '') {
@@ -564,7 +632,7 @@ final class activity_service {
             'edit_design',
             $projectid,
             $expectedrevision,
-            function (\stdClass $project, grant $grant) use ($activityuuid, $orientation) {
+            function (\stdClass $project, grant $grant) use ($activityuuid, $orientation, $change) {
                 global $DB;
 
                 $row = self::activity((int)$project->id, $activityuuid);
@@ -572,9 +640,10 @@ final class activity_service {
                     throw new rule_exception('designunchanged');
                 }
                 $module = $DB->get_record('local_crea_module', ['id' => $row->moduleid], '*', MUST_EXIST);
+                $state = validation_service::module_state($module);
                 $DB->update_record('local_crea_activity', (object)['id' => $row->id, 'orientation' => $orientation,
                     'timemodified' => time()]);
-                act_log::record($grant->act_fields() + [
+                $actid = act_log::record($grant->act_fields() + [
                     'objecttype' => 'module',
                     'objectid' => (int)$module->id,
                     'objectversion' => (int)$module->version,
@@ -583,6 +652,14 @@ final class activity_service {
                     'payload' => ['module' => $module->uuid, 'uuid' => $row->uuid, 'before' => $row->orientation,
                         'after' => $orientation],
                 ]);
+                validation_service::after_edit(
+                    $grant,
+                    $module,
+                    $state,
+                    $actid,
+                    $change,
+                    validation_service::kinds($state, true, ['tutoring'])
+                );
                 return $DB->get_record('local_crea_activity', ['id' => $row->id], '*', MUST_EXIST);
             }
         );
@@ -597,6 +674,7 @@ final class activity_service {
      * @param string $activityuuid Lesson.
      * @param string $pageuuid Empty to add.
      * @param array $data title, intention, theme.
+     * @param array $change class and reason of the change when the module has a copy (S17-3).
      * @return \stdClass The page.
      */
     public static function save_page(
@@ -604,7 +682,8 @@ final class activity_service {
         int $expectedrevision,
         string $activityuuid,
         string $pageuuid,
-        array $data
+        array $data,
+        array $change = []
     ): \stdClass {
         $title = self::text($data['title'] ?? '', 255);
         $intention = self::text($data['intention'] ?? '');
@@ -616,7 +695,7 @@ final class activity_service {
             'edit_design',
             $projectid,
             $expectedrevision,
-            function (\stdClass $project, grant $grant) use ($activityuuid, $pageuuid, $title, $intention, $theme) {
+            function (\stdClass $project, grant $grant) use ($activityuuid, $pageuuid, $title, $intention, $theme, $change) {
                 global $DB;
 
                 $lesson = self::activity((int)$project->id, $activityuuid);
@@ -624,6 +703,8 @@ final class activity_service {
                     throw new rule_exception('designnotfound');
                 }
                 $module = $DB->get_record('local_crea_module', ['id' => $lesson->moduleid], '*', MUST_EXIST);
+                $state = validation_service::module_state($module);
+                $kinds = ['didactic'];
                 $kept = $pageuuid !== '' && $theme === (string)$DB->get_field(
                     'local_crea_page',
                     'theme',
@@ -661,8 +742,9 @@ final class activity_service {
                     $action = 'edit_page';
                     $payload = ['module' => $module->uuid, 'lesson' => $lesson->uuid, 'uuid' => $row->uuid,
                         'before' => $before, 'after' => $fields];
+                    $kinds = validation_service::kinds($state, $before['theme'] === $fields['theme']);
                 }
-                act_log::record($grant->act_fields() + [
+                $actid = act_log::record($grant->act_fields() + [
                     'objecttype' => 'module',
                     'objectid' => (int)$module->id,
                     'objectversion' => (int)$module->version,
@@ -670,6 +752,7 @@ final class activity_service {
                     'result' => 'saved',
                     'payload' => $payload,
                 ]);
+                validation_service::after_edit($grant, $module, $state, $actid, $change, $kinds);
                 return $DB->get_record('local_crea_page', ['id' => $row->id], '*', MUST_EXIST);
             }
         );

@@ -20,6 +20,7 @@ use local_crea\local\access\access_service;
 use local_crea\local\design\activity_service;
 use local_crea\local\design\evaluation_service;
 use local_crea\local\design\module_service;
+use local_crea\local\validation\validation_service;
 
 /**
  * Common parts of the modal forms of the design of a module (P4, UI-C03-002): only the assigned DI of a
@@ -31,6 +32,9 @@ use local_crea\local\design\module_service;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 abstract class design_modal_form extends source_modal_form {
+    /** @var array|null|false State of the module, false until read. */
+    private $statecache = false;
+
     /** @var array[]|null Columns of the matrix of the project, read once per request. */
     private ?array $objectives = null;
 
@@ -277,5 +281,89 @@ abstract class design_modal_form extends source_modal_form {
         return ['message' => get_string($message, 'local_crea'),
             'url' => (new \moodle_url('/local/crea/project.php', ['id' => $this->projectid(), 'm' => $this->moduleuuid(),
                 'stage' => $stage] + array_filter($extra)))->out(false)];
+    }
+    /**
+     * State of the module of the request, read once: whether it has a copy and whether it changed since.
+     *
+     * @return array|null See validation_service::state().
+     */
+    protected function module_state(): ?array {
+        global $DB;
+        if ($this->statecache === false) {
+            $row = $DB->get_record('local_crea_module', ['projectid' => $this->projectid(), 'uuid' => $this->moduleuuid(),
+                'status' => 'active']);
+            $this->statecache = $row ? validation_service::module_state($row) : null;
+        }
+        return $this->statecache;
+    }
+
+    /**
+     * «Registro e impacto del cambio» (P6 change_record, RF-C03-008): asked when the module already has a copy.
+     * Editorial is offered only while the content is still the one of the copy; the service checks the class
+     * against what really changed (S17-3).
+     *
+     * @param string[] $classes Classes this form may produce.
+     */
+    protected function add_change_record(array $classes): void {
+        $state = $this->module_state();
+        if (!$state || !$state['version']) {
+            return;
+        }
+        if ($state['changed']) {
+            $classes = array_diff($classes, ['editorial']);
+        }
+        $mform = $this->_form;
+        $mform->addElement('header', 'changehdr', get_string('chg_record', 'local_crea'));
+        $mform->setExpanded('changehdr');
+        $options = [];
+        foreach (validation_service::KINDS as $kind) {
+            if (in_array($kind, $classes, true)) {
+                $options[$kind] = get_string('chg_kind_' . $kind, 'local_crea');
+            }
+        }
+        $mform->addElement('select', 'changeclass', get_string('chg_kind', 'local_crea'), $options);
+        $mform->setDefault('changeclass', 'didactic');
+        $mform->addElement('textarea', 'changereason', get_string('chg_reason', 'local_crea'), ['rows' => 2]);
+        $mform->setType('changereason', PARAM_TEXT);
+        $mform->addRule('changereason', null, 'required', null, 'client');
+        $impact = $state['changed']
+            ? get_string('chg_impact_pending', 'local_crea', $state['number'])
+            : get_string('chg_impact', 'local_crea', (object)['v' => (int)$state['version']->version, 'n' => $state['number']]);
+        $mform->addElement('static', 'changeimpact', get_string('chg_impact_label', 'local_crea'), \html_writer::span(
+            s($impact),
+            'small'
+        ));
+        $mform->addElement('static', 'changenote', '', \html_writer::span(
+            get_string('chg_note', 'local_crea'),
+            'small text-muted'
+        ));
+    }
+
+    /**
+     * Validation of the change record.
+     *
+     * @param array $data
+     * @param array $errors
+     * @return array
+     */
+    protected function validate_change(array $data, array $errors): array {
+        $state = $this->module_state();
+        if ($state && $state['version'] && !isset($errors['stale']) && trim((string)($data['changereason'] ?? '')) === '') {
+            $errors['changereason'] = get_string('rule_changereason', 'local_crea');
+        }
+        return $errors;
+    }
+
+    /**
+     * Change record of the submission, for the service.
+     *
+     * @param \stdClass $data
+     * @return array
+     */
+    protected function change_data(\stdClass $data): array {
+        if (!isset($data->changeclass)) {
+            return [];
+        }
+        return ['class' => (string)$data->changeclass, 'reason' => (string)($data->changereason ?? '')];
     }
 }

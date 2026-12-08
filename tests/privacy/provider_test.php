@@ -319,6 +319,32 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     }
 
     /**
+     * Observations are exported to their author, their responsible ID and their reviewer (S17).
+     *
+     * @covers \local_crea\privacy\provider::export_user_data
+     * @covers \local_crea\privacy\provider::get_users_in_context
+     */
+    public function test_export_observations(): void {
+        $crea = $this->getDataGenerator()->get_plugin_generator('local_crea');
+        $module = $crea->create_module(['projectid' => $this->f->project->id, 'title' => 'Módulo ficticio']);
+        $crea->create_observation(['moduleid' => $module->id, 'authorid' => $this->f->users['supervisor']->id,
+            'category' => 'ped', 'statement' => 'Observación ficticia.']);
+        $system = \context_system::instance();
+        $base = get_string('pluginname', 'local_crea');
+        $path = [$base, get_string('privacy:observations', 'local_crea')];
+        foreach (['supervisor', 'di'] as $person) {
+            writer::reset();
+            provider::export_user_data(new approved_contextlist($this->f->users[$person], 'local_crea', [$system->id]));
+            $data = writer::with_context($system)->get_data($path);
+            $this->assertSame('Observación ficticia.', $data->observations[0]->statement, $person);
+        }
+        $this->assertSame(['local_crea_observation'], array_values(array_filter(
+            array_map(fn($i) => $i->get_name(), provider::get_metadata(new collection('local_crea'))->get_collection()),
+            fn($n) => $n === 'local_crea_observation'
+        )));
+    }
+
+    /**
      * Deletion keeps everything, drafts and withdrawn files included (DT-6, decided 6 Dec 2026).
      *
      * Criterios: PA-X-009B.

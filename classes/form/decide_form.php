@@ -18,12 +18,14 @@ namespace local_crea\form;
 
 use local_crea\local\access\access_service;
 use local_crea\local\access\incompatibility;
+use local_crea\local\validation\observation_service;
 use local_crea\local\validation\validation_service;
 
 /**
  * Decision of the expert (disciplinary) or of the designated supervisor (pedagogical) on the fixed copy of a
  * module (P6 decide_form, RF-C03-007, PA-C03-007A/B). The decision references the copy; reading, opening or
- * letting a date pass never approves (RN-012). Returning with observations arrives with them (S17).
+ * letting a date pass never approves (RN-012). Returning with observations registers the observation on the
+ * module or one of its activities or pages and never edits the design: the DI attends it (S17).
  *
  * @package    local_crea
  * @copyright  2026 Universidad Católica Luis Amigó
@@ -103,20 +105,18 @@ final class decide_form extends validation_modal_form {
                 'local_crea',
                 get_string('val_conflabel_' . $role, 'local_crea')
             ), 'conform'),
-            $mform->createElement(
-                'radio',
-                'decision',
-                '',
-                get_string('val_decision_return', 'local_crea'),
-                'return',
-                ['disabled' => 'disabled']
-            ),
+            $mform->createElement('radio', 'decision', '', get_string('val_decision_return', 'local_crea'), 'return'),
         ];
         $mform->addGroup($options, 'decisiongroup', get_string('val_decision', 'local_crea'), '<br>', false);
-        $mform->addElement('static', 'returnlater', '', \html_writer::span(
-            get_string('val_return_later', 'local_crea'),
-            'small text-muted'
-        ));
+        $mform->addElement('static', 'returnhdr', '', \html_writer::tag('b', get_string('val_return_obs', 'local_crea')));
+        $obsview = $view->observations();
+        $this->add_obs_fields($obsview->targets((int)$version->objectid, false), $obsview->categories($role));
+        foreach (
+            ['returnhdr', 'obstarget', 'obstargethelp', 'obscategory', 'obsseverity', 'obsseverityhelp', 'obsstatement',
+                'obsevidence', 'obsevidencehelp'] as $field
+        ) {
+            $mform->hideIf($field, 'decision', 'neq', 'return');
+        }
         $this->add_note();
         $this->note('val_decide_note');
     }
@@ -126,11 +126,12 @@ final class decide_form extends validation_modal_form {
      */
     public function set_data_for_dynamic_submission(): void {
         $version = $this->version();
-        $this->set_data($this->hidden_data() + ['version' => $version ? (int)$version->id : 0, 'decision' => 'conform']);
+        $this->set_data($this->hidden_data() + ['version' => $version ? (int)$version->id : 0, 'decision' => 'conform',
+            'obsseverity' => 'blocking']);
     }
 
     /**
-     * Validation: only a conformity in this session.
+     * Validation: a decision, and the finding when it returns (P6 readObs).
      *
      * @param array $data
      * @param array $files
@@ -138,8 +139,14 @@ final class decide_form extends validation_modal_form {
      */
     public function validation($data, $files): array {
         $errors = parent::validation($data, $files);
-        if (!isset($errors['stale']) && ($data['decision'] ?? '') !== 'conform') {
-            $errors['decisiongroup'] = get_string('val_return_later', 'local_crea');
+        if (isset($errors['stale'])) {
+            return $errors;
+        }
+        $decision = (string)($data['decision'] ?? '');
+        if ($decision !== 'conform' && $decision !== 'return') {
+            $errors['decisiongroup'] = get_string('required');
+        } else if ($decision === 'return' && trim((string)($data['obsstatement'] ?? '')) === '') {
+            $errors['obsstatement'] = get_string('rule_obsstatement', 'local_crea');
         }
         return $errors;
     }
@@ -152,6 +159,24 @@ final class decide_form extends validation_modal_form {
     public function process_dynamic_submission() {
         $data = $this->get_data();
         $role = $this->role();
+        if (($data->decision ?? '') === 'return') {
+            $result = validation_service::return_module(
+                (int)$data->projectid,
+                (int)$data->revision,
+                (int)$data->version,
+                $role,
+                (string)$data->obstarget,
+                self::obs_data($data),
+                (string)($data->decisionnote ?? '')
+            );
+            $obs = $result['observation'];
+            $m = $this->module_by_id((int)$result['version']->objectid);
+            $a = (object)['v' => (int)$result['version']->version, 'id' => observation_service::code($obs),
+                'n' => $m ? $m['n'] : '?', 'di' => $this->view()->who_di(), 'who' => $this->view()->who($role)];
+            $message = get_string('val_returned', 'local_crea', $a) . ' ' . get_string($obs->severity === 'blocking'
+                ? 'val_returned_blocking' : 'val_returned_rec', 'local_crea', $a);
+            return ['message' => $message, 'url' => $this->obs_url($obs)->out(false)];
+        }
         $result = validation_service::conform_module(
             (int)$data->projectid,
             (int)$data->revision,
