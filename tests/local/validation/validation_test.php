@@ -315,7 +315,7 @@ final class validation_test extends \advanced_testcase {
      * @covers \local_crea\local\validation\validation_service::component_state
      */
     public function test_component_conformities(): void {
-        global $DB;
+        global $DB, $PAGE;
         $id = (int)$this->f->project->id;
         foreach (['about', 'goals', 'route', 'support'] as $page) {
             transversal_service::save_page($id, $this->rev(), $page, 'Texto ficticio de ' . $page . '.');
@@ -341,6 +341,11 @@ final class validation_test extends \advanced_testcase {
         $this->assertSame((int)$first['version']->id, (int)$second['version']->id);
         $this->assertSame('approved', $second['version']->status);
         $this->assertSame('approved', validation_service::component_state($id, 'presentation')['status']);
+        // The approval by rule shows on the component itself, not only in the decisions (Antigravity F7, hallazgo 4).
+        $view = (new ficha($this->f->project(), (int)$this->f->users['di']->id, new \moodle_url('/local/crea/index.php'), ''))
+            ->design('pres');
+        $html = $PAGE->get_renderer('core')->render_from_template('local_crea/ficha_design', $view);
+        $this->assertStringContainsString(get_string('val_comp_approved_rule', 'local_crea'), $html);
 
         // A change of a page: version 2 to validate; the conformities on version 1 are an antecedent.
         $this->as('di');

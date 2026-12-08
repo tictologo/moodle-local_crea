@@ -112,6 +112,7 @@ Feature: Observations, returns and local blocks of the design
     And I log out
     And I log in as "laura"
     And I am on the "VIR-024" "local_crea > project" page
+    And I should see "Design returned with observations"
     And I click on "Quality" "link" in the ".local-crea-ptabs2" "css_element"
     And I click on "Register attention" "button"
     And I set the field "Evidence of the adjustment" in the ".modal-dialog" "css_element" to "Intención precisada (ficticio)."

@@ -116,7 +116,7 @@ final class structure_view {
             $mods[] = ['n' => $m['n'], 'title' => (string)$m['title'], 'id' => self::identity($m['key']),
                 'hours' => st::hours($m['hours']),
                 'design' => get_string('design_state_' . $state, 'local_crea') . ' · v' . ($mstate ? (int)$mstate['number'] : 1),
-                'cls' => ['ok' => 'ok', 'rev' => 'warn', 'chg' => 'warn', 'dev' => 'warn', 'none' => ''][$state]];
+                'cls' => validation_view::state_class($state)];
         }
         $adopted = cur::adopted($pid);
         $buttons = [];

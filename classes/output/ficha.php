@@ -296,7 +296,7 @@ final class ficha {
                 'n' => sprintf('%02d', $m['n']),
                 'title' => $this->module_title($m),
                 'design' => get_string('design_state_' . $state, 'local_crea'),
-                'designcls' => ['ok' => 'ok', 'rev' => 'warn', 'chg' => 'warn', 'dev' => 'warn', 'none' => ''][$state],
+                'designcls' => validation_view::state_class($state),
                 'resources' => '0 / 0',
                 'publication' => get_string('ficha_pub_pending', 'local_crea'),
                 // The quality of each module is recorded with C06; until then only the project situation is known.
@@ -862,7 +862,7 @@ final class ficha {
             'typology' => $m['typology'] ? get_string('typology_' . $m['typology'], 'local_crea')
                 : get_string('typology_none', 'local_crea'),
             'state' => get_string('design_state_' . $state, 'local_crea'),
-            'statecls' => ['ok' => 'ok', 'rev' => 'warn', 'chg' => 'warn', 'dev' => 'warn', 'none' => ''][$state],
+            'statecls' => validation_view::state_class($state),
             'statement' => $m['statement'] ?? get_string('ficha_m_nostatement', 'local_crea'),
             'hashours' => $hours !== null,
             'hours' => $hours !== null ? self::hours($hours) : '',
@@ -1252,7 +1252,7 @@ final class ficha {
      * «Diseño en revisión», «Requiere revisión» after a change, or «Diseño aprobado».
      *
      * @param array $m
-     * @return string none, dev, rev, chg or ok.
+     * @return string none, dev, rev, ret, chg or ok.
      */
     private function design_state(array $m): string {
         return $this->validation->design_state($m);

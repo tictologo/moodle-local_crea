@@ -17,7 +17,7 @@ Estados: **Cubierta** (caso con prueba automatizada que pasa), **Parcial** (cubi
 | PA-X-005A | `tests/upgrade/run.sh` (`state.php`, `verify.php`) | — | Cubierta | S21: `tests/upgrade/run.sh` en el job `upgrade` de la CI (cuatro celdas): instalación limpia y actualización desde S10 y S19 con expedientes ficticios (S21-1, [`actualizacion.md`](actualizacion.md)) |
 | PA-X-005B | `tests/upgrade/run.sh` (`fail`, `FAIL_AT`) | — | Cubierta | S21: Syllabus no compatible y migración fallida, con recuperación al volver a ejecutar (S21-2) |
 | PA-X-009A | `copy_pdf_test`, `file_access_test`, `file_store_test` | — | Cubierta |  |
-| PA-X-009B | `copy_pdf_test`, `file_store_test`, `provider_test` | — | Cubierta |  |
+| PA-X-009B | `copy_pdf_test`, `file_store_test`, `package_integrity_test`, `provider_test` | — | Cubierta |  |
 | PA-X-010A | `package_integrity_test` | — | Cubierta |  |
 | PA-X-010B | `package_integrity_test` | — | Cubierta |  |
 

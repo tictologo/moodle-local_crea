@@ -48,6 +48,7 @@ Feature: Centro de dirección: projects, indicators and «Registrar iniciativa»
     Given I log in as "marta"
     When I visit "/local/crea/index.php"
     Then I should see "Project management centre"
+    And I should see "Departmental direction · Facultad de Psicología (ficticia)"
     And I should see "1" in the "[data-kpi='ini']" "css_element"
     And I should see "2" in the "[data-kpi='act']" "css_element"
     And I should see "1" in the "[data-kpi='ven']" "css_element"

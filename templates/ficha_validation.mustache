@@ -18,7 +18,7 @@
     @template local_crea/ficha_validation
 
     «Validación progresiva del componente» of a transversal component (P5 trans_validation): the conformities
-    stay inactive with their reason and who gives each one; the record lists the changes with author and date; the
+    stay inactive with their reason and who gives each one; an approved version shows its approval by rule; the record lists the changes with author and date; the
     observations of the component, with its local block, follow (P6, S17).
 
     Example context (json):
@@ -26,10 +26,10 @@
       "kind": "presentation", "title": "Emitir conformidad disciplinar", "hint": "Corresponde a Ana · Experto.", "review": false},
       {"role": "ped", "done": true, "label": "Conformidad pedagógica", "who": "Andrés · 7/12/26, 10:00 · versión 1"}],
      "prev": "", "log": [{"what": "Página «¿De qué se trata?» completada.", "by": "Sara", "at": "7/12/26, 10:00"}],
-     "haslog": true, "nlog": 1, "more": "", "number": 1, "canobs": true, "obswhy": "", "obstarget": "component:presentation",
+     "haslog": true, "nlog": 1, "more": "", "number": 1, "approved": false, "canobs": true, "obswhy": "", "obstarget": "component:presentation",
      "obsnewtitle": "Registrar observación", "obs": [], "hasobs": false, "blocks": []}
 }}
-<div class="local-crea-valid" aria-labelledby="local-crea-valh"><h5 id="local-crea-valh">{{#str}} eval_validation, local_crea {{/str}}</h5><div class="local-crea-vgrid">{{#vals}}<div>{{#done}}<span class="local-crea-st ok">{{label}}</span><span class="local-crea-vok">{{who}}</span>{{/done}}{{^done}}<button type="button" class="btn {{cls}}" data-action="local_crea-conf" data-role="{{role}}" data-kind="{{kind}}" data-title="{{title}}"{{^enabled}} disabled{{/enabled}}>{{label}}</button>{{#hint}}<div class="local-crea-vhint">{{hint}}{{#review}}<br><a class="local-crea-lnk" href="#local-crea-missing">{{#str}} eval_review, local_crea {{/str}}</a>{{/review}}</div>{{/hint}}{{/done}}</div>{{/vals}}</div>
+<div class="local-crea-valid" aria-labelledby="local-crea-valh"><h5 id="local-crea-valh">{{#str}} eval_validation, local_crea {{/str}}{{#approved}} <span class="local-crea-st ok">{{#str}} val_comp_approved_rule, local_crea {{/str}}</span>{{/approved}}</h5><div class="local-crea-vgrid">{{#vals}}<div>{{#done}}<span class="local-crea-st ok">{{label}}</span><span class="local-crea-vok">{{who}}</span>{{/done}}{{^done}}<button type="button" class="btn {{cls}}" data-action="local_crea-conf" data-role="{{role}}" data-kind="{{kind}}" data-title="{{title}}"{{^enabled}} disabled{{/enabled}}>{{label}}</button>{{#hint}}<div class="local-crea-vhint">{{hint}}{{#review}}<br><a class="local-crea-lnk" href="#local-crea-missing">{{#str}} eval_review, local_crea {{/str}}</a>{{/review}}</div>{{/hint}}{{/done}}</div>{{/vals}}</div>
 {{#prev}}<p class="local-crea-small mt-2 mb-0">{{prev}}</p>{{/prev}}
 {{#haslog}}<details class="local-crea-sub mt-3"><summary>{{#str}} eval_log, local_crea {{/str}} <small>{{nlog}}</small></summary><div class="local-crea-subin"><ul class="local-crea-log">{{#log}}<li>{{what}} <small>· {{by}} · {{at}}</small></li>{{/log}}</ul>{{#more}}<p class="small text-muted mb-0">{{more}}</p>{{/more}}</div></details>{{/haslog}}</div>
 <div class="local-crea-obscomp mt-3" id="local-crea-obslist">{{> local_crea/observation_block}}<div class="local-crea-mhead"><h5 class="mb-0">{{#str}} obs_comp_title, local_crea {{/str}} <small class="local-crea-small">· {{#str}} val_version_n, local_crea, {{number}} {{/str}}</small></h5>{{#canobs}}<button type="button" class="btn btn-secondary" data-action="local_crea-obsnew" data-target="{{obstarget}}" data-title="{{obsnewtitle}}">{{#str}} obs_register, local_crea {{/str}}</button>{{/canobs}}{{^canobs}}<button type="button" class="btn btn-secondary" disabled title="{{obswhy}}">{{#str}} obs_register, local_crea {{/str}}</button>{{/canobs}}</div>

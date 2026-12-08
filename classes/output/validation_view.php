@@ -96,8 +96,18 @@ final class validation_view {
     }
 
     /**
-     * State of the design of a module (P6 MED): none, dev, rev (presented, in review), chg (changed after a
-     * version, requires revision) or ok (approved).
+     * Class of the chip of a design state: approved in green, not started without colour, the rest pending.
+     *
+     * @param string $state One of {@see self::design_state()}.
+     * @return string
+     */
+    public static function state_class(string $state): string {
+        return $state === 'ok' ? 'ok' : ($state === 'none' ? '' : 'warn');
+    }
+
+    /**
+     * State of the design of a module (P6 MED): none, dev, rev (presented, in review), ret (returned with
+     * observations), chg (changed after a version, requires revision) or ok (approved).
      *
      * @param array $m
      * @return string
@@ -107,7 +117,11 @@ final class validation_view {
         if ($state && $state['status'] === 'approved') {
             return 'ok';
         }
-        if ($state && in_array($state['status'], ['presented', 'returned'], true)) {
+        if ($state && $state['status'] === 'returned') {
+            // The current copy was returned with observations: the DI attends them (Antigravity F7, hallazgo 3).
+            return 'ret';
+        }
+        if ($state && $state['status'] === 'presented') {
             return 'rev';
         }
         if ($state && $state['status'] === 'changed' && $state['version']) {
@@ -131,7 +145,7 @@ final class validation_view {
         $number = $state ? (int)$state['number'] : 1;
         $design = $this->design_state($m);
         $labels = ['ok' => ['val_st_approved', 'ok'], 'chg' => ['val_st_changed', 'warn'], 'rev' => ['val_st_review', 'warn'],
-            'dev' => ['val_st_design', 'warn'], 'none' => ['val_st_none', '']];
+            'ret' => ['val_st_returned', 'warn'], 'dev' => ['val_st_design', 'warn'], 'none' => ['val_st_none', '']];
         $copy = null;
         $version = $state['version'] ?? null;
         if ($version) {
