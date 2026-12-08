@@ -9,3 +9,4 @@
 /GEMINI.md export-ignore
 /.gitattributes export-ignore
 /.gitignore export-ignore
+/tests/upgrade export-ignore
