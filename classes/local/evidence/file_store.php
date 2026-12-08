@@ -91,6 +91,7 @@ final class file_store {
      * @return bool
      */
     public static function accepts(string $purpose, string $filename): bool {
+        self::filelib();
         return file_extension_in_typegroup(clean_param($filename, PARAM_FILE), self::rule($purpose)['types']);
     }
 
@@ -442,6 +443,7 @@ final class file_store {
         if ($limit > 0 && $size > $limit) {
             throw new rule_exception('filesize');
         }
+        self::filelib();
         if (!file_extension_in_typegroup($filename, $rule['types'])) {
             throw new rule_exception('filetype');
         }
@@ -528,5 +530,13 @@ final class file_store {
         if ($grant->action === 'consult' || !project_guard::is_active($grant)) {
             throw new \coding_exception('CREA files are written only inside project_guard::write()');
         }
+    }
+
+    /**
+     * Load the File API helpers, also from the command line and tasks, where no page loaded them (S22-3).
+     */
+    private static function filelib(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/filelib.php');
     }
 }

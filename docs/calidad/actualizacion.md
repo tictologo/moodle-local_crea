@@ -5,7 +5,7 @@ Procedimiento para quien administra el sitio y evidencia de PA-X-005A/B (S21, de
 ## Antes de actualizar
 
 1. Copia de seguridad de la base de datos y de `moodledata` (incluye `filedir`, donde están los archivos de las evidencias).
-2. Comprobar que `local_syllabus` instalado cumple la dependencia declarada en `version.php` (hoy 2026120502, versión 1.1.0 o posterior).
+2. Comprobar que `local_syllabus` instalado cumple la dependencia declarada en `version.php` (hoy 2026120502, versión 1.0.5 o posterior; la CI prueba con 1.1.0).
 3. Activar el modo de mantenimiento: `php admin/cli/maintenance.php --enable`.
 
 ## Actualizar

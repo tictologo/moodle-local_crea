@@ -64,9 +64,12 @@ final class copy_pdf {
         $version = $DB->get_record('local_crea_version', ['id' => (int)$row->objectid]);
         $json = $file->get_content();
         // The copy is the one its version names: same fingerprint in the act, the row and the bytes (RN-010).
+        // The same single criterion of a damaged copy as validation (snapshot::verify): the JSON of the row, the
+        // file row and its bytes must all match (Codex F7 H6, S18-9).
         if (
             !$version || (int)$version->projectid !== (int)$row->projectid
             || !hash_equals((string)$version->sha256, hash('sha256', $json))
+            || !snapshot::verify($version)
         ) {
             return null;
         }

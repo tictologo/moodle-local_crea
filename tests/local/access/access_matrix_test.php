@@ -231,4 +231,74 @@ final class access_matrix_test extends \advanced_testcase {
         $this->assertSame($pedagogy->userid, $discipline->userid);
         $this->assertNotSame($pedagogy->assignmentid, $discipline->assignmentid);
     }
+
+    /**
+     * The batch reading gives, project by project, the same answer as the policy asked one at a time: other
+     * scopes, suspended and cancelled projects, a closed scope, a revoked enablement, an ended or future
+     * assignment and authorship (Codex F7 H7, RN-008, RN-009).
+     *
+     * Criterios: PA-X-001A, PA-X-001B.
+     *
+     * @covers \local_crea\local\access\access_service::can_many
+     */
+    public function test_can_many_matches_can(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $f = new fixture($this->getDataGenerator());
+        $crea = $this->getDataGenerator()->get_plugin_generator('local_crea');
+        $pids = [(int)$f->project->id];
+        foreach (
+            [['scopeid' => $f->scopeb->id, 'code' => 'VIR-901'], ['scopeid' => $f->scopea->id, 'code' => 'VIR-902',
+                'mgmtstate' => 'suspended'], ['scopeid' => $f->scopea->id, 'code' => 'VIR-903', 'mgmtstate' => 'cancelled'],
+            ['scopeid' => $f->scopea->id, 'code' => 'VIR-904', 'status' => 'programmed']] as $record
+        ) {
+            $project = $crea->create_project($record + ['title' => 'Proyecto ficticio']);
+            $pids[] = (int)$project->id;
+            foreach (['di', 'expert', 'supervisor', 'ev'] as $func) {
+                $crea->create_assignment(['projectid' => $project->id, 'userid' => $f->users[$func]->id, 'func' => $func]);
+            }
+        }
+        $closed = $crea->create_scope(['idnumber' => 'FICT-CERRADO', 'status' => 'closed']);
+        $project = $crea->create_project(['scopeid' => $closed->id, 'code' => 'VIR-905', 'title' => 'Proyecto ficticio']);
+        $crea->create_enablement(['scopeid' => $closed->id, 'userid' => $f->users['leader']->id, 'func' => 'leader']);
+        $pids[] = (int)$project->id;
+        $pids[] = 999999;
+        $DB->set_field('local_crea_enablement', 'timerevoked', time() - 1, ['id' => $f->enablements['expert']->id]);
+        $DB->set_field('local_crea_assignment', 'timeend', time() - 1, ['projectid' => $pids[1], 'func' => 'ev']);
+        $DB->set_field('local_crea_assignment', 'timestart', time() + DAYSECS, ['projectid' => $pids[4], 'func' => 'supervisor']);
+        // The DI of VIR-904 leaves the function and is then its expert: authorship still bars validating (RN-009).
+        $DB->set_field('local_crea_assignment', 'timeend', time() - 1, ['projectid' => $pids[4], 'func' => 'di']);
+        $crea->create_enablement(['scopeid' => $f->scopea->id, 'userid' => $f->users['di']->id, 'func' => 'expert']);
+        $crea->create_assignment(['projectid' => $pids[4], 'userid' => $f->users['di']->id, 'func' => 'expert']);
+
+        $checked = 0;
+        foreach (access_service::actions() as $action) {
+            foreach (self::PEOPLE as $person) {
+                $userid = (int)($person === 'admin' ? get_admin()->id : $f->users[$person]->id);
+                $many = access_service::can_many($action, $pids, $userid);
+                foreach ($pids as $pid) {
+                    $one = access_service::can($action, $pid, 0, $userid);
+                    $this->assertSame($one, $many[$pid] ?? null, "$action by $person on $pid");
+                    $checked += $one ? 1 : 0;
+                }
+            }
+        }
+        $this->assertGreaterThan(20, $checked, 'Some answers are yes');
+        $this->assertFalse(access_service::can('validate_discipline', $pids[4], 0, (int)$f->users['di']->id), 'RN-009');
+
+        // Nothing of a batch survives it: not after an error, not for another person.
+        try {
+            access_service::can_many('no_such_action', $pids, (int)$f->users['leader']->id);
+            $this->fail('Unknown action accepted');
+        } catch (\coding_exception $e) {
+            $this->assertStringContainsString('no_such_action', $e->getMessage());
+        }
+        $DB->set_field('local_crea_enablement', 'timerevoked', time() - 1, ['id' => $f->enablements['leader']->id]);
+        $this->assertFalse(access_service::can('consult', $pids[0], 0, (int)$f->users['leader']->id));
+        $this->assertSame(
+            [$pids[0] => true, $pids[1] => false],
+            access_service::can_many('consult', [$pids[0], $pids[1]], (int)$f->users['di']->id)
+        );
+        $this->assertSame([], access_service::can_many('consult', [], (int)$f->users['leader']->id));
+    }
 }

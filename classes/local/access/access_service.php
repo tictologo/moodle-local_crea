@@ -34,6 +34,9 @@ final class access_service {
     /** @var string[] Management situations in which a project accepts acts. */
     private const ACTIVE = ['active'];
 
+    /** @var array|null Rows read at once by {@see self::can_many()}, only while that call runs. */
+    private static ?array $batch = null;
+
     /** @var string[] Stages with an agreed general commitment that is not yet fulfilled (RF-C01-007). */
     public const COMMITTED = ['programmed', 'development', 'construction', 'approved', 'evvalidation', 'adjustments',
         'ready', 'pendingreception'];
@@ -153,6 +156,73 @@ final class access_service {
     }
 
     /**
+     * Whether the action is allowed on each of several projects, with the same policy as {@see self::can()} but
+     * reading projects, scopes, assignments and enablements once for all of them (lists that would otherwise ask
+     * the policy once per project, Codex F7 H7). Nothing is kept after the call.
+     *
+     * @param string $action A project-level action.
+     * @param int[] $projectids
+     * @param int|null $userid
+     * @return bool[] projectid => allowed.
+     */
+    public static function can_many(string $action, array $projectids, ?int $userid = null): array {
+        global $DB, $USER;
+
+        $userid = $userid ?? (int)$USER->id;
+        $ids = array_values(array_unique(array_filter(array_map('intval', $projectids), fn($id) => $id > 0)));
+        $out = array_fill_keys($ids, false);
+        if (!$ids) {
+            return $out;
+        }
+        if (self::$batch !== null || (self::MATRIX[$action]['level'] ?? '') !== 'project') {
+            foreach ($ids as $id) {
+                $out[$id] = self::can($action, $id, 0, $userid);
+            }
+            return $out;
+        }
+        [$insql, $params] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'bp');
+        $projects = $DB->get_records_select('local_crea_project', "id $insql", $params);
+        $scopeids = array_values(array_unique(array_map(fn($p) => (int)$p->scopeid, $projects)));
+        $now = time();
+        $batch = ['userid' => $userid, 'now' => $now, 'projects' => $projects, 'scopes' => [], 'assignments' => [],
+            'designed' => [], 'enablements' => []];
+        if ($scopeids) {
+            $batch['scopes'] = $DB->get_records_list('local_crea_scope', 'id', $scopeids, '', 'id, status');
+            [$sinsql, $sparams] = $DB->get_in_or_equal($scopeids, SQL_PARAMS_NAMED, 'bs');
+            $batch['enablements'] = $DB->get_records_select(
+                'local_crea_enablement',
+                "scopeid $sinsql AND userid = :userid AND timerevoked = 0 AND timestart <= :now1
+                 AND (timeend = 0 OR timeend > :now2)",
+                $sparams + ['userid' => $userid, 'now1' => $now, 'now2' => $now],
+                'id ASC'
+            );
+        }
+        $assignments = $DB->get_records_select(
+            'local_crea_assignment',
+            "projectid $insql AND userid = :userid",
+            $params + ['userid' => $userid],
+            'id ASC'
+        );
+        foreach ($assignments as $a) {
+            if ($a->func === inc::DI) {
+                $batch['designed'][(int)$a->projectid] = true;
+            }
+            if ((int)$a->timestart <= $now && ((int)$a->timeend === 0 || (int)$a->timeend > $now)) {
+                $batch['assignments'][(int)$a->projectid][(int)$a->id] = $a;
+            }
+        }
+        self::$batch = $batch;
+        try {
+            foreach ($ids as $id) {
+                $out[$id] = self::evaluate($action, $id, 0, $userid) !== null;
+            }
+        } finally {
+            self::$batch = null;
+        }
+        return $out;
+    }
+
+    /**
      * Current enablement of a person in a scope for one of the given functions.
      *
      * @param int $scopeid
@@ -162,6 +232,15 @@ final class access_service {
      */
     public static function current_enablement(int $scopeid, int $userid, array $funcs): ?\stdClass {
         global $DB;
+
+        if (self::$batch !== null && self::$batch['userid'] === $userid && isset(self::$batch['scopes'][$scopeid])) {
+            foreach (self::$batch['enablements'] as $enablement) {
+                if ((int)$enablement->scopeid === $scopeid && in_array($enablement->func, $funcs, true)) {
+                    return $enablement;
+                }
+            }
+            return null;
+        }
 
         [$insql, $params] = $DB->get_in_or_equal($funcs, SQL_PARAMS_NAMED, 'func');
         $now = time();
@@ -189,6 +268,10 @@ final class access_service {
     public static function current_assignments(int $projectid, int $userid): array {
         global $DB;
 
+        if (self::$batch !== null && self::$batch['userid'] === $userid && isset(self::$batch['projects'][$projectid])) {
+            return self::$batch['assignments'][$projectid] ?? [];
+        }
+
         return $DB->get_records_select(
             'local_crea_assignment',
             'projectid = :projectid AND userid = :userid AND timestart <= :now1 AND (timeend = 0 OR timeend > :now2)',
@@ -206,6 +289,10 @@ final class access_service {
      */
     public static function designed(int $projectid, int $userid): bool {
         global $DB;
+
+        if (self::$batch !== null && self::$batch['userid'] === $userid && isset(self::$batch['projects'][$projectid])) {
+            return !empty(self::$batch['designed'][$projectid]);
+        }
 
         return $DB->record_exists(
             'local_crea_assignment',
@@ -243,17 +330,28 @@ final class access_service {
         if ($userid <= 0 || isguestuser($userid)) {
             return null;
         }
-        $user = \core_user::get_user($userid);
-        if (!$user || $user->deleted || $user->suspended) {
-            return null;
+        $inbatch = self::$batch !== null && self::$batch['userid'] === $userid;
+        if ($inbatch && isset(self::$batch['person'])) {
+            $person = self::$batch['person'];
+        } else {
+            $user = \core_user::get_user($userid);
+            $person = $user && !$user->deleted && !$user->suspended
+                && has_capability('local/crea:view', \context_system::instance(), $userid, false);
+            if ($inbatch) {
+                self::$batch['person'] = $person;
+            }
         }
-        if (!has_capability('local/crea:view', \context_system::instance(), $userid, false)) {
+        if (!$person) {
             return null;
         }
 
         $project = null;
         if ($rule['level'] === 'project') {
-            $project = $projectid > 0 ? $DB->get_record('local_crea_project', ['id' => $projectid]) : false;
+            if ($inbatch) {
+                $project = self::$batch['projects'][$projectid] ?? false;
+            } else {
+                $project = $projectid > 0 ? $DB->get_record('local_crea_project', ['id' => $projectid]) : false;
+            }
             if (!$project) {
                 return null;
             }
@@ -266,8 +364,14 @@ final class access_service {
             $scopeid = (int)$project->scopeid;
         }
         // A closed scope stops every act but consultation, which keeps the record readable (RN-008, S2-11).
-        $scopeconditions = ['id' => $scopeid] + ($action === 'consult' ? [] : ['status' => 'active']);
-        if ($scopeid <= 0 || !$DB->record_exists('local_crea_scope', $scopeconditions)) {
+        if ($inbatch && $project) {
+            $scope = self::$batch['scopes'][$scopeid] ?? null;
+            $scopeok = $scope && ($action === 'consult' || $scope->status === 'active');
+        } else {
+            $scopeconditions = ['id' => $scopeid] + ($action === 'consult' ? [] : ['status' => 'active']);
+            $scopeok = $scopeid > 0 && $DB->record_exists('local_crea_scope', $scopeconditions);
+        }
+        if (!$scopeok) {
             return null;
         }
 

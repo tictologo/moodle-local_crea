@@ -153,6 +153,12 @@ Feature: Accessibility and continuity of editing across the MVP
     # Keeping the text: the dialogue stays open with it.
     And I click on "Cancel" "button" in the "Discard what you typed?" "dialogue"
     And the field "Guiding question or title" matches value "¿Para qué aprendemos? (ficticia)"
+    # Dismissing the question with Escape also keeps the text, and the next close asks again (S22-6).
+    And I click on "Cancel" "button" in the ".modal-footer" "css_element"
+    And I should see "Discard what you typed?"
+    And I press the escape key
+    And I should not see "Discard what you typed?"
+    And the field "Guiding question or title" matches value "¿Para qué aprendemos? (ficticia)"
     # Escape asks the same, from inside the dialogue.
     And I set the field "Didactic intention" to "Relacionar aprendizaje y propósito (ficticio)."
     And I press the escape key

@@ -37,6 +37,7 @@ define('CLI_SCRIPT', true);
 
 require(__DIR__ . '/../../../../config.php');
 require_once($CFG->libdir . '/clilib.php');
+require_once($CFG->libdir . '/ddllib.php');
 
 use local_crea\local\access\access_service;
 use local_crea\local\evidence\file_store;
@@ -69,6 +70,19 @@ if ($options['pending']) {
 }
 
 if ($options['clean'] || $options['upgraded']) {
+    // The schema of the plugin is the one of install.xml: tables, columns and indexes (Codex F7 H5).
+    $xmldb = new xmldb_file($CFG->dirroot . '/local/crea/db/install.xml');
+    if (!$xmldb->loadXMLStructure()) {
+        $errors[] = 'No se pudo leer db/install.xml.';
+    } else {
+        $diff = $DB->get_manager()->check_database_schema($xmldb->getStructure(), ['extratables' => false]);
+        foreach ($diff as $table => $problems) {
+            foreach ($problems as $problem) {
+                $errors[] = "Esquema distinto de install.xml en {$table}: {$problem}";
+            }
+        }
+        cli_writeln('Esquema comparado con install.xml: ' . ($diff ? count($diff) . ' tablas distintas.' : 'igual.'));
+    }
     if ($installed !== (int)$plugin->version) {
         $errors[] = "La versión instalada es {$installed} y no {$plugin->version}.";
     }

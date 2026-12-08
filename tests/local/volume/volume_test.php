@@ -249,4 +249,66 @@ final class volume_test extends \advanced_testcase {
         $this->assertGreaterThan(100, $large['sent']);
         $this->assertLessThanOrEqual(self::REMINDER_BUDGET * $large['sent'], $large['reminders'], json_encode($large));
     }
+
+    /**
+     * The calendar of a leader with commitments of many projects of the scope on published non-working days of
+     * the next year and several calendar versions (Codex F7 H7): the holders, the versions and the authority are
+     * read in batches, so the reading keeps its budget and does not grow with the projects or the days.
+     *
+     * Criterios: PA-X-007A.
+     *
+     * @covers \local_crea\output\calendar_view
+     */
+    public function test_calendar_budget(): void {
+        global $PAGE;
+        $PAGE->set_url('/local/crea/calendar.php');
+        $output = $PAGE->get_renderer('core');
+        $crea = $this->getDataGenerator()->get_plugin_generator('local_crea');
+        $scopeid = (int)$this->f->scopea->id;
+        $leader = (int)$this->f->users['leader']->id;
+        $this->setUser($leader);
+        $tz = new \DateTimeZone(\local_crea\local\calendar\calendar_service::TIMEZONE);
+        $base = (new \DateTimeImmutable('now', $tz))->modify('+7 days')->modify('next monday')->setTime(17, 0);
+        $days = [];
+        $publish = function (int $n) use (&$days, $base, $scopeid) {
+            for ($i = count($days); $i < $n; $i++) {
+                $date = $base->modify('+' . (7 * $i) . ' days');
+                $days[] = $date;
+                \local_crea\local\calendar\calendar_service::publish_day(
+                    $scopeid,
+                    (int)$date->format('Ymd'),
+                    'closure',
+                    "Cierre ficticio {$i}"
+                );
+            }
+        };
+        $projects = 0;
+        $add = function (int $n) use ($crea, $scopeid, &$days, &$projects) {
+            for ($i = $projects; $i < $n; $i++) {
+                $project = $crea->create_project(['scopeid' => $scopeid, 'code' => sprintf('VIR-%03d', 500 + $i),
+                    'title' => "Proyecto ficticio {$i}"]);
+                foreach (['di', 'supervisor'] as $func) {
+                    $crea->create_assignment(['projectid' => $project->id, 'userid' => $this->f->users[$func]->id,
+                        'func' => $func]);
+                }
+                foreach (['general', 'operational'] as $k => $kind) {
+                    $crea->create_commitment(['projectid' => $project->id, 'kind' => $kind,
+                        'datecurrent' => $days[($i + $k) % count($days)]->getTimestamp()]);
+                }
+            }
+            $projects = $n;
+        };
+        $measure = fn() => $this->queries(fn() => $output->render_from_template(
+            'local_crea/calendar_page',
+            (new calendar_view($leader, $scopeid))->export_for_template($output)
+        ));
+        $publish(2);
+        $add(2);
+        $small = $measure();
+        $publish(12);
+        $add(40);
+        $large = $measure();
+        $this->assertLessThanOrEqual(self::INBOX_BUDGET, $large, json_encode([$small, $large]));
+        $this->assertLessThanOrEqual($small + 10, $large, 'The calendar grows with the projects ' . json_encode([$small, $large]));
+    }
 }

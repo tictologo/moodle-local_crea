@@ -84,11 +84,7 @@ final class pending_view implements \renderable, \templatable {
         $open = pending_service::for_user($this->userid, true);
         // Nothing is deleted (DT-6): the closed ones are read up to the latest CLOSED_LIMIT (S19-10).
         $closed = pending_service::for_user($this->userid, false, self::CLOSED_LIMIT);
-        $closedcount = $DB->count_records_select(
-            'local_crea_pending',
-            "responsibleid = :u AND status <> 'open'",
-            ['u' => $this->userid]
-        );
+        $closedcount = pending_service::closed_count($this->userid);
         $all = array_merge($open, $closed);
         $current = $this->params['seg'] === 'open' ? $open : $closed;
         $fp = (int)$this->params['fp'];
