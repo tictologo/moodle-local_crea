@@ -500,6 +500,75 @@ final class observation_test extends \advanced_testcase {
     }
 
     /**
+     * The declared class is checked against the content: a change of tutoring with a new need is didactic and
+     * carries nothing; editorial is only wording (criteria are not); an editorial change of a returned copy keeps
+     * it returned with its observations (S17-7).
+     *
+     * Criterios: PA-C03-007B.
+     *
+     * @covers \local_crea\local\validation\validation_service::only_changed
+     * @covers \local_crea\local\validation\validation_service::present_module
+     * @covers \local_crea\local\validation\validation_service::after_edit
+     */
+    public function test_class_checked_on_content(): void {
+        $id = (int)$this->f->project->id;
+        $m1 = $this->module(0);
+        $v1 = validation_service::present_module($id, $this->rev(), $m1->uuid);
+        $this->as('expert');
+        validation_service::conform_module($id, $this->rev(), (int)$v1->id, 'disc');
+
+        // Criteria are not wording: editorial is refused, nothing is fixed.
+        $this->as('di');
+        $this->assert_rule('changeclass', fn() => activity_service::save_activity(
+            $id,
+            $this->rev(),
+            $m1->uuid,
+            'demonstrate',
+            $this->assign->uuid,
+            ['criteria' => 'Criterio ajustado (ficticio).'] + $this->assigndata,
+            ['class' => 'editorial', 'reason' => 'Motivo ficticio.']
+        ));
+
+        // The supervisor returns; an editorial change keeps the copy returned and the conformity of the expert.
+        $this->as('supervisor');
+        validation_service::return_module(
+            $id,
+            $this->rev(),
+            (int)$v1->id,
+            'ped',
+            'module:' . $m1->uuid,
+            $this->obs('com', 'recommendation')
+        );
+        $this->as('di');
+        activity_service::save_page(
+            $id,
+            $this->rev(),
+            $this->lesson->uuid,
+            $this->page->uuid,
+            ['title' => 'Página ficticia (redacción)', 'intention' => 'Propósito ficticio.'],
+            ['class' => 'editorial', 'reason' => 'Errata ficticia.']
+        );
+        $state = validation_service::module_state($this->module(0));
+        $this->assertSame(2, (int)$state['version']->version);
+        $this->assertSame('returned', $state['status']);
+        $this->assertSame(['disc'], array_keys($state['conf']));
+
+        // A change of tutoring together with a new need of the module is didactic: nothing is carried.
+        activity_service::save_orientation(
+            $id,
+            $this->rev(),
+            $this->assign->uuid,
+            'Orientación ajustada (ficticia).',
+            ['class' => 'tutoring', 'reason' => 'Motivo ficticio.']
+        );
+        $this->getDataGenerator()->get_plugin_generator('local_crea')->create_need(['projectid' => $id,
+            'moduleid' => $m1->id, 'title' => 'Video ficticio', 'characterization' => 'Caracterización ficticia.']);
+        $v3 = validation_service::present_module($id, $this->rev(), $m1->uuid);
+        $this->assertSame('didactic', $v3->changeclass);
+        $this->assertSame([], validation_service::module_state($this->module(0))['conf']);
+    }
+
+    /**
      * The forms: registering, attending and returning through the dynamic forms, with the statement and the
      * evidence required; the Calidad tab and the review list the observations.
      *

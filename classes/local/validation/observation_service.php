@@ -379,13 +379,10 @@ final class observation_service {
      */
     public static function code(\stdClass $obs): string {
         global $DB;
-        static $codes = [];
         $pid = (int)$obs->projectid;
-        if (!isset($codes[$pid])) {
-            $digits = preg_replace('/[^0-9]/', '', (string)$DB->get_field('local_crea_project', 'code', ['id' => $pid]));
-            $codes[$pid] = str_pad($digits !== '' ? $digits : (string)$pid, 3, '0', STR_PAD_LEFT);
-        }
-        return 'OBS-' . $codes[$pid] . '-' . str_pad((string)$obs->number, 3, '0', STR_PAD_LEFT);
+        $digits = preg_replace('/[^0-9]/', '', (string)$DB->get_field('local_crea_project', 'code', ['id' => $pid]));
+        $code = str_pad($digits !== '' ? $digits : (string)$pid, 3, '0', STR_PAD_LEFT);
+        return 'OBS-' . $code . '-' . str_pad((string)$obs->number, 3, '0', STR_PAD_LEFT);
     }
 
     /**

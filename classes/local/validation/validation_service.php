@@ -67,6 +67,16 @@ final class validation_service {
         'add_page' => 'didactic', 'edit_page' => 'didactic', 'edit_orientation' => 'tutoring',
         'edit_contributions' => 'evaluative'];
 
+    /** @var array[] Fields of the content of a module that an editorial change may touch: only wording (S17-7). */
+    public const WORDING = ['activity' => ['title', 'intention', 'orientation'], 'page' => ['title', 'intention']];
+
+    /** @var array[] Fields a change of tutoring may touch (P6, S17-7). */
+    public const TUTORING = ['activity' => ['orientation'], 'page' => []];
+
+    /** @var array[] Fields a change of tutoring or evaluative may touch; anything else is didactic (P6, S17-7). */
+    public const KEEP_FIELDS = ['activity' => ['orientation', 'criteria', 'modality', 'evaluative', 'contributions'],
+        'page' => []];
+
     /** @var int Decisions the project list shows; older ones stay in the acts. */
     public const DECISIONS_PAGE = 100;
 
@@ -373,8 +383,18 @@ final class validation_service {
                     throw new rule_exception($state['status'] === 'approved' ? 'presentapproved' : 'presentunchanged');
                 }
                 $previous = $state['version'];
+                $content = self::module_content($module);
                 $class = self::change_class($module, $previous);
-                $version = snapshot::present($grant, 'module', (int)$module->id, self::module_content($module), $class);
+                if (in_array($class, self::KEEP_DISC, true)) {
+                    // The declared class is checked against what really changed since the copy (S17-7).
+                    $before = snapshot::content($previous);
+                    if (!self::only_changed($before, $content, self::KEEP_FIELDS)) {
+                        $class = 'didactic';
+                    } else if ($class === 'tutoring' && !self::only_changed($before, $content, self::TUTORING)) {
+                        $class = 'evaluative';
+                    }
+                }
+                $version = snapshot::present($grant, 'module', (int)$module->id, $content, $class);
                 $DB->set_field('local_crea_module', 'version', (int)$version->version, ['id' => $module->id]);
                 // A change of tutoring or evaluative keeps the disciplinary conformity of the copy it replaces (P6, S17-3).
                 $disc = $state['previous']['disc'] ?? null;
@@ -649,9 +669,15 @@ final class validation_service {
             return null;
         }
         $previous = $before['version'];
-        $version = snapshot::present($grant, 'module', (int)$module->id, self::module_content($module), 'editorial');
-        if ($previous->status === 'approved') {
-            $DB->set_field('local_crea_version', 'status', 'approved', ['id' => $version->id]);
+        $content = self::module_content($module);
+        if (!self::only_changed(snapshot::content($previous), $content, self::WORDING)) {
+            // Editorial is only wording, checked on the content and not only on the fields the caller compared.
+            throw new rule_exception('changeclass');
+        }
+        $version = snapshot::present($grant, 'module', (int)$module->id, $content, 'editorial');
+        if (in_array($previous->status, ['approved', 'returned'], true)) {
+            // The new copy keeps the situation of the one it replaces: approved, or returned with its observations.
+            $DB->set_field('local_crea_version', 'status', $previous->status, ['id' => $version->id]);
         }
         $DB->set_field('local_crea_module', 'version', (int)$version->version, ['id' => $module->id]);
         foreach ($before['conf'] as $role => $act) {
@@ -677,6 +703,42 @@ final class validation_service {
             $kinds[] = 'editorial';
         }
         return array_values(array_intersect(self::KINDS, array_merge($kinds, $also)));
+    }
+
+    /**
+     * Whether two contents of a module differ only in the given fields of its activities and pages (S17-7).
+     *
+     * @param array $before Content of the copy (decoded from its canonical JSON).
+     * @param array $after Content now.
+     * @param array[] $fields activity => fields, page => fields.
+     * @return bool
+     */
+    public static function only_changed(array $before, array $after, array $fields): bool {
+        $after = json_decode(canonical_json::encode($after), true, 512, JSON_THROW_ON_ERROR);
+        return canonical_json::encode(self::mask($before, $fields)) === canonical_json::encode(self::mask($after, $fields));
+    }
+
+    /**
+     * A content of a module without the given fields of its activities and pages.
+     *
+     * @param array $content
+     * @param array[] $fields
+     * @return array
+     */
+    private static function mask(array $content, array $fields): array {
+        foreach ($content['activities'] ?? [] as $i => $activity) {
+            foreach ($fields['activity'] as $field) {
+                unset($activity[$field]);
+            }
+            foreach ($activity['pages'] ?? [] as $j => $page) {
+                foreach ($fields['page'] as $field) {
+                    unset($page[$field]);
+                }
+                $activity['pages'][$j] = $page;
+            }
+            $content['activities'][$i] = $activity;
+        }
+        return $content;
     }
 
     /**

@@ -372,7 +372,7 @@ final class activity_service {
                     }
                     $kinds = validation_service::kinds(
                         $state,
-                        $same(['hours', 'modkind', 'modality', 'evaluative']) && $after === $contributions,
+                        $same(['hours', 'modkind', 'modality', 'evaluative', 'criteria']) && $after === $contributions,
                         $also
                     );
                 }
